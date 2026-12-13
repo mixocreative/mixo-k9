@@ -110,5 +110,12 @@
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
+  },
+  "yorkshire-terrier": {
+    "title": "Yorkshire Terrier (draft)",
+    "live": "302e0b6c53d07f1ab63f514817605bdda43a62711f25667514099e624013f6e7",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
   }
 }
