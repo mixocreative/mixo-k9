@@ -1,6 +1,8 @@
 # mixo-k9: Technical architecture and requirements
 
-Version 0.5 (revised from v0.4 after review) | Client-side canine posing and printable sculpture platform | 2026-12-13
+Version 0.6 (revised from v0.5 after a second review) | Client-side canine posing and printable sculpture platform | 2026-12-13
+
+v0.6 changes: new §02A asset iteration workflow (build, validate, hot-reload preview, goldens, approve, release, rollback); three computed revision levels with load rules for saved projects; coat attachments generated against the exported GLB; preview LOD built with transferred morphs; pinned Blender; protection for hand repairs and recorded approval; rig/schema semver rules; two-repo storage, immutable packages and a live index; regression goldens; GLB byte budget in P0; diagnostic bundle and public-asset license.
 
 v0.5 changes: one skinned print-detail mesh replaces the runtime cage-to-detail binding; authoring moves to Blender Unit Scale 1.0 (metres); posed self-intersection gets a named strategy; a slicer overlap test decides whether in-browser Boolean union is needed; requirements are one table; non-goals, base/stability/hollowing decisions and a project schema are added; P2 absorbs T08.
 
@@ -61,7 +63,15 @@ AssetRegistry → RigAdapter → PoseComposer → ConstraintSolver → RenderAda
 
 ### Deployment
 
-Use relative asset paths and Vite base configuration for GitHub Pages subpaths. Lazy-load breeds and high-resolution detail. Do not assume cross-origin isolation or WASM threads are available on static hosting; start with single-threaded workers. Pin dependencies and audit redistribution licenses for code, textures and assets.
+Use relative asset paths and Vite base configuration for GitHub Pages subpaths. Lazy-load breeds and high-resolution detail.
+
+**Two repos.** `.blend` files, source sculpts and build scripts live in a separate asset repo backed by Git LFS. The site repo holds only built packages. Limits that drive this (all unverified, check before Gate A): GitHub Pages sites are capped near 1 GB with a soft 100 GB/month bandwidth limit; git rejects files over 100 MB; Pages serves LFS pointer files rather than LFS content unless the deploy Action checks LFS out.
+
+**Immutable packages, one live index.** Built packages are served from `breeds/<id>/<assetRevision>/` and never change after release. A small `breeds.json` maps each breed to its live revision and is fetched with `cache: "no-store"`. Trap: Pages caches files for about 10 minutes with no header control (unverified); a mutable `detail.glb` path would let a new manifest meet an old cached model. Rollback is a revert of `breeds.json` (§02A).
+
+**Assets are public.** Anything the site serves can be downloaded, including detail GLBs derived from the creator's sculpts. The owner accepts this; the site license states the terms of use.
+
+**Support without a backend.** A failed export or load offers a downloadable diagnostic bundle: the project file, breed and asset revisions, app version, device and browser, and the error log. Nothing is sent anywhere automatically. Do not assume cross-origin isolation or WASM threads are available on static hosting; start with single-threaded workers. Pin dependencies and audit redistribution licenses for code, textures and assets.
 
 ## 02 / Blender asset production
 
@@ -74,9 +84,11 @@ Supply a neutral standing sculpt with clear limb separation, consistent orientat
 Two versioned topologies, not four:
 
 - **Source sculpt** — the creator's original. Never modified; never shipped to the browser.
-- **Detail mesh** — the high-resolution, closed print surface derived from the sculpt. It is skinned directly to the breed skeleton (weights transferred in Blender from the cage, then cleaned), carries the morph targets, and ships as its own skinned GLB. Coat roots attach to this mesh. Its topology revision is the one `topologyRevision` in the manifest.
+- **Detail mesh** — the high-resolution, closed print surface derived from the sculpt. It is skinned directly to the breed skeleton (weights transferred in Blender from the cage, then cleaned), carries the morph targets, and ships as its own skinned GLB. Coat roots attach to this mesh as exported (see §06). Its `topologyRevision` is computed from the exported GLB (§08), never typed.
 
-The **deformation cage** is an authoring aid only: a clean low-poly mesh used to paint and inspect weights before transfer. A decimated copy of the detail mesh (same skeleton, same weights) may ship as the preview LOD. No runtime cage-to-detail binding exists, because glTF has no portable way to express one and a browser implementation would be a large unscoped job. Trap: if weight transfer to the detail mesh produces artifacts, fix them in Blender on the detail mesh; do not reintroduce a runtime binding.
+The **deformation cage** is an authoring aid only: a clean low-poly mesh used to paint and inspect weights before transfer. No runtime cage-to-detail binding exists, because glTF has no portable way to express one and a browser implementation would be a large unscoped job. Trap: if weight transfer to the detail mesh produces artifacts, fix them in Blender on the detail mesh; do not reintroduce a runtime binding.
+
+The **preview LOD** (optional) is a build output, never hand-edited. Trap: Blender will not apply a Decimate modifier to a mesh that has shape keys (unverified), so the build decimates a basis-only copy of the detail mesh, then transfers weights and each morph target from the detail mesh by closest-surface projection. Coat roots are stored as surface positions on the detail mesh and re-projected onto the preview mesh at build time; the preview coat is labelled approximate, and export always evaluates the detail mesh. P0 verifies the transferred morphs against the detail mesh within a fixture-defined tolerance.
 
 ### AI-assisted authoring stages
 
@@ -86,17 +98,48 @@ The **deformation cage** is an authoring aid only: a clean low-poly mesh used to
 
 - Create UVs, bake color and PBR maps; use licensed references or procedural textures. Separate color, normal and true height maps. Avoid treating image texture as printable detail.
 
-- Generate coat geometry from masks and guide curves; transfer weights or store root attachments. Version triangle and barycentric attachment data against the detail-mesh topology revision; regenerate or migrate it after any detail-mesh change. Create preview and export detail variants. Bake unsupported modifiers or implement their equivalent at runtime. Verify that the chosen GLB export profile preserves both skinning and morph targets.
+- Generate coat geometry from masks and guide curves; transfer weights or store root attachments. Generate attachment data against the exported detail GLB, not the Blender mesh, and version it against that GLB's computed `topologyRevision`; regenerate it after any detail-mesh change. Create preview and export detail variants. Bake unsupported modifiers or implement their equivalent at runtime. Verify that the chosen GLB export profile preserves both skinning and morph targets.
 
 - Test standing, sitting, lying, raised paw, mouth opening and tail extremes. Export GLB plus manifest, report and editable BLEND. Blender IK is optional for authoring QA; constraints/drivers are not portable GLB runtime logic.
 
 ### Automation boundary
 
-An AI coding agent can write and run scripts only with actual Blender execution access. Prefer a deterministic add-on or headless batch CLI over per-breed improvisation. Human approval is mandatory for anatomy, weight artifacts, fur flow and texture quality. Plan explicit artist repair time for topology, weights, mouth interiors and grooming; automation success does not remove that work. Record tool versions, seeds, inputs, topology revisions and validation results. Never overwrite source sculpts.
+An AI coding agent can write and run scripts only with actual Blender execution access. Prefer a deterministic add-on or headless batch CLI over per-breed improvisation. Human approval is mandatory for anatomy, weight artifacts, fur flow and texture quality. Plan explicit artist repair time for topology, weights, mouth interiors and grooming; automation success does not remove that work. Record seeds, inputs, topology revisions and validation results. Never overwrite source sculpts.
+
+**Pinned tools.** The Blender version and glTF exporter version are pinned in the asset repo; the validator rejects a build from any other version. Trap: an exporter update can reorder or re-split vertices, which changes every `topologyRevision`, every coat attachment and every golden fixture at once. Upgrading Blender is its own reviewed change that rebuilds all breeds and re-blesses goldens (§09).
+
+**Hand repairs are protected.** Each pipeline stage (cage, weights, UVs, textures, grooming, correctives) records its output in the build report as `generated` or `hand-edited`. A script refuses to regenerate a hand-edited stage unless run with an explicit overwrite flag, and even then first saves a numbered copy of the `.blend`. `.blend` files cannot be merged, so one writer (a person or a script run) edits a given breed file at a time; the asset repo locks it (Git LFS file locking, unverified) while it is checked out for editing.
+
+**Approval is recorded.** A package ships only with `approvedBy`, an approval date and the `assetRevision` that was approved in its manifest. CI rejects a package whose bytes no longer match the approved `assetRevision`.
+
+## 02A / Asset iteration workflow
+
+The same loop serves a weight fix, a mesh edit, a new morph and a new breed. Target: under one minute from saving a `.blend` to seeing the change in the local browser.
+
+1. **Edit** the breed `.blend` in the asset repo (never the source sculpt). Take the file lock first.
+2. **Build:** `k9 build <breed>` runs the pinned Blender headless (`blender -b <file> --python build.py`, unverified invocation) with the recorded export profile. It writes `detail.glb`, the preview LOD, coat attachments, the manifest and a build report into `out/<breed>/<assetRevision>/`, computing `topologyRevision` and `assetRevision` from the exported bytes (§08) and regenerating coat attachments when topology changed.
+3. **Validate** (part of build): rejects wrong Unit Scale, wrong Blender version, unnormalized weights, open intended solids, missing semantic bones, morphs or controls, rest bounds outside the manifest, and a GLB over the breed's byte budget (§09 P0).
+4. **Preview:** the local dev server watches `out/` and reloads the breed in place, keeping the current pose, camera and coat settings, and showing what changed (revision levels, §08).
+5. **Check:** `k9 check <breed>` runs that breed's golden fixtures (§09). A change to the shared rig, a schema, the solver, the evaluator or the pinned Blender runs `k9 check --all`. Drift fails; updating a golden is an explicit, reviewed re-bless.
+6. **Approve:** the creator reviews anatomy, weights, fur flow and texture in the browser and records approval against the `assetRevision`.
+7. **Release:** copy the package to `breeds/<id>/<assetRevision>/` in the site repo (one commit), then point `breeds.json` at it (a second commit). CI re-runs schema, golden and deployment checks.
+8. **Live:** the app fetches `breeds.json` uncached and then immutable package files.
+9. **Rollback:** revert the `breeds.json` commit. The previous two revisions of every breed stay deployed so rollback never needs a rebuild. Saved projects reopen under the §08 revision rules.
+10. **New breed:** the same steps, plus its own landmarks, goldens for every P1 pose and a P3 pose-portability run before it is listed in `breeds.json`.
 
 ## 03 / Canonical rig & retargeting
 
-R07 (see the requirements table) — each breed owns its armature; breeds share semantic bone identifiers and hierarchy. Canonical rig versioning must allow optional modules and explicit mappings.
+R07 (see the requirements table) — each breed owns its armature; breeds share semantic bone identifiers and hierarchy.
+
+### Rig and schema versioning
+
+`rigVersion` is the semver of the one canonical canine rig (`1.2.0`); pose, manifest and project schemas carry their own semver.
+
+- **Additive** (minor): a new optional bone, chain, control or morph. Old poses and projects load unchanged; breeds without the new module skip it with a capability notice.
+- **Breaking** (major): a rename, removal, re-parent or changed meaning. Requires a registered pose/project migrator (old major → new major, with tests), a rebuild of every breed in the same release, and `k9 check --all`.
+- The app loads the current and the previous major version, migrating on load. Older majors are rejected with a message naming the version.
+
+Trap: never rename a semantic ID in a minor version; to saved poses a rename is a removal plus an addition.
 
 ### Skeleton contract
 
@@ -144,7 +187,7 @@ R08 — Store versioned JSON presets for standing, sitting, lying, running, jump
 
 ```json
 {
-  "schemaVersion": 1, "rigVersion": "canine-1",
+  "schemaVersion": 1, "rigVersion": "1.2.0",
   "id": "sit-pant", "layers": ["sit", "pant"],
   "fkDelta": {"head": [0, 0, 0, 1]},
   "controls": {"jawOpen": 0.4, "tailCurl": 0.2},
@@ -212,7 +255,7 @@ R11 — Treat coat as a replaceable module. Preview geometry may be lightweight;
 
 ### Attachment and deformation
 
-Store root triangle IDs, barycentric coordinates, tangent frames and deterministic seeds against a named body topology revision. Reject stale attachments when that topology changes; regenerate or explicitly migrate them. For simple clumps, transfer normalized skin weights from the body. For long locks, evaluate the skinned root frame then solve guide curves with length constraints, gravity and collision. Generate solid sweeps with caps and consistent winding. Use a deterministic settle pass rather than mandatory real-time simulation. Consider pose-specific coat correctives for extreme sitting or lying poses.
+Store root triangle IDs, barycentric coordinates, tangent frames and deterministic seeds against the exported detail GLB's computed `topologyRevision`. Trap: the glTF exporter splits vertices at UV seams and hard normals and may reorder them (unverified), so triangle IDs in the `.blend` are not triangle IDs in the GLB; attachments generated in Blender against its own mesh will silently land on the wrong triangles. Reject stale attachments when that topology changes; the build regenerates them (§02A). For simple clumps, transfer normalized skin weights from the body. For long locks, evaluate the skinned root frame then solve guide curves with length constraints, gravity and collision. Generate solid sweeps with caps and consistent winding. Use a deterministic settle pass rather than mandatory real-time simulation. Consider pose-specific coat correctives for extreme sitting or lying poses.
 
 ### Print-aware detail
 
@@ -257,9 +300,21 @@ Initial desktop proposals: interactive preview at 30 FPS or better, one active b
 
 ### Suggested layout
 
+Asset repo (Git LFS, §01):
+
 ```text
-blender/    addon/ templates/ validators/ fixtures/
-assets/     breeds/ gestures/ expressions/ coats/
+breeds/<id>/  <id>.blend  sculpt/ (read-only)  landmarks.json
+blender/      build.py  addon/ templates/ validators/ fixtures/
+pins.json     Blender and exporter versions
+```
+
+Site repo:
+
+```text
+tools/k9/   build, check, release commands (§02A)
+breeds/     <id>/<assetRevision>/ immutable packages; breeds.json live index
+assets/     gestures/ expressions/ coats/
+goldens/    <id>/<pose>.json reference results (§09)
 src/        engine/rig/ pose/ ik/ constraints/ coat/
             editor/ state/ viewport/ assets/ export/
 wasm/       geometry/ validation/ bindings/
@@ -269,17 +324,36 @@ tests/      unit/ fixtures/ integration/ print/
 
 ### Breed package
 
-manifest.json: schema and rig versions, breed ID, asset URLs, units (always `"m"`), expected life-size rest bounds in metres, semantic bone map, anatomical measurements, optional capabilities, joint limits, preferred bend directions, coat metadata and license. Record the source-sculpt revision (provenance only) and the detail-mesh `topologyRevision` that coat attachments are versioned against. detail.glb: the skinned print-detail mesh with skeleton, morphs and textures. preview.glb (optional): a decimated LOD of the same mesh, same skeleton and weights. Optional height maps, masks, guide data and corrective assets. Include hashes or revision IDs to invalidate stale caches; reject incompatible revisions at load time.
+manifest.json: schema and rig versions, breed ID, asset URLs, units (always `"m"`), expected life-size rest bounds in metres, semantic bone map, anatomical measurements, optional capabilities, joint limits, preferred bend directions, coat metadata and license. Record the source-sculpt revision (provenance only), the three revisions below, and approval (`approvedBy`, date). detail.glb: the skinned print-detail mesh with skeleton, morphs and textures. preview.glb (optional): a decimated LOD of the same mesh, same skeleton and weights. Optional height maps, masks, guide data and corrective assets. 
+
+### Revision levels
+
+A package carries three revisions, each computed by the build, never typed:
+
+| Revision | What it is | Changes when |
+| --- | --- | --- |
+| `rigVersion` | semver of the canonical rig (§03) | bones, chains, controls or their meaning change |
+| `topologyRevision` | hash of the exported detail GLB's index buffer and vertex count | the detail mesh's triangles change |
+| `assetRevision` | hash of every byte in the package | anything changes (weights, textures, morph shapes, limits) |
+
+Loading a saved project against a newer package:
+
+- Only `assetRevision` changed: load silently.
+- `topologyRevision` changed: keep the pose, regenerate the coat from its stored parameters and seed, and tell the user the coat may look different.
+- A control, morph or bone the project uses is gone: list each by name; never drop one silently.
+- `rigVersion` major changed: run the registered migrator, or reject with the version named.
 
 ### Illustrative manifest fragment
 
 ```json
 {
-  "id": "pug", "rigVersion": "canine-1",
+  "id": "pug", "rigVersion": "1.2.0",
   "asset": "detail.glb", "preview": "preview.glb", "units": "m",
   "sourceRevision": "pug-sculpt-2",
-  "topologyRevision": "pug-body-3",
-  "coatAttachmentRevision": "pug-body-3",
+  "topologyRevision": "t-9f3a…",
+  "assetRevision": "a-41c7…",
+  "coatAttachmentRevision": "t-9f3a…",
+  "approvedBy": "creator", "approvedOn": "2026-12-13",
   "capabilities": ["jaw", "tongue", "tail"],
   "coat": {"type": "short", "heightMap": "fur.png"},
   "tail": {"chain": ["tail_01", "tail_02"],
@@ -291,7 +365,7 @@ Example values are illustrative, not breed anatomy specifications. Validate mani
 
 ### Saved project
 
-project.json (schema `project.schema.json`): schema version, app version, breed ID with its `topologyRevision`, the pose document (§04 schema, embedded), coat type and parameters with seeds, and export settings (ratio or target dimension and axis, format, base and hollowing options). A project never stores evaluated geometry or resolved joint angles; it re-evaluates on load. Loading a project whose breed revision no longer exists keeps the pose and coat intent and reports the revision change.
+project.json (schema `project.schema.json`): schema version, app version, breed ID with its `rigVersion`, `topologyRevision` and `assetRevision`, the pose document (§04 schema, embedded), coat type and parameters with seeds, and export settings (ratio or target dimension and axis, format, base and hollowing options). A project never stores evaluated geometry or resolved joint angles; it re-evaluates on load. Loading follows the revision-level rules above. Projects are user-downloaded files (the durable copy); the app also autosaves the open project to IndexedDB as a convenience that browsers may clear.
 
 ### Engineering discipline
 
@@ -316,11 +390,21 @@ Begin with Labrador and Dachshund, closed mouth, in standing, sitting, lying and
 
 | Gate | Fixture and measurement | Pass condition |
 | --- | --- | --- |
-| P0: scale and geometry parity | Blender 100 mm cube and chain; combined morph, skin and parent-transform fixture; GLB load; STL at 1:1 and 1:10 | GLB dimensions are 0.100 m; slicer dimensions are 100 mm and 10 mm within max(0.1%, 0.02 mm); evaluated vertices and bounds match the reference within a fixture-defined numerical tolerance; orientation is correct; the loader's `__root__` carries no handedness flip. |
+| P0: scale and geometry parity | Blender 100 mm cube and chain; combined morph, skin and parent-transform fixture; GLB load; STL at 1:1 and 1:10 | GLB dimensions are 0.100 m; slicer dimensions are 100 mm and 10 mm within max(0.1%, 0.02 mm); evaluated vertices and bounds match the reference within a fixture-defined numerical tolerance; orientation is correct; the loader's `__root__` carries no handedness flip. Also measures a representative detail GLB (target triangle count, full morph set, textures): file size with and without compression (Draco does not cover morph targets, meshopt may; unverified), download and parse time on the named devices. Sets a per-breed byte budget before asset production. |
 | P0s: slicer overlap behaviour | Two overlapping closed cubes, one self-intersecting closed shell (a bent tube pushed into itself) and one cube with an internal void; named resin slicer; one small print | Records whether the slicer slices overlapping shells and self-intersecting shells as their filled union without repair and without hollow artefacts. The result decides, per slicer profile, whether §07 must union and resolve in the browser or may export overlapping shells. |
 | P1: smooth print | Labrador and Dachshund, closed mouth; standing and sitting; browser export; re-import; named slicer; sample resin print | Sitting poses go through the §07 self-intersection path (prevent, detect, resolve; or accept only where P0s allows). No manual mesh repair in the slicer, no unintended components, no detected self-intersections unless P0s permits them, and the physical sample passes documented visual and dimensional inspection. Record orientation, supports, resin, scale and which self-intersection path was used. |
 | P2: coat union and resource use | A small set of medium clumps and a dense-lock stress fixture on the named integrated-graphics machine and desktop; smooth fixture as baseline; two print scales | Every intended input solid passes preflight; output passes mesh checks and slicer import. Measured on each device: preview frame rate, peak browser and worker memory, export time, cancellation latency, output size and detail loss. Set and approve resource budgets and production triangle caps from these measurements before committing to a coat category. |
 | P3: portable pose | One saved semantic pose on Labrador and Dachshund, including locked paw contact and an FK/IK edit | JSON round-trip reproduces semantic controls and targets; switching breeds preserves target intent and physical scale; neither solver silently overwrites an explicit edit. |
+
+### Regression goldens
+
+The gates above run once; goldens run on every change.
+
+- Each breed has a golden per P1 pose (and per Gate C face pose once it enters): bounds, volume, component count, self-intersection count, minimum feature thickness at a reference print scale, and vertex positions compared within a tolerance against the Blender-evaluated reference.
+- Goldens are evaluated headless in Node by the same evaluator the export worker uses, so they test what users export, not a copy.
+- CI fails on drift beyond tolerance. Updating a golden is an explicit re-bless commit that names the reason and is reviewed.
+- `k9 check <breed>` runs one breed; a change to the rig, any schema, the solver, the evaluator or the pinned Blender runs `k9 check --all`.
+- Saved-project fixtures (one per rig major still loaded) are reopened on every change to prove the §08 revision rules.
 
 ### Acceptance tests
 
@@ -363,6 +447,8 @@ Gate A: calibrate Blender → GLB → Babylon → STL scale and geometry evaluat
 - Physical object: decide (a) base — none, flattened paw contacts, or an optional plinth, and how a plinth joins the paws; (b) stability — whether export checks that the centre of mass sits inside the support polygon and warns otherwise; (c) hollowing — whether resin exports above a size threshold are hollowed with a stated wall thickness and drain holes, or left solid with a warning. Default until decided: flattened paw contacts, stability warning only, no hollowing.
 
 - Runtime: verify Babylon glTF skin/morph handling, `useRightHandedSystem` loading without root flip, gizmo integration, evaluated-geometry parity, browser worker/WASM limits and static hosting constraints with an executable fixture.
+
+- Hosting and tooling claims (all unverified in v0.6, check before Gate A): GitHub Pages size and bandwidth limits; whether Pages serves LFS content from the deploy Action; Pages cache lifetime; whether the pinned glTF exporter splits or reorders vertices; Draco versus meshopt support for morph targets; Blender refusing to apply Decimate on meshes with shape keys; Git LFS file locking for `.blend` files. The two-repo layout and the GLB attachment rule rest on the first two and the fourth.
 
 - Formats: verify 3MF units and optional color with named slicers, Blender Unit Scale 1.0 round-trip and export-only scaling; assess texture compression, GLB size and dependency licenses.
 
