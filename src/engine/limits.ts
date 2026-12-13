@@ -60,3 +60,28 @@ export const PROJECT_MAX_BYTES = 1_000_000;
 
 /** The default print size, as a target height: DECISIONS O-SIZE's default until Gate B prints record one. */
 export const DEFAULT_TARGET_HEIGHT_MM = 80;
+
+// ---- The resolve of posed self-intersection (spec §07, DECISIONS D-SELF-2). ----
+// Starting guesses; calibration/resolve-report.md has what they cost on this machine.
+
+/** The most grid nodes the resolve may spend on a desktop. Sets the voxel: about 1/270 of the dog's longest side. */
+export const SDF_MAX_VOXELS_DESKTOP = 8_000_000;
+/** The same on a phone, where the grid and Manifold's copy of it must fit a tab's memory. Not measured on a phone yet. */
+export const SDF_MAX_VOXELS_PHONE = 2_000_000;
+/**
+ * How far from the surface the grid holds the true distance, in voxels; beyond it the value is clamped.
+ * Two: a level set is found between points at most a voxel from the surface (voxeliseSolid.ts has the trade).
+ */
+export const SDF_BAND_VOXELS = 2;
+/**
+ * A loose piece of the rebuilt solid under this part of the largest piece's volume is a crumb of a wall or a
+ * neck thinner than a voxel, and dropped. A thousandth: below a toe, far below an ear or a tail.
+ */
+export const RESOLVE_CRUMB_FRACTION = 1e-3;
+/**
+ * Edges of the rebuilt surface shorter than this part of a voxel are welded away. Only zero-length edges are
+ * meant; resolveSelfIntersection.ts says why it must stay tiny.
+ */
+export const RESOLVE_WELD_VOXELS = 1e-3;
+/** How far, in voxels, two sheets of the rebuilt surface that meet at a point are pulled apart. */
+export const RESOLVE_NUDGE_VOXELS = 0.05;
