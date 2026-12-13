@@ -1,0 +1,68 @@
+# blender/reference/ - Hunyuan3D reference meshes
+
+Realistic dog meshes made with Tencent Hunyuan3D (decision 2026-12-14), used as **reference only**: the clean low-poly cage is fitted onto them by hand. They are single-image reconstructions, not sculpts; expect a soft surface, a guessed far side and noisy coat detail.
+
+| Path | What |
+|---|---|
+| `<breed-id>_hunyuan.glb` | Cleaned reference per breed: nose to -Y, Z up, paws at Z=0, centred on X/Y, scaled so the **withers** (top of the shoulder blades, not the head) are at the breed's real height (table below). Largest shell only, holes filled, watertight, <= 300k triangles. |
+| `images/codex/<breed-id>.png` | The input image per breed: "generated with OpenAI image generation via Codex CLI" (true side profile, grey studio background). |
+| `raw/` | The untouched Hunyuan output of every generation plus a raw render of each and `INDEX.md` (model, seed, resolution, time, triangles, verdict). |
+| `renders/<breed-id>_{side,front,back,top,three_quarter,head}.png` | Renders of the cleaned mesh (Blender Workbench, orthographic). |
+| `clean_reference.py` | Blender 5.2 headless cleanup + renders (usage in its header). |
+| `run_breed.py` | One breed end to end (generate, copy raw, clean, add INDEX row); `make_index.py` builds `raw/INDEX.md` from `verdicts.json`. |
+| `PROGRESS.md` | Per-breed progress log. |
+
+## How it was made
+
+- **Model:** Hunyuan3D-2.0 shape DiT (`hunyuan3d-dit-v2-0`, fp16) + its VAE, from the official repo `github.com/Tencent-Hunyuan/Hunyuan3D-2` (commit `f8db63096c8282cb27354314d896feba5ba6ff8a`, 2025-10-28) and weights `tencent/Hunyuan3D-2`. Shape only; no texture pipeline, no custom rasterizer.
+- **Why 2.0 and not 2.1:** 2.1 (`Hunyuan3D-2.1`, commit `82920d643c0dc2f7bfd7255f45f62d386edfe60c`) is also installed and runs, but its shape model needs about 10 GB VRAM; with another process holding 12+ GB of the 3090 it spilled into system memory and ran about 20 s per step (about 30 min per mesh) instead of about 1 s. See the Labrador comparison note at the end. 2.5 and 3.0 have no open weights (the `tencent` HF org lists only 1, 2, 2mini, 2mv, 2.1, Omni, Part).
+- **Settings:** 50 steps, guidance 5, octree resolution 384 (Labrador at 512), seed 1234, background removed by `rembg` (default model) before generation. About 59 s and 5.7 GiB VRAM peak at 384; 480 s and 6.6 GiB at 512 (slow only because the GPU was shared).
+- **Install:** `S:\ai\hunyuan3d\` (own venv, Python 3.11, torch 2.6 cu124, transformers 4.46, diffusers 0.31). `HF_HOME` and rembg models live there too, nothing on C:. Rerun one image: `S:\ai\hunyuan3d\run_shape.cmd <image.png> <out.glb> --seed 1234 --octree 384`; a whole breed: `python run_breed.py <breed-id>`.
+- **Cleanup** (`clean_reference.py`): rotate 90 deg about Z (Hunyuan puts the dog's length along X), keep the largest shell, fill holes, drop to Z=0, scale so the highest vertex between 30 % and 42 % of the length from the nose equals the withers height, decimate to 300k triangles if above, check manifold.
+- **Image prompt:** see `images/codex/breeds.txt` and `gen.sh` in the same folder (the Codex agent's prompts). The owner's Gemini key is free-tier and every Gemini image model answered HTTP 429 "free_tier_requests, limit: 0", so Gemini was not used.
+
+## Withers heights used
+
+Adult male, mid-range of the breed standard (FCI standard unless noted; AKC where the FCI gives no figure). The owner may overrule any value; edit `WITHERS` in `run_breed.py` and rerun.
+
+| Breed | Withers (cm) | Source |
+|---|---|---|
+| Labrador | 57 | FCI 122: males 56-57 |
+| Golden Retriever | 58 | FCI 111: males 56-61 |
+| German Shepherd | 63 | FCI 166: males 60-65 |
+| French Bulldog | 30 | AKC/FCI 101: about 27-35 |
+| Pug | 30 | AKC: 10-13 in (25-33) |
+| Dachshund (standard) | 22 | FCI 148 sets chest girth, not height; AKC/KC practice about 20-27 |
+| Chihuahua | 20 | AKC/KC: 15-23 |
+| Toy Poodle | 27 | FCI 172: up to 28 |
+| Pomeranian | 21 | FCI 97: 18-22 |
+| Shih Tzu | 26 | FCI 208: up to 26.7 |
+| Beagle | 38 | FCI 161: 33-40 |
+| Pembroke Corgi | 28 | FCI 39: 25-30 |
+| Border Collie | 53 | FCI 297: males about 53 |
+| Cocker Spaniel (English) | 39 | FCI 5: males 39-41 |
+| Boxer | 60 | FCI 144: males 57-63 |
+| Great Dane | 80 | FCI 235: males at least 80 |
+| Yorkshire Terrier | 22 | AKC/KC practice: 18-23 |
+| Miniature Schnauzer | 35 | FCI 183: 30-35 |
+| Shiba Inu | 39.5 | FCI 257: males 39.5 |
+| Bernese Mountain Dog | 66 | FCI 45: males 64-70 |
+| Maltese | 23 | FCI 65: males 21-25 |
+| Greyhound | 72 | FCI 158: males 71-76 |
+
+These figures are recalled from the standards, not re-fetched during the run; check any value that matters before using it as a measurement.
+
+## Known problems (all meshes)
+
+- Single side image: the far side, chest width and top view are guesses; bodies tend to be a little narrow and the tail sometimes curves sideways in the top view.
+- Coat texture (Golden, Pomeranian, Yorkshire and similar) becomes lumpy geometry; use the silhouette, not the fur.
+- Legs: the two legs of a pair can sit very close or touch at the paws; see each breed's verdict in `raw/INDEX.md`.
+- Bounding-box and withers values assume the dog stands square; a head held very high does not move the withers because the measurement window ignores it.
+
+## Licence - Tencent Hunyuan 3D 2.0 Community License
+
+`S:\ai\hunyuan3d\LICENSE` (copied from the repo; same text is in `repo21/LICENSE` for 2.1) governs the model and its output. Territory clause, exactly as written in the LICENSE file:
+
+> “Territory” shall mean the worldwide territory, excluding the territory of the European Union, United Kingdom and South Korea.
+
+and section 5(c): "You must not use, reproduce, modify, distribute, or display the Tencent Hunyuan 3D 2.0 Works, Output or results of the Tencent Hunyuan 3D 2.0 Works outside the Territory. Any such use outside the Territory is unlicensed and unauthorized under this Agreement." Section 5(b) also forbids using the Output "to improve any other AI model". Practical effect for mixo-k9: these meshes and anything shown or distributed from them must not be used in the EU, UK or South Korea; reference-only use in Taiwan is inside the Territory. The mesh is a modelling reference; the shipped cages are our own geometry, but check the licence with a lawyer before shipping a product derived from it.

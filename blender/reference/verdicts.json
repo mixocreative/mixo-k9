@@ -1,0 +1,7 @@
+{
+ "hy2.0-labrador-seed1234-oct512.glb": "good: broad head, otter tail, four separated legs; chest a little narrow from a side-only image. CHOSEN",
+ "hy2.0-golden-retriever-seed1234.glb": "good: four legs; feathering is lumpy noise; hind hock a little stubby. CHOSEN",
+ "hy2.0-german-shepherd-seed1234.glb": "good: erect ears, four legs; slightly fox-like thin body. CHOSEN",
+ "hy2.0-french-bulldog-seed1234.glb": "usable: an extra ear spike behind the left ear (far ear doubled); retry pending. CHOSEN",
+ "hy2.0-pug-seed1234.glb": "good: curled tail, wrinkles, four legs. CHOSEN"
+}
