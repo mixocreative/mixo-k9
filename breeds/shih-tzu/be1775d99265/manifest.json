@@ -2,15 +2,15 @@
   "schemaVersion": "0.1.0",
   "rigVersion": "0.1.0",
   "lookVersion": "0.1.0",
-  "id": "pomeranian",
+  "id": "shih-tzu",
   "name": {
-    "en": "Pomeranian (draft)"
+    "en": "Shih Tzu (draft)"
   },
   "units": "m",
   "restBoundsM": [
-    0.10359053313732147,
-    0.2224767542338668,
-    0.23030167818069458
+    0.13955499231815338,
+    0.30118838432923667,
+    0.40856488049030304
   ],
   "boneMap": {
     "root": "root",
@@ -98,17 +98,17 @@
     "fit.tail-set.max"
   ],
   "regions": [],
-  "topologyRevision": "5a168c48d14ff2f878ecb6476baffae29e338f9cf1477836420ebd4508d2e705",
+  "topologyRevision": "f58f4e314a1ce878a6fb1b217381def4931ea308e825b1a56df14782b5d278bc",
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "7981ee4a2e45f26702fd1b9b7ebcc83109b27d85a5f380e70a4ff3ce7728ccf7",
-      "bytes": 6836776
+      "sha256": "97319a7bec6d62126146c6dd37dd4e4bd7297101801dd00c1255660f3eb16e98",
+      "bytes": 6818220
     },
     {
       "path": "preview.glb",
-      "sha256": "bfb865549a48d85c8b8786e7d40642b69acb338582c3f56bef1aff4cc8f4d8fb",
-      "bytes": 3150640
+      "sha256": "d41d6828bb68a4fdb0718552f86db500c0b83fb1c9a5231f105f32e4f6179bbd",
+      "bytes": 3150688
     }
   ],
   "licence": "All rights reserved"

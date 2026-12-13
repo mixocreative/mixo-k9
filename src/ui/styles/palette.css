@@ -37,4 +37,8 @@
   /* k9's scene roles (spec §04A "Viewport colours"): a highlighted region, a problem region. */
   --k9-region: #1f8a8a;
   --k9-problem: var(--signal);
+  /* The posing handles (src/render/PoseOverlay.tsx): the dog's left and right, told apart at a glance; the
+     middle line is ink, the selected one the accent. */
+  --k9-left: var(--k9-region);
+  --k9-right: var(--warning);
 }

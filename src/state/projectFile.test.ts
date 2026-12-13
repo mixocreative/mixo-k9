@@ -100,3 +100,23 @@ test("the owner's photos are saved and read back; one that is not a JPEG picture
   if (!('project' in bad)) throw new Error(bad.error);
   expect(bad.project.photos).toEqual({});
 });
+
+test('a pose made by hand and the project\'s own poses are saved and read back; a file from before them still opens', () => {
+  const pose = {
+    schemaVersion: '0.1.0', rigVersion: '0.1.0', layers: ['a-pose@1'], controls: { headTurn: 0.5 },
+    overrides: { head: { fkDelta: [0, 0.087, 0, 0.996] as [number, number, number, number] } },
+    edits: { 'forearm.R': { fkDelta: [0.259, 0, 0, 0.966] as [number, number, number, number], owner: 'ik' as const } },
+    bodyMoveNorm: [0, -0.1, 0.05] as [number, number, number],
+    contacts: { 'front.L': { frame: 'rest-pelvis-height-v1', targetNorm: [0.2, 0.08, 0.6] as [number, number, number], contact: 'locked' } },
+  };
+  const saved = project({ pose, myPoses: [{ name: 'My pose 1', pose }] });
+  expect(readProjectFile(writeProjectFile(saved, '0.0.0'))).toEqual({ project: saved });
+  // An older file has neither field: no hand edits, no poses of its own.
+  const read = readProjectFile(readFileSync('tests/fixtures/project/ok.json', 'utf8'));
+  expect('project' in read && read.project.myPoses).toEqual([]);
+  expect('project' in read && read.project.pose?.edits).toBeUndefined();
+  // A hand edit that is not four numbers and an owner is refused with the file, before it can reach the engine.
+  const bad = JSON.parse(writeProjectFile(saved, '0.0.0'));
+  bad.pose.edits['forearm.R'] = { fkDelta: [0, 0, 1], owner: 'ik' };
+  expect(readProjectFile(JSON.stringify(bad))).toEqual({ error: 'PROJECT-SCHEMA' });
+});

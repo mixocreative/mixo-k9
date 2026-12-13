@@ -2,13 +2,17 @@
 // viewport out. The one path both the preview and the export take (R17), so they cannot disagree.
 import type { MeshData } from '../contracts/meshData';
 import { evaluateGeometry, findLowestY } from './evaluateGeometry';
-import { composePose, type PoseDocument } from './pose/composePose';
-import { solveSkeleton } from './pose/solveSkeleton';
+import type { PoseDocument } from './pose/composePose';
+import { poseSkeleton } from './pose/poseSkeleton';
 
 export interface DogState {
   morphWeights: number[];
   /** 4 per joint (xyzw), in the parent's frame: set on the viewport's bones. */
   localRotations: Float32Array;
+  /** 3 per joint, in the parent's frame: the rest offsets, but for a body dragged in Drag paws. Set on the viewport's bones too. */
+  localTranslations: Float32Array;
+  /** 16 per joint: where each posed joint is, before the lift. What the posing handles are drawn from. */
+  worldMatrices: Float32Array;
   /** 16 per joint, from solveSkeleton: what a swapped part is posed with (parts/fitPart.ts). */
   skinMatrices: Float32Array;
   /** How far the whole dog is raised (or lowered, negative) so its lowest point rests on the floor. */
@@ -27,9 +31,9 @@ export interface DogState {
  * own; reusing the preview's lift for the detail mesh leaves the print a fraction of a millimetre off the floor.
  */
 export function resolveDogState(mesh: MeshData, morphWeights: number[], pose: PoseDocument | null): DogState {
-  const { localRotations, skinMatrices } = solveSkeleton(mesh.skeleton, composePose(pose));
+  const { localRotations, localTranslations, skinMatrices, worldMatrices } = poseSkeleton(mesh.skeleton, pose);
   const positions = evaluateGeometry(mesh, { morphWeights, skinMatrices, liftM: 0 });
   const liftM = findLowestY(mesh.positions) - findLowestY(positions);
   for (let at = 1; at < positions.length; at += 3) positions[at] += liftM;
-  return { morphWeights, localRotations, skinMatrices, liftM, positions };
+  return { morphWeights, localRotations, localTranslations, worldMatrices, skinMatrices, liftM, positions };
 }

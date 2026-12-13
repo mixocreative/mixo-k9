@@ -9,7 +9,7 @@ import type { Coat, CoatPattern } from '../engine/colour/composeCoat';
 import type { PaintLayer } from '../engine/colour/paintLayer';
 import type { PhotoPlace, ViewName } from '../engine/colour/photoProjection';
 import { DEFAULT_TARGET_HEIGHT_MM } from '../engine/limits';
-import type { PoseDocument } from '../engine/pose/composePose';
+import { POSE_VERSIONS, type PoseDocument } from '../engine/pose/composePose';
 
 /** The breed a project is on, with the revisions it was last saved against (spec §08 "Saved project"). */
 export interface ProjectBreed { id: string; assetRevision: string; topologyRevision: string; rigVersion: string; lookVersion: string }
@@ -49,6 +49,8 @@ export interface Project {
   photos: Partial<Record<ViewName, ProjectPhoto>>;
   /** null is the rest pose. */
   pose: PoseDocument | null;
+  /** "Save as my pose": the project's own poses, each a whole pose document with the name it was given. */
+  myPoses: { name: string; pose: PoseDocument }[];
   export: ExportSettings;
 }
 
@@ -62,6 +64,7 @@ export function makeProject(): Project {
     colour: { baseHex: null, base: null, lightness: 0, lighterBelly: true, pattern: null, paint: null },
     photos: {},
     pose: null,
+    myPoses: [],
     export: { printProfile: null, format: 'stl', size: { kind: 'target', dimension: 'height', mm: DEFAULT_TARGET_HEIGHT_MM } },
   };
 }
@@ -69,7 +72,6 @@ export function makeProject(): Project {
 export const useProject = create<Project>(() => makeProject());
 
 const commit = (change: Partial<Project>) => useProject.setState(change);
-const POSE_VERSIONS = { schemaVersion: '0.1.0', rigVersion: '0.1.0' };
 
 /**
  * Puts the project on a breed. Fit values, parts and colours carry over (spec §04B "Breed switch"); the new breed's
@@ -132,6 +134,26 @@ export function applyPreset(ref: string, preset: PoseDocument): void {
 export function setControl(controlId: string, value: number): void {
   const pose = useProject.getState().pose;
   commit({ pose: { ...POSE_VERSIONS, ...pose, controls: { ...pose?.controls, [controlId]: value } } });
+}
+
+/**
+ * One finished hand edit of the pose (a joint turned, a paw dragged, mirror, a reset, Undo, Redo, a saved pose
+ * applied): the whole pose after it. The spec's `rotateBone`, `moveTarget`, `mirror` and `resetChannels` in one
+ * command, as `setPaint` is for strokes; the edits themselves are made by src/engine/pose/editPose.ts and the
+ * Undo steps kept by src/state/poseStore.ts.
+ */
+export function setPose(pose: PoseDocument | null): void {
+  commit({ pose });
+}
+
+/** "Save as my pose": the pose as it is now joins the project's own list under `name`. */
+export function saveMyPose(name: string): void {
+  const { pose, myPoses } = useProject.getState();
+  if (pose) commit({ myPoses: [...myPoses, { name, pose }] });
+}
+
+export function removeMyPose(index: number): void {
+  commit({ myPoses: useProject.getState().myPoses.filter((_, i) => i !== index) });
 }
 
 export function setExportSettings(change: Partial<ExportSettings>): void {

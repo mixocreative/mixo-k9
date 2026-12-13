@@ -31,5 +31,21 @@
       ],
       "owner": "fk"
     }
-  }
+  },
+  "edits": {
+    "forearm.R": {
+      "fkDelta": [
+        0.259,
+        0,
+        0,
+        0.966
+      ],
+      "owner": "ik"
+    }
+  },
+  "bodyMoveNorm": [
+    0,
+    -0.1,
+    0
+  ]
 }

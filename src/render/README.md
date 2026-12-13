@@ -16,6 +16,8 @@ Start here: `renderScene.ts` (`startViewport(canvas)`: the one way in), then `fr
 | syncCoat.ts | keeps the dog's colours the same as the project's coat (base, pattern, paint), and is the brush while the Paint mode is on: a press on the dog becomes dabs on the paint layer. Reads stores, like syncDog |
 | pointerTool.ts | hands the pointer to a tool (the brush): a press on the dog goes to the tool, beside it or with two fingers to the view; zoom at the pointer |
 | PhotoOverlay.tsx | React: draws the owner's photo of their dog over the view where the project places it, and takes the press that picks a colour or a neutral spot from it. Redrawn after every frame, from `Viewport.getView()` |
+| syncPose.ts | the posing tool while Rotate joints or Drag paws is on (DECISIONS D-POSE-1): works out where the handles are from the posed skeleton, takes a press on one, and turns the drag into a hand edit of the pose through `editPose.ts`. Reads stores, like syncDog |
+| PoseOverlay.tsx | React: draws the handles and bones over the view on a 2D canvas after every frame, and writes where they are to `data-handles` for the walk |
 | roleColors.ts | reads a palette role (CSS variable) for the scene; the only door for a colour |
 | probeWebgl.ts | `?probe=webgl`: one Babylon frame, for the walk and for a person on a new device |
 
@@ -82,7 +84,7 @@ pointer listeners on the canvas. A tool gets rays, not events: `begin` returns t
 something of its own (then `move` and `end` are its), false to let the press turn the view; `cancel` when a
 second finger turns the press into a two-finger orbit; `probe` says where a zoom should close. Whoever owns
 the mode sets it and clears it: `syncCoat.ts` `giveBrush` does that for `colour.paint`, from the stage and
-`paintStore.look`. Trap: two callers setting tools would take the pointer from each other; a new mode needs
+`paintStore.look`; `syncPose.ts` `giveTool` does it for `pose.rotate` and `pose.drag`. Trap: two callers setting tools would take the pointer from each other; a new mode needs
 its own stage (or mode) id so only one of them is ever active.
 
 **The brush** (`syncCoat.ts`, DECISIONS D-COLOUR-2). The ray under the pointer is Babylon's; everything after is
@@ -94,3 +96,15 @@ and follows any fit, pose or part. A stroke is committed to the project when the
   cannot be painted; the swapped part itself cannot be painted yet either (it takes the body's colour nearest it).
 - Trap: `paintDog(rgb, vertices)` copies only those vertices on the CPU but uploads the whole colour buffer.
   Measure before adding dirty ranges: it is one `bufferSubData` of a few hundred kilobytes.
+
+**The posing tool** (`syncPose.ts`, DECISIONS D-POSE-1). Nothing of it is in the 3D scene: `syncDog` hands it
+every evaluated dog (`setPosed`), it reads the joints' places from the engine's `worldMatrices`, and
+`PoseOverlay.tsx` projects them with `Viewport.getView()` onto a 2D canvas. A press picks the nearest handle
+in SCREEN pixels (26 under a finger, 16 under a mouse), so the dot is not the touch target; a press beside
+every handle returns false from `begin` and turns the view. A drag calls the engine (`rotateJoint`,
+`dragTarget`, `moveBody`) from the pose the drag STARTED on, with the whole movement so far, and shows it with
+`previewPose` (no Undo step); `end` commits one step, `cancel` (a second finger) puts the starting pose back.
+Traps: the overlay redraws on the scene's frames, and the scene only draws when woken, so anything that moves
+a handle must end in `show()` (a pose change does, through `driveDog`); and from the side the two paws of a
+pair lie on one another and depth does not decide which is taken: the person turns the view a little to
+reach the far one.

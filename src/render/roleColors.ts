@@ -2,7 +2,7 @@
 // (spec §04A "Viewport colours"). The colour-literals guard fails on a colour written anywhere else in here.
 // Coat and dog colours are content and do not come through here.
 
-export type Role = '--ink' | '--accent' | '--k9-region' | '--k9-problem';
+export type Role = '--ink' | '--surface' | '--accent' | '--k9-region' | '--k9-problem' | '--k9-left' | '--k9-right';
 
 /**
  * Output: the role's value as CSS text, ready for a 2D canvas (fillStyle, a gradient stop).

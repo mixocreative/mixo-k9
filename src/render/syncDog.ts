@@ -1,6 +1,6 @@
 // Keeps the dog in the viewport the same as the project: shows the loaded breed, and after every change of fit,
 // pose or parts resolves the new state with the engine and hands it to the scene. The coat's colours and the
-// brush are syncCoat.ts, which this starts.
+// brush are syncCoat.ts, the posing handles syncPose.ts; this starts both.
 // The scene lives outside React (spec §01), so this subscribes to the stores itself instead of rendering.
 // No Babylon import here: it talks to the scene only through the Viewport.
 import type { MeshData } from '../contracts/meshData';
@@ -14,6 +14,7 @@ import { useProject } from '../state/projectStore';
 import { useSession } from '../state/sessionStore';
 import type { Viewport } from './renderScene';
 import { startCoatSync } from './syncCoat';
+import { startPoseSync } from './syncPose';
 
 /**
  * Input: the running viewport, and a callback told when a dog is first on show or could not be shown.
@@ -43,6 +44,8 @@ export function startDogSync(viewport: Viewport, onShown: (ok: boolean) => void)
   };
   // Not on every dab of a stroke (it recolours the parts whole): when the coat is recomposed, and when a stroke ends.
   const coat = startCoatSync(viewport, drawParts);
+  // The posing handles follow the joints the engine solved (syncPose.ts).
+  const posing = startPoseSync(viewport);
 
   const drive = () => {
     if (!shown) return;
@@ -50,9 +53,10 @@ export function startDogSync(viewport: Viewport, onShown: (ok: boolean) => void)
     const { fit, pose } = useProject.getState();
     const morphNames = mesh.morphs.map((morph) => morph.name);
     state = resolveDogState(mesh, resolveMorphWeights(morphNames, fit), pose);
-    viewport.driveDog({ morphNames, morphWeights: state.morphWeights, jointNames: mesh.skeleton.names, localRotations: state.localRotations, liftM: state.liftM });
+    viewport.driveDog({ morphNames, morphWeights: state.morphWeights, jointNames: mesh.skeleton.names, localRotations: state.localRotations, localTranslations: state.localTranslations, liftM: state.liftM });
     // The brush hits the triangles that are drawn: not the dog's own ear under a swapped one.
     coat.setPosed(state.positions, parts ? parts.cut.indices : mesh.indices);
+    posing.setPosed(mesh, state);
     drawParts();
   };
   /**
@@ -101,5 +105,5 @@ export function startDogSync(viewport: Viewport, onShown: (ok: boolean) => void)
     // The owner's photo lines up with the dog from its own side only: the camera is held there while it shows.
     if (session.photoView !== before.photoView) viewport.lockView(session.photoView);
   });
-  return () => { stopBreeds(); stopProject(); stopView(); coat.stop(); };
+  return () => { stopBreeds(); stopProject(); stopView(); coat.stop(); posing.stop(); };
 }

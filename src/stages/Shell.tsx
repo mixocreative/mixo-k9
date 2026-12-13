@@ -23,6 +23,7 @@ import { FitPanel } from './FitPanel';
 import { goTo } from './goTo';
 import { decidePrimary, exitHandle, keysForMove, primaryHandle, rootHandle, stepHandle } from './handles';
 import { PosePanel } from './pose/PosePanel';
+import { DragPawsPanel, RotateJointsPanel } from './pose/PoseToolsPanel';
 import { entryOf, isOpen, MOVES, STEP_ORDER, type Move, type StageId } from './registry';
 import { SaveKey } from './SaveKey';
 import { StageDialog } from './StageDialog';
@@ -34,6 +35,8 @@ const PANELS: Partial<Record<StageId, ComponentType>> = {
   'colour': ColourPanel,
   'colour.paint': PaintPanel,
   'pose': PosePanel,
+  'pose.rotate': RotateJointsPanel,
+  'pose.drag': DragPawsPanel,
   'export.setup': ExportSetupPanel,
   'export.running': ExportRunningPanel,
   'export.result': ExportResultPanel,

@@ -45,6 +45,28 @@
         "type": "object"
       }
     },
+    "edits": {
+      "type": "object",
+      "description": "Turns made by hand (Rotate joints, Drag paws), each on top of the preset and the sliders. Additive: a pose without it has none.",
+      "propertyNames": {
+        "$ref": "rig-0.1.0.json#/$defs/boneId"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["fkDelta", "owner"],
+        "properties": {
+          "fkDelta": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+          "owner": { "enum": ["fk", "ik"] }
+        }
+      }
+    },
+    "bodyMoveNorm": {
+      "description": "How far the whole body was dragged, in units of the pelvis's rest height (model axes). Additive.",
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    },
     "overrides": {
       "type": "object",
       "propertyNames": {

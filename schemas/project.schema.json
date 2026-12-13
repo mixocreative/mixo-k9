@@ -71,6 +71,20 @@
     "pose": {
       "$ref": "pose.schema.json"
     },
+    "myPoses": {
+      "type": "array",
+      "maxItems": 100,
+      "description": "\"Save as my pose\": the project's own poses. Additive: a file without it has none.",
+      "items": {
+        "type": "object",
+        "required": ["name", "pose"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 80 },
+          "pose": { "$ref": "pose.schema.json" }
+        },
+        "additionalProperties": false
+      }
+    },
     "export": {
       "type": "object"
     }

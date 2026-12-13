@@ -2,15 +2,15 @@
   "schemaVersion": "0.1.0",
   "rigVersion": "0.1.0",
   "lookVersion": "0.1.0",
-  "id": "corgi",
+  "id": "beagle",
   "name": {
-    "en": "Corgi (draft)"
+    "en": "Beagle (draft)"
   },
   "units": "m",
   "restBoundsM": [
-    0.15245696902275085,
-    0.3450682691909037,
-    0.46979641914367676
+    0.2151254341006279,
+    0.4352134690780076,
+    0.604377418756485
   ],
   "boneMap": {
     "root": "root",
@@ -98,17 +98,17 @@
     "fit.tail-set.max"
   ],
   "regions": [],
-  "topologyRevision": "9f0b3719efafb8e6dbbf541d4bfaa71c1de8e687492d527a2b6331bb60e97c4a",
+  "topologyRevision": "f82d4a04db0516e08099737a414a675178a4a2b9136272ac1e3cc58bd5144217",
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "92f8bc3a3b4aed111c90028e78314f39beedb0f580fed977c08bde2f76a8c7ce",
-      "bytes": 6841512
+      "sha256": "23631500e531e942c1e49e2e202006331076af29840515cc31ce5976213a2f6d",
+      "bytes": 6801764
     },
     {
       "path": "preview.glb",
-      "sha256": "84b86fe7284d6252a721e480f7e7a91147fd70f468906198124808287543d47c",
-      "bytes": 3150760
+      "sha256": "af054fd8b0efe20dc7814ca92c13c68f836efa210539aee9b18f400b78db2b6e",
+      "bytes": 3150560
     }
   ],
   "licence": "All rights reserved"

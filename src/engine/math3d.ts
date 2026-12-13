@@ -61,3 +61,33 @@ export function multiplyMatrices(out: Float32Array, outAt: number, a: ArrayLike<
     }
   }
 }
+
+export type Vec3 = [number, number, number];
+
+/** The vector turned by a unit quaternion. */
+export function rotateVec(q: Quat, v: ArrayLike<number>): Vec3 {
+  // v + 2w(u × v) + 2u × (u × v), u being the quaternion's vector part.
+  const [x, y, z, w] = q;
+  const cx = y * v[2] - z * v[1], cy = z * v[0] - x * v[2], cz = x * v[1] - y * v[0];
+  return [v[0] + 2 * (w * cx + y * cz - z * cy), v[1] + 2 * (w * cy + z * cx - x * cz), v[2] + 2 * (w * cz + x * cy - y * cx)];
+}
+
+/** How far a unit quaternion turns, 0…180 degrees. */
+export const quatAngleDeg = (q: Quat): number => (2 * Math.acos(Math.min(1, Math.abs(q[3]))) * 180) / Math.PI;
+
+/**
+ * The shortest turn that takes direction `from` to direction `to` (neither need be unit length).
+ * Opposite directions have no shortest turn: a half turn about any axis square to `from` is returned.
+ */
+export function quatBetween(from: ArrayLike<number>, to: ArrayLike<number>): Quat {
+  const a = Math.hypot(from[0], from[1], from[2]), b = Math.hypot(to[0], to[1], to[2]);
+  if (a === 0 || b === 0) return [0, 0, 0, 1];
+  const dot = (from[0] * to[0] + from[1] * to[1] + from[2] * to[2]) / (a * b);
+  if (dot < -0.999999) {
+    const side: Vec3 = Math.abs(from[0]) < 0.9 * a ? [1, 0, 0] : [0, 1, 0];
+    const axis: Vec3 = [from[1] * side[2] - from[2] * side[1], from[2] * side[0] - from[0] * side[2], from[0] * side[1] - from[1] * side[0]];
+    const length = Math.hypot(axis[0], axis[1], axis[2]);
+    return [axis[0] / length, axis[1] / length, axis[2] / length, 0];
+  }
+  return normalizeQuat([(from[1] * to[2] - from[2] * to[1]) / (a * b), (from[2] * to[0] - from[0] * to[2]) / (a * b), (from[0] * to[1] - from[1] * to[0]) / (a * b), 1 + dot]);
+}

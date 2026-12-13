@@ -193,7 +193,7 @@ The live scene stays at life size. At export the user chooses a ratio 1:N (scale
 
 R08 — Catalogue presets (`catalogue/poses/`, one versioned file each) for standing, sitting, lying, play bow, begging, a raised paw, running and stretching; tail, ear and expression presets layered on top. **Pose-solve order:** rest → body preset → tail and ear layers → slider edits → paw contacts → corrective morph weights. It decides joint rotations and morph weights; the geometry-evaluation order (§01) turns them into vertices. Correctives are decided last here but applied first in evaluation, as morphs.
 
-**Channel masks.** Each preset declares the channels it owns (bone ids and control ids). A later layer overrides earlier layers only on channels it owns; a slider edit owns its control. Rotations blend by quaternion interpolation. `layers` lists preset `id@version` references in order. `overrides` maps a bone id to a rest-relative quaternion delta and its owner (`fk` or `ik`); it carries manual edits from Rotate joints and Drag paws.
+**Channel masks.** Each preset declares the channels it owns (bone ids and control ids). A later layer overrides earlier layers only on channels it owns; a slider edit owns its control. Rotations blend by quaternion interpolation. `layers` lists preset `id@version` references in order. `overrides` maps a bone id to a rest-relative quaternion delta: a preset's own bones. `edits` has the same shape plus an owner (`fk` or `ik`) and carries the turns made by hand in Rotate joints and Drag paws, each applied on top of the layers and sliders (below).
 
 A portable pose stores semantic controls and normalised contact targets as its intent, never one breed's resolved joint angles.
 
@@ -211,9 +211,18 @@ A portable pose stores semantic controls and normalised contact targets as its i
 
 `controls` are named semantic sliders; `contacts` are keyed by chain id (`front.L`, `hind.R`). `targetNorm` values are fractions of the anatomical normalisation dimensions in the named frame, not metres; the `Norm` suffix names the unit, as `Mm` and `M` do elsewhere. The schema validates keys against the rig's namespaces. Examples here are illustrative; CI validates the fixtures in `tests/fixtures/`, not this file.
 
-### Manual posing
+### Posing by hand
 
-Rotate joints (`pose.rotate`, FK gizmos) and Drag paws (`pose.drag`, IK targets for paws, head and pelvis), under More in the Pose step. FK/IK ownership per chain is in the rig file. A solver never overwrites an explicit edit; locked contacts and unreachable targets are shown. Mirror left/right and reset selected channels. Saved user poses are portable across breeds.
+As built 2026-12-14 (DECISIONS D-POSE-1). Two modes of the Pose step, each entered by its own key, left by Done, and each with a key to the other: **Rotate joints** (`pose.rotate`) and **Drag paws** (`pose.drag`). While one is on, the skeleton is drawn over the dog as handles (a dot per joint, thin bones, the dog's left and right in two colours, the selected one ringed) and a press on a handle belongs to the tool; a press beside every handle, two fingers, and the wheel still turn and zoom the view (§04A).
+
+- **Rotate joints.** A press selects a joint, a drag swings its bone the way the pointer goes, flat to the screen, about the joint; the Twist slider rolls it about its own length. Each joint has a limit, a cone about its rest direction (`src/engine/pose/rigJoints.ts`): past it the turn slows to a stop over `LIMIT_SOFT_DEG`, and the joint is ringed and named as "as far as it turns". A preset that itself bends a joint past its limit widens the limit to that bend.
+- **Drag paws.** A paw, the head and the body each have one large handle. A dragged paw or head is followed by its limb (two-bone solve, the knee and hock bending the way they do at rest; the head by its neck); the body handle moves the whole dog. **Lock** plants a paw: it stays where it stands while the body or any joint above it moves. A place a limb cannot reach is shown (dashed line to the place, a hollow ring on it) and counted in words.
+- **Tools, both modes:** Undo and Redo of every pose change of the session; Reset this joint; Back to the pose (drops every hand edit and lock, keeps the preset and sliders); Copy left side to right and right to left; the four views.
+- **Order.** rest → presets → slider edits → hand edits → locked paws re-solved. A hand edit is a turn ON TOP of what the presets and sliders give that bone, so a slider still moves a hand-posed dog; no solver overwrites an explicit edit: turning a joint of a locked limb by hand unlocks that paw.
+- **Saved** in the pose document: `edits` (bone id → `fkDelta`, owner `fk` or `ik`), `bodyMoveNorm` (the body's move in pelvis rest heights) and `contacts` (locked paws, frame `rest-pelvis-height-v1`). All three are optional: a file without them is a dog not posed by hand. "Save as my pose" puts a copy in the project's `myPoses`.
+- **Portability, and what is lost.** A hand pose is stored as per-bone turns relative to rest plus lengths in pelvis heights, so it opens on any breed of the same rig and looks like the same gesture. It is NOT re-solved there: on a breed with other proportions a paw that touched the floor, or a locked paw's place, can be a little off, until a handle is dragged again on that breed (which re-solves the locks).
+- **Export.** The same `resolveDogState` poses the exported dog (R17); a folded skin is rebuilt as for a preset (§07) and the lowest point is put on the floor. A hand pose that tips a dog whose preset stood adds the warning `WARN-TIPS` ("this pose tips over without a base") to the result; the Pose step says the same before export.
+- **Not built:** ring gizmos, per-axis limits, locking the head, renaming a saved pose, moving a saved pose between projects other than inside the project file.
 
 ## 04A / Editor UI contract
 
@@ -547,6 +556,7 @@ Values are illustrative, not anatomy.
 | `coat` | type, generator version, parameters and seed, where the breed has a procedural coat |
 | `collar` | type id@version, position, colours, tag shape and text |
 | `pose` | the §04 pose document, embedded |
+| `myPoses` | the project's own poses ("Save as my pose"): a name and a §04 pose document each. A file without it has none |
 | `export` | `printProfile`, format (STL or 3MF), ratio or one of `targetHeightMm`/`targetLengthMm`/`targetWidthMm`, base and hollowing options |
 
 Never saved: evaluated geometry, resolved joint angles, the reference photo.
@@ -563,7 +573,7 @@ Typed in `src/contracts/`; each states inputs, outputs, errors and its version r
 - **`EvaluatedGeometry`** (`evaluateGeometry(mesh: MeshData, state: EvaluationState) → EvaluatedGeometry`): per component, `positions: Float32Array`, `indices: Uint32Array`, `uvs: Float32Array`, `sourceComponent` id; frame; units (`M` before scaling, `Mm` after); which transforms are applied.
 - **`ExportSnapshot`** (store → worker): an immutable copy of fit, pose and resolved morph weights, coat parameters and seed, colour layers and the active breed's paint, collar and tag, export settings and `appVersion`, plus the verified package buffers transferred to the worker (never re-fetched). Round-trip fixtures exercise every field.
 - **Export worker protocol:** every message carries `protocolVersion` and `jobId`. Main → worker: `start(snapshot)`. Worker → main: `progress{jobId, phase, fraction}`, `done{jobId, files, report}` (`files`: path, media type, sha256 each; one STL, or one zip for full colour), `failed{jobId, code, components, fixes}`; `report` carries the label and warnings. Cancel is `worker.terminate()` and a fresh worker (D-CANCEL-1). Messages from an old `jobId` are ignored.
-- **Commands** (UI → store, the unit of undo, R14), a closed list: `switchBreed`, `setFit` (proportions, shapes, shoulder height), `setBaseColour` (colour, lightness, lighter belly), `setPattern` (a catalogue pattern copied in, its slot colours, its seed; built), `setPaint` (the spec's `paintStroke`: the whole paint layer after one stroke, erase, Clear, Undo or Redo; built), `setRegionColour`, `setFeatureColour`, `setCollar`, `setCoat`, `applyPreset`, `setControl`, `rotateBone`, `moveTarget`, `setOwnership`, `mirror`, `resetChannels`, `setExportSettings` (profile, format, size, base). One drag is one command, committed on pointer-up; a lost pointer commits what was shown. As built, Undo exists for paint strokes only: `src/state/paintStore.ts` keeps the last 40 paint layers of the session.
+- **Commands** (UI → store, the unit of undo, R14), a closed list: `switchBreed`, `setFit` (proportions, shapes, shoulder height), `setBaseColour` (colour, lightness, lighter belly), `setPattern` (a catalogue pattern copied in, its slot colours, its seed; built), `setPaint` (the spec's `paintStroke`: the whole paint layer after one stroke, erase, Clear, Undo or Redo; built), `setRegionColour`, `setFeatureColour`, `setCollar`, `setCoat`, `applyPreset`, `setControl`, `setPose` (the whole pose after one hand edit: a joint turned, a paw or the body dragged, a lock, mirror, a reset, Undo or Redo; it stands for the spec's `rotateBone`, `moveTarget`, `setOwnership`, `mirror`, `resetChannels`; built), `saveMyPose`, `removeMyPose` (built), `setExportSettings` (profile, format, size, base). One drag is one command, committed on pointer-up; a lost pointer commits what was shown. As built, Undo exists for paint strokes only: `src/state/paintStore.ts` keeps the last 40 paint layers of the session.
 - **Stage moves:** `goTo(stageId, reason)` (§11).
 
 ## 09 / Verification
@@ -657,8 +667,8 @@ Every `src/engine/` function has plain unit tests before any UI uses it. Guard: 
 | `colour.paint` | mode | "Paint by hand" |
 | `collar` | stage | type, position, colours, tag |
 | `pose` | stage | presets and sliders |
-| `pose.rotate` | mode | "Rotate joints" |
-| `pose.drag` | mode | "Drag paws" |
+| `pose.rotate` | mode | "Rotate joints"; a key to its sister mode `pose.drag` |
+| `pose.drag` | mode | "Drag paws"; a key to its sister mode `pose.rotate` |
 | `face` | stage | expression, mouth, tongue |
 | `coat` | stage | only for breeds with a procedural coat |
 | `export.setup` | stage | print profile, size, base |
@@ -680,6 +690,7 @@ Every `src/engine/` function has plain unit tests before any UI uses it. Guard: 
 | --- | --- | --- | --- |
 | breed and revisions, fit, colour, collar, pose, export settings | projectStore | project file, autosave | New or Open |
 | undo history | history | no | New or Open |
+| the selected joint, the handles on show, Undo and Redo steps of the pose | poseStore | no | selection on leaving the mode; the steps on New or Open |
 | stage, selection, panels, sheet height | sessionStore | no | selection on stage change |
 | Print preview toggle, reference photo | sessionStore | never | New or Open |
 | print profile preference, language | preferences | localStorage (`mixok9-*-v1`), explicit choices only | never |

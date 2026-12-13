@@ -26,6 +26,12 @@ export function ExportResultPanel() {
           {reasons.map((reason) => <li key={reason}>{reason}</li>)}
         </ul>
       )}
+      {(report?.warnings.length ?? 0) > 0 && (
+        // Warnings ride beside either label and never change it (D-LABEL-1).
+        <ul className="result-reasons" data-ui="export.result.warnings">
+          {report!.warnings.map((code) => <li key={code}>{tOr(`warn.${code}`, code)}</li>)}
+        </ul>
+      )}
       {report && (
         <p className="readout" data-ui="export.result.size">
           <span className="label">{t('result.size')}</span>

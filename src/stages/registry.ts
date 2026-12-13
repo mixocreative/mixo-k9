@@ -32,9 +32,9 @@ export const STAGES = {
   'colour': { kind: 'stage', titleKey: 'title.colour', owner: `${OWNER}colour/` },
   'colour.paint': { kind: 'mode', titleKey: 'title.colour.paint', owner: `${OWNER}colour/`, parent: 'colour' },
   'collar': { kind: 'stage', titleKey: 'title.collar', owner: OWNER },
-  'pose': { kind: 'stage', titleKey: 'title.pose', owner: OWNER },
-  'pose.rotate': { kind: 'mode', titleKey: 'title.pose.rotate', owner: OWNER, parent: 'pose' },
-  'pose.drag': { kind: 'mode', titleKey: 'title.pose.drag', owner: OWNER, parent: 'pose' },
+  'pose': { kind: 'stage', titleKey: 'title.pose', owner: `${OWNER}pose/` },
+  'pose.rotate': { kind: 'mode', titleKey: 'title.pose.rotate', owner: `${OWNER}pose/`, parent: 'pose' },
+  'pose.drag': { kind: 'mode', titleKey: 'title.pose.drag', owner: `${OWNER}pose/`, parent: 'pose' },
   'face': { kind: 'stage', titleKey: 'title.face', owner: OWNER },
   'export.setup': { kind: 'stage', titleKey: 'title.export.setup', owner: OWNER },
   'export.running': { kind: 'job', titleKey: 'title.export.running', owner: OWNER },
@@ -73,6 +73,9 @@ function buildMoves(): Move[] {
     const parent = entryOf(mode).parent!;
     add(parent, mode, 'user');
     add(mode, parent, 'user'); // Done
+    // The modes of one stage are tools on the same work (Rotate joints, Drag paws): each reaches the other
+    // directly, without going out through Done and back in.
+    for (const other of ofKind('mode')) if (other !== mode && entryOf(other).parent === parent) add(mode, other, 'user');
   }
   add('export.setup', 'export.running', 'user'); // Export
   add('export.running', 'export.result', 'exportDone');

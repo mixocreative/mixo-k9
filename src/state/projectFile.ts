@@ -27,6 +27,7 @@ interface ProjectFile {
   colour?: { baseHex?: string | null; base?: string | null; lightness?: number; lighterBelly?: boolean; pattern?: CoatPattern | null; paint?: SavedPaint | null };
   photos?: unknown;
   pose?: PoseDocument;
+  myPoses?: { name: string; pose: PoseDocument }[];
   export?: { printProfile?: PrintProfile; format?: ExportFormat; ratio?: number; targetHeightMm?: number };
 }
 
@@ -47,6 +48,7 @@ export function writeProjectFile(project: Project & { breed: ProjectBreed }, app
     colour: { ...project.colour, paint: project.colour.paint && encodePaint(project.colour.paint) },
     ...(Object.keys(project.photos).length > 0 && { photos: project.photos }),
     ...(project.pose && { pose: project.pose }),
+    ...(project.myPoses.length > 0 && { myPoses: project.myPoses }),
     export: {
       ...(project.export.printProfile && { printProfile: project.export.printProfile }),
       format: project.export.format,
@@ -129,6 +131,8 @@ export function readProjectFile(text: string): { project: Project & { breed: Pro
       },
       photos: readPhotos(file.photos),
       pose: file.pose ?? null,
+      // Added with hand posing: a file without `myPoses` has none. The schema has already checked each pose.
+      myPoses: (file.myPoses ?? []).map(({ name, pose }) => ({ name, pose })),
       export: {
         printProfile: (['resin', 'fdm', 'fullColour'] as const).find((profile) => profile === saved?.printProfile) ?? null,
         format: (['3mf', 'glb'] as const).find((format) => format === saved?.format) ?? 'stl',

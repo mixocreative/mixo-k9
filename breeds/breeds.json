@@ -1,7 +1,14 @@
 {
   "beagle": {
     "title": "Beagle (draft)",
-    "live": "bf69bb2641188a999e9e6ae1a1538de502c955f8c5230c92166740205a9e4a50",
+    "live": "0af295922fd271a79880f7fc9508589522bcdadf6e091cd7137590402e743b26",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
+  "border-collie": {
+    "title": "Border Collie (draft)",
+    "live": "fd66e18e9b180244518771acddadd0975ceea3a072e24d409676469fa06fc066",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
@@ -15,7 +22,7 @@
   },
   "corgi": {
     "title": "Corgi (draft)",
-    "live": "eb54e97acd0840582bbc07d14b3c217dca6f449c023d99210771bf52364f0421",
+    "live": "bf4480d458d433724b9a8360e50c6ce8867dc2085ef9da4bb230685814f1db1b",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
@@ -57,7 +64,7 @@
   },
   "pomeranian": {
     "title": "Pomeranian (draft)",
-    "live": "22ae5eed0f705e90f80e0e123e8397ad6ca01700d1f8c82b047930a0fb333029",
+    "live": "5e2c1a4f59608ba3af7ac1c25a8e60a235641d78ad4e21308ec20868d28759ae",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
@@ -71,14 +78,14 @@
   },
   "shih-tzu": {
     "title": "Shih Tzu (draft)",
-    "live": "5472d6a478fe90b8a2f2780aa75c22588c986a2c6c8dd5e45df50b27ef2bc030",
+    "live": "be1775d992657d9163156500f4d3e4accefb13bbceff12c3849d58d8b2b0c690",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "toy-poodle": {
     "title": "Toy Poodle (draft)",
-    "live": "15f934272c3aeda2219efb64f897c7df7783231c6921ea1fd3684202b6450d89",
+    "live": "52ebe6d2a9f90d0ffde8389a783003bcf7e62020626db091fd81eddebaa3d1e4",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false

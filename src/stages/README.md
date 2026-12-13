@@ -14,7 +14,7 @@ that changes the stage and writes the move log).
 | FitPanel.tsx | Fit: one slider per shape-key pair the manifest lists, grouped Body / Head / Legs / Tail (`FIT_SECTIONS`); the shoulder height readout; the Ears and Tail rows ("Breed's own" and the catalogue parts the breed has bones for) |
 | colour/ | Colour and its Paint by hand mode: `colour/README.md` |
 | photos/ | the rows for the owner's own photos of their dog, shown in Fit and in Paint by hand: `photos/README.md` |
-| pose/PosePanel.tsx | Pose: the catalogue's poses as a thumbnail tile grid (`PartTile`, whole-dog picture), the "needs a base" note, and the four rig sliders |
+| pose/ | the Pose step and its two posing modes, Rotate joints and Drag paws: its own README |
 | ExportSetupPanel.tsx | Export: print profile, file type, size (target height or ratio) |
 | ExportRunningPanel.tsx | Exporting: the phase and the progress bar |
 | ExportResultPanel.tsx | Result: Printable or Failed, the reasons, the size, Download |

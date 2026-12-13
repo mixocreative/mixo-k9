@@ -2,15 +2,15 @@
   "schemaVersion": "0.1.0",
   "rigVersion": "0.1.0",
   "lookVersion": "0.1.0",
-  "id": "beagle",
+  "id": "pomeranian",
   "name": {
-    "en": "Beagle (draft)"
+    "en": "Pomeranian (draft)"
   },
   "units": "m",
   "restBoundsM": [
-    0.21226876229047775,
-    0.4859775547702725,
-    0.6087257564067841
+    0.11004750803112984,
+    0.2833727194927178,
+    0.2426885887980461
   ],
   "boneMap": {
     "root": "root",
@@ -98,17 +98,17 @@
     "fit.tail-set.max"
   ],
   "regions": [],
-  "topologyRevision": "b671b1bf14efc49f3f394ce51602106bc5aecd9ee824a9742d39db527c5aeb4d",
+  "topologyRevision": "3595e135a716663dec14e45a29d06e41f5dcfe47bdb0150602c6673e7875fd61",
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "482a7f6eb2a714d66ba961fe6f38c30c705db1333a7ada821d7de7f865c57246",
-      "bytes": 6796264
+      "sha256": "bd95645538b36dd6ae596218157d5a5c5855d654e11d2b5c3870ae9fb83aa27d",
+      "bytes": 6811036
     },
     {
       "path": "preview.glb",
-      "sha256": "fad3bdf8f4feceebbc79f7ca7283c2f8127a96b1d8286c0ad3448a5fdf8973bd",
-      "bytes": 3150544
+      "sha256": "cae089131383220a194b90345a9a710c0f7056131fdd1ecd24da23558ab8094f",
+      "bytes": 3150688
     }
   ],
   "licence": "All rights reserved"

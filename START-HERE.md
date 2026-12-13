@@ -73,7 +73,7 @@ current stage id and every `data-ui` name on screen.
 | `coat` | stage | coat settings; exists only for a breed with a procedural coat |
 | `colour` / `colour.paint` | stage / mode | coats, patterns / "Paint by hand": the brush |
 | `collar` | stage | collar and tag |
-| `pose` / `pose.rotate` / `pose.drag` | stage / modes | presets and sliders / "Rotate joints" / "Drag paws" |
+| `pose` / `pose.rotate` / `pose.drag` | stage / modes | presets, sliders, the project's own poses / "Rotate joints": turn a joint by its handle / "Drag paws": pull a paw, the head or the body, lock a paw (`src/stages/pose/`) |
 | `face` | stage | expression, mouth, tongue |
 | `export.setup` | stage | print profile, size, base |
 | `export.running` | job state | waits or cancels |
@@ -83,9 +83,10 @@ current stage id and every `data-ui` name on screen.
 
 `src/stages/Shell.tsx` draws the frame and, in the controls panel, the stage's own panel
 (`src/stages/<Name>Panel.tsx`, listed in `Shell.tsx`'s `PANELS`). Built: `breed`, `fit`, `colour` and its
-`colour.paint` mode (`src/stages/colour/`), `pose`,
+`colour.paint` mode (`src/stages/colour/`), `pose` and its two modes `pose.rotate` and `pose.drag`
+(`src/stages/pose/`),
 `export.setup`, `export.running`, `export.result` and the `project.open` dialog. Still placeholders: `collar`,
-`face`, the two pose modes, `project.recover`, `diagnostics`. The 3D viewport under them (`src/render/`) shows the
+`face`, `project.recover`, `diagnostics`. The 3D viewport under them (`src/render/`) shows the
 first breed of `breeds/breeds.json` as soon as it has loaded.
 
 ## Module map
@@ -103,10 +104,10 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | `src/contracts/` | the types that cross a boundary: `MeshData`, `ExportSnapshot`, the worker protocol (spec §08A) | `exportProtocol.ts` |
 | `src/assets/` | `loadBreedPackage` (index, manifest and files, each hash-checked), `readBreedMesh` (GLB → `MeshData`), schema checks | `loadBreedPackage.ts` |
 | `src/catalogue/` | loading content; `shippedCatalogue.ts` is the catalogue bundled with the build | `loadCatalogue.ts` |
-| `src/state/` | stores and what runs on them: `projectStore` (the dog, changed only by its commands), `breedStore`, `sessionStore`, `paintStore` (how the brush is held, Undo steps), `exportJob`, `projectFile`, `autosave`, `startApp`, `chosenParts` (the solids of the parts a project wears) | `projectStore.ts` |
+| `src/state/` | stores and what runs on them: `projectStore` (the dog, changed only by its commands), `breedStore`, `sessionStore`, `paintStore` (how the brush is held, Undo steps), `poseStore` (the selected joint, the pose's Undo steps, the posing commands), `exportJob`, `projectFile`, `autosave`, `startApp`, `chosenParts` (the solids of the parts a project wears) | `projectStore.ts` |
 | `src/worker/` | `exportWorker.ts`: one export job off the page's thread | `exportWorker.ts` |
 | `src/stages/` | stages, moves, the shell | `README.md`, then `registry.ts` |
-| `src/render/` | the Babylon side: the 3D viewport, `syncDog.ts` that keeps its shape the same as the project, and `syncCoat.ts` that keeps its colours the same and is the brush | `README.md`, then `renderScene.ts` |
+| `src/render/` | the Babylon side: the 3D viewport, `syncDog.ts` that keeps its shape the same as the project, `syncCoat.ts` that keeps its colours the same and is the brush, and `syncPose.ts` that is the posing tool (joint handles, drawn by `PoseOverlay.tsx`) | `README.md`, then `renderScene.ts` |
 | `src/ui/` | shared components, words, styles | `locale.ts`, `styles/index.css` |
 | `schemas/`, `tests/fixtures/` | JSON schemas and one valid fixture each | |
 | `catalogue/`, `breeds/` | content as data | their `README.md` |
@@ -147,6 +148,11 @@ One word per thing, the same on screen, in code and in docs. Engine words never 
 | Gate 0, A, B… | BUILD-PLAN | a milestone of the build |
 | Rotate joints | `pose.rotate` (FK) | turning one joint by hand |
 | Drag paws | `pose.drag` (IK) | pulling a paw, the head or the pelvis to a place |
+| handle (on the dog) | `PoseMark`, `data-handles` of `viewport.pose` | a dot on a joint, or the larger mark of a paw, the head or the body, that a press takes hold of. Not a `data-ui` handle |
+| hand edit | `pose.edits`, owner `fk` or `ik` | a turn made by hand, kept on top of the preset and sliders |
+| locked paw | `pose.contacts`, `lockPaw` | a paw that stays where it stands while the rest moves |
+| stop | `RIG_JOINTS[bone].limitDeg`, `atStop` | as far as a joint turns |
+| my pose | `project.myPoses` | a pose saved into the project |
 | Paint by hand | `colour.paint` | painting the dog's own markings onto the coat with a brush |
 | coat, pattern | a `colour` item, a `pattern` item; `Coat`, `CoatPattern`, `Stencil` | the base colour to start from; where further colours go (tan points, merle patches), as data for the stencil generator |
 | photo | `ProjectPhoto` (`photos.<view>` in the project) | the owner's own picture of their dog from one side, kept in the project only, laid over the model to compare and to take colour from |
@@ -190,6 +196,7 @@ ownership"; add a row here when a store is built.
 | the breed list, the loaded package, its preview mesh and (a few seconds later) its detail mesh | `breedStore` | no (the browser's HTTP cache keeps the files) | page load; replaced when another breed loads |
 | which photo is laid over the dog, and whether the next press picks a colour or a neutral spot from it | `sessionStore` (`photoView`, `photoTool`) | no | page load; leaving the step |
 | how the brush is held (tool, colour, size, both sides), the recent colours, the Undo and Redo steps of strokes | `paintStore` | no | page load; the steps also when paint arrives from elsewhere (Open, New) |
+| the selected joint, the handles on show, the joint at its stop, places out of reach, whether the hand pose stands, the Undo and Redo steps of the pose | `poseStore` | no | page load; the selection on leaving the mode; the steps when another project arrives (Open, New) |
 | the solids of the parts a project wears | `chosenParts` (a cache by `id@version`) | no | page load |
 | export job: phase, progress, the last result and its file | `exportJob` | no | the next export; Cancel drops the job and keeps the last result |
 | "autosave failed" notice | `sessionStore.autosaveFailed` | no | the next autosave that succeeds |

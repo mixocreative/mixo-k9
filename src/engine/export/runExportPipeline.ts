@@ -8,6 +8,7 @@ import type { MeshData } from '../../contracts/meshData';
 import { composeCoat } from '../colour/composeCoat';
 import { RESOLVE_ATTEMPTS, RESOLVE_RETRY_BUDGET, SDF_MAX_VOXELS_DESKTOP } from '../limits';
 import { poseParts, prepareParts, type ChosenPart } from '../parts/joinParts';
+import { checkPoseStands } from '../pose/checkPoseStands';
 import { resolveDogState } from '../resolveDogState';
 import { decideExportLabel } from './decideExportLabel';
 import { readStl } from './readStl';
@@ -109,7 +110,10 @@ export async function runExportPipeline(
     }
   }
   const { reimported, report } = checked;
-  const { label, failing, warnings } = decideExportLabel(report);
+  const decided = decideExportLabel(report);
+  const { label, failing } = decided;
+  // A dog posed by hand that no longer stands on its own: a warning beside the label, never the label (D-LABEL-1).
+  const warnings = checkPoseStands(mesh, morphWeights, snapshot.pose) === false ? [...decided.warnings, 'WARN-TIPS'] : decided.warnings;
   const { min, max } = report.bounds;
 
   const { format } = snapshot.export;

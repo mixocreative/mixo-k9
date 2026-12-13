@@ -29,12 +29,20 @@ test('the export path: setup -> running -> result or back, result -> any step', 
   for (const step of STEP_ORDER) expect(moved('export.result', step, 'user')).toBe(true);
 });
 
-test('a mode is entered only from its stage and left only to it', () => {
+test('a mode is entered from its stage or a sister mode of that stage, and left only to them', () => {
   for (const mode of STAGE_IDS.filter((id) => entryOf(id).kind === 'mode')) {
     const parent = entryOf(mode).parent;
     const ways = MOVES.filter((m) => (m.to === mode || m.from === mode) && entryOf(m.from).kind !== 'dialog' && entryOf(m.to).kind !== 'dialog');
-    expect(ways).toEqual([{ from: parent, to: mode, reason: 'user' }, { from: mode, to: parent, reason: 'user' }]);
+    expect(ways).toContainEqual({ from: parent, to: mode, reason: 'user' });
+    expect(ways).toContainEqual({ from: mode, to: parent, reason: 'user' });
+    for (const way of ways) {
+      const other = way.from === mode ? way.to : way.from;
+      expect(other === parent || entryOf(other).parent === parent, `${way.from} -> ${way.to}`).toBe(true);
+    }
   }
+  // Rotate joints and Drag paws are two tools on one pose: each has a key to the other.
+  expect(moved('pose.rotate', 'pose.drag', 'user') && moved('pose.drag', 'pose.rotate', 'user')).toBe(true);
+  expect(moved('colour.paint', 'pose.rotate', 'user')).toBe(false);
 });
 
 test('dialogs open over stages and modes and close back; nothing returns to boot or opens over a job', () => {

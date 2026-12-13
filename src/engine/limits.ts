@@ -127,3 +127,15 @@ export const PHOTO_JPEG_QUALITY = 0.85;
 export const PHOTO_MAX_CHARS = 600_000;
 /** How many strokes Undo keeps. */
 export const PAINT_UNDO_STEPS = 40;
+
+// ---- standing alone (checkStands.ts) ----
+
+/** A vertex this share of the dog's height above its lowest point still counts as touching the floor: paws are never level to the micron. */
+export const STAND_CONTACT_SHARE = 0.02;
+/** The centre of mass must be this share of the dog's longest floor side inside the outline of what touches the floor. */
+export const STAND_MARGIN_SHARE = 0.01;
+
+// ---- Posing by hand (DECISIONS D-POSE-1). ----
+
+/** Undo steps of the pose kept for the session: whole pose documents, a few kilobytes each. */
+export const POSE_UNDO_STEPS = 60;
