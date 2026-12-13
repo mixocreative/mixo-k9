@@ -55,8 +55,11 @@ export const BELLY_LIFT_L = 0.12;
 
 // ---- Saved projects (spec §08 "Opened files are untrusted input"). ----
 
-/** A project file larger than this is refused before it is parsed. A real one is a few kilobytes. */
-export const PROJECT_MAX_BYTES = 1_000_000;
+/**
+ * A project file larger than this is refused before it is parsed. A dog with no paint is a few kilobytes; paint
+ * costs about 15 characters a painted vertex (colour/paintLayer.ts), so a fully painted 200 000-vertex dog is 3 MB.
+ */
+export const PROJECT_MAX_BYTES = 4_000_000;
 
 /** The default print size, as a target height: DECISIONS O-SIZE's default until Gate B prints record one. */
 export const DEFAULT_TARGET_HEIGHT_MM = 80;
@@ -100,3 +103,17 @@ export const RESOLVE_RETRY_BUDGET = 0.8;
  * ear or tail, the skin a swapped part replaces. Half: the vertex follows that chain more than everything else.
  */
 export const OWN_SKIN_WEIGHT = 0.5;
+
+// ---- Coat paint (DECISIONS D-COLOUR-1). ----
+
+/**
+ * Paint moved to another model of the breed (D-REOPEN-2, colour/paintLayer.ts): a new vertex takes the paint of
+ * the nearest old painted point if one lies within this. About two edges of a 50 000-vertex Labrador: enough to
+ * bridge a re-meshed surface, too short to jump from one leg to the other.
+ */
+export const PAINT_TRANSFER_REACH_M = 0.012;
+/** The brush's radius on the dog itself, centimetres: the least is under one edge of the detail mesh (so one vertex), the most covers a flank. */
+export const BRUSH_MIN_CM = 0.2;
+export const BRUSH_MAX_CM = 8;
+/** How many strokes Undo keeps. */
+export const PAINT_UNDO_STEPS = 40;
