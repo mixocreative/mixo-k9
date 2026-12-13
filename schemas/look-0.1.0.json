@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "look-0.1.0.json",
+  "title": "Look vocabulary",
+  "$comment": "0.1.0: structural stub written at Gate 0. It fixes the shape only; the gate that first uses a field settles its meaning and bumps the version. Fit control, shape and region ids; grows by additive minor versions (spec §01).",
+  "$defs": {
+    "fitControlId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "shapeId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "regionId": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

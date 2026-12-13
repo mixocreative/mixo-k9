@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "collar",
+  "id": "flat-20mm",
+  "version": 1,
+  "name": {
+    "en": "Flat collar, 20 mm"
+  },
+  "recipe": "flat",
+  "params": {
+    "widthMm": 20
+  }
+}

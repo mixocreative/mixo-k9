@@ -17,6 +17,7 @@ const ajv = new Ajv2020({ allErrors: true });
 const validators = new Map();
 // All schemas are added before any is compiled, so a $ref from one file to another resolves.
 const schemaFiles = listFiles(schemaDir, ['.json']);
+if (!schemaFiles.length) problems.push('schemas/: no schema found (a check of nothing passes for the wrong reason)');
 for (const file of schemaFiles) {
   try { ajv.addSchema(readJson(file), path.basename(file)); } catch (error) { problems.push(`${file}: ${error.message}`); }
 }

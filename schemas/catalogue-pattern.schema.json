@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "catalogue-pattern.schema.json",
+  "title": "Catalogue item: a pattern and the generator version that draws it (spec §01 Extension points)",
+  "$comment": "0.1.0: structural stub written at Gate 0. It fixes the shape only; the gate that first uses a field settles its meaning and bumps the version.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "id",
+    "version",
+    "name",
+    "generator"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1.0"
+    },
+    "kind": {
+      "const": "pattern"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "name": {
+      "type": "object",
+      "required": [
+        "en"
+      ],
+      "properties": {
+        "en": {
+          "type": "string"
+        },
+        "zh-Hant": {
+          "type": "string"
+        },
+        "ja": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "retired": {
+      "type": "boolean"
+    },
+    "needs": {
+      "type": "object",
+      "properties": {
+        "bones": {
+          "type": "array",
+          "items": {
+            "$ref": "rig-0.1.0.json#/$defs/boneId"
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "rig-0.1.0.json#/$defs/capabilityId"
+          }
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "look-0.1.0.json#/$defs/regionId"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "generator": {
+      "type": "object",
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "params": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

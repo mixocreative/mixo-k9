@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pose.schema.json",
+  "title": "Pose document (spec §04)",
+  "$comment": "0.1.0: structural stub written at Gate 0. It fixes the shape only; the gate that first uses a field settles its meaning and bumps the version.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "rigVersion"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1.0"
+    },
+    "rigVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "layers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]*@[1-9][0-9]*$"
+      }
+    },
+    "controls": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "rig-0.1.0.json#/$defs/controlId"
+      },
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "contacts": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "rig-0.1.0.json#/$defs/chainId"
+      },
+      "additionalProperties": {
+        "type": "object"
+      }
+    },
+    "overrides": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "rig-0.1.0.json#/$defs/boneId"
+      },
+      "additionalProperties": {
+        "type": "object"
+      }
+    }
+  },
+  "additionalProperties": false
+}

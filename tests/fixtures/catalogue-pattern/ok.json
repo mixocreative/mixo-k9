@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pattern",
+  "id": "spots",
+  "version": 1,
+  "name": {
+    "en": "Spots"
+  },
+  "generator": {
+    "id": "spots",
+    "version": 1
+  },
+  "params": {
+    "density": 0.4
+  }
+}

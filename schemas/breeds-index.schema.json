@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "breeds-index.schema.json",
+  "title": "breeds.json: each breed's live and previous revision (spec §08)",
+  "$comment": "0.1.0: structural stub written at Gate 0. It fixes the shape only; the gate that first uses a field settles its meaning and bumps the version.",
+  "type": "object",
+  "propertyNames": {
+    "type": "string",
+    "pattern": "^[a-z0-9][a-z0-9-]*$"
+  },
+  "additionalProperties": {
+    "type": "object",
+    "required": [
+      "live",
+      "rigVersion",
+      "lookVersion",
+      "minAppVersion",
+      "approvedBy",
+      "approvedOn"
+    ],
+    "properties": {
+      "live": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "previous": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "rigVersion": {
+        "type": "string",
+        "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "lookVersion": {
+        "type": "string",
+        "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "minAppVersion": {
+        "type": "string",
+        "pattern": "^\\d+\\.\\d+\\.\\d+$"
+      },
+      "approvedBy": {
+        "type": "string"
+      },
+      "approvedOn": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "retired": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "markings",
+  "id": "two-tone",
+  "version": 1,
+  "name": {
+    "en": "Two-tone"
+  },
+  "needs": {
+    "regions": [
+      "body",
+      "belly"
+    ]
+  },
+  "slots": [
+    "main",
+    "second"
+  ],
+  "regions": {
+    "body": "main",
+    "belly": "second"
+  }
+}

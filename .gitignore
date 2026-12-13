@@ -3,3 +3,4 @@ dist/
 test-results/
 playwright-report/
 .tmp/
+catalogue/index.json

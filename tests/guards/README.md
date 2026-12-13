@@ -14,6 +14,7 @@ repo root that breaks the rule; `guards.test.ts` runs the guard on it and expect
 | schema-check | schemas compile; every fixture in `tests/fixtures/<name>/` validates; every schema has a fixture | §08 |
 | one-primary | the primary class lives in one component, drawn in one place | §04A |
 | palette-roles | `palette.css` sets every colour role | §04A |
+| catalogue-ids | no catalogue item id or breed id as a string in `src/` outside tests | §01 |
 | breeds-budget | `breeds/` stays under `BREEDS_BUDGET_MB` | §01 |
 | folder-maps (vendored) | a folder past 20 files has a README | §11 |
 | commits-check (vendored) | every commit after `origin/main` builds on its own | §11 |

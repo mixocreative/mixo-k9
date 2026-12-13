@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "0.1.0",
+  "rigVersion": "0.1.0",
+  "lookVersion": "0.1.0",
+  "id": "_fixture",
+  "name": {
+    "en": "Fixture breed",
+    "zh-Hant": "測試犬",
+    "ja": "テスト犬"
+  },
+  "units": "m",
+  "restBoundsM": [
+    0.3,
+    0.28,
+    0.12
+  ],
+  "shoulderHeightM": {
+    "default": 0.28,
+    "min": 0.22,
+    "max": 0.34
+  },
+  "boneMap": {
+    "root": "root",
+    "head": "head"
+  },
+  "capabilities": [
+    "tail"
+  ],
+  "regions": [
+    "body"
+  ],
+  "coatColours": [
+    "#c8a165"
+  ],
+  "lighterBellyDefault": false,
+  "topologyRevision": "0000000000000000000000000000000000000000000000000000000000000000",
+  "files": [],
+  "licence": "CC0-1.0 (synthetic test data, no mesh yet)"
+}

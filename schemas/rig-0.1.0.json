@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rig-0.1.0.json",
+  "title": "Rig vocabulary",
+  "$comment": "0.1.0: structural stub written at Gate 0. It fixes the shape only; the gate that first uses a field settles its meaning and bumps the version. The id lists become enums when the rig is frozen (D-RIG-2).",
+  "$defs": {
+    "boneId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "chainId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "controlId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capabilityId": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

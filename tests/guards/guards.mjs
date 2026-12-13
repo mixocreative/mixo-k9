@@ -26,6 +26,7 @@ export const GUARDS = [
   own('schema-check'),
   own('one-primary'),
   own('palette-roles'),
+  own('catalogue-ids'),
   own('breeds-budget'),
   // The two vendored human-code scripts (vendor/skill-pins.json pins them; never edit them here).
   {

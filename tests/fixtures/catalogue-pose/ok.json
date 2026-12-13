@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "sit",
+  "version": 1,
+  "name": {
+    "en": "Sitting"
+  },
+  "needs": {
+    "bones": [
+      "head"
+    ],
+    "capabilities": [
+      "tail"
+    ]
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "controls": {
+      "tailLift": 0.5
+    }
+  }
+}

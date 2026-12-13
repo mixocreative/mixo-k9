@@ -13,7 +13,11 @@
     "test": "vitest run",
     "guard": "node tests/guards/run-all.mjs",
     "check:schemas": "node tests/guards/schema-check.mjs",
-    "gen:wordmark": "node tools/make-wordmark.mjs"
+    "gen:wordmark": "node tools/make-wordmark.mjs",
+    "gen:catalogue": "node tools/build-catalogue-index.mjs",
+    "predev": "npm run gen:catalogue",
+    "prebuild": "npm run gen:catalogue",
+    "pretest": "npm run gen:catalogue"
   },
   "dependencies": {
     "@babylonjs/core": "9.39.0",

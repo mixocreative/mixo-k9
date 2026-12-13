@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "0.1.0",
+  "projectId": "fixture-project",
+  "appVersion": "0.1.0",
+  "breed": {
+    "id": "pug",
+    "assetRevision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "topologyRevision": "1111111111111111111111111111111111111111111111111111111111111111",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0"
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "layers": [
+      "sit@1"
+    ]
+  },
+  "export": {
+    "printProfile": "resin"
+  }
+}

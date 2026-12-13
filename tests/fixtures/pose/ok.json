@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "0.1.0",
+  "rigVersion": "0.1.0",
+  "id": "sit-alert",
+  "layers": [
+    "sit@1",
+    "ears-up@1"
+  ],
+  "controls": {
+    "headTurn": 0.2,
+    "tailLift": 0.5
+  },
+  "contacts": {
+    "front.L": {
+      "frame": "body-anatomical-v1",
+      "targetNorm": [
+        0.42,
+        0.0,
+        -0.25
+      ],
+      "contact": "ground"
+    }
+  },
+  "overrides": {
+    "head": {
+      "fkDelta": [
+        0,
+        0.087,
+        0,
+        0.996
+      ],
+      "owner": "fk"
+    }
+  }
+}

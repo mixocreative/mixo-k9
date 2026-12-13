@@ -1,0 +1,11 @@
+{
+  "pug": {
+    "live": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "previous": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "minAppVersion": "0.1.0",
+    "approvedBy": "owner",
+    "approvedOn": "2026-12-13"
+  }
+}

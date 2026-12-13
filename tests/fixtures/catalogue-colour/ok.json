@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "fixture-colour-2",
+  "version": 1,
+  "name": {
+    "en": "Second fixture colour"
+  },
+  "hex": "#3b2a1e"
+}

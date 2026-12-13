@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "project.schema.json",
+  "title": "Saved project (spec §08)",
+  "$comment": "0.1.0: structural stub written at Gate 0. It fixes the shape only; the gate that first uses a field settles its meaning and bumps the version.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "projectId",
+    "appVersion",
+    "breed"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1.0"
+    },
+    "projectId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "appVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "breed": {
+      "type": "object",
+      "required": [
+        "id",
+        "assetRevision",
+        "topologyRevision",
+        "rigVersion",
+        "lookVersion"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "assetRevision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "topologyRevision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "rigVersion": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "lookVersion": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "fit": {
+      "type": "object"
+    },
+    "colour": {
+      "type": "object"
+    },
+    "coat": {
+      "type": "object"
+    },
+    "collar": {
+      "type": "object"
+    },
+    "pose": {
+      "$ref": "pose.schema.json"
+    },
+    "export": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

@@ -126,5 +126,14 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
 14. **English only, and no language detection yet.** `src/ui/locale.ts` has the three-language structure
     (`t(key, locale)` falls back to English) and re-exports the skill's rule, but nothing calls `loadLocale`
     until the language menu and the zh-Hant and ja catalogs ship: `<html lang>` stays `en`.
-15. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
+15. **Catalogue versions are whole numbers** (`catalogue/poses/<id>/1.json`), matching the spec's `sit@1`
+    references. `catalogue/index.json` is generated before dev, build and test and is **not committed**.
+16. **`schemas/rig-0.1.0.json` and `look-0.1.0.json` are vocabularies written as JSON Schema `$defs`** (bone,
+    chain, control, capability; fit control, shape, region ids), plain strings for now; the other schemas point
+    at them. Every stub pins `schemaVersion` to `0.1.0`.
+17. **`breeds/_fixture/` is a manifest only** (no mesh until Gate A2 has an exporter) and **is not listed in
+    `breeds/breeds.json`**, which is `{}`; tests reach the fixture by path.
+18. **`loadCatalogue` is not wired to the browser yet**: no stage lists content at Gate 0, so only tests call
+    it. It takes the index and a reader, so Gate B adds the fetch without changing it.
+19. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
    `schemas/<name>.schema.json`.
