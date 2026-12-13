@@ -17,6 +17,12 @@ test('a white paw and a chest star are painted by hand, survive a reload, and ar
   const open = async () => {
     await page.goto('./');
     await expect(ui('viewport.canvas')).toHaveAttribute('data-state', 'dog', { timeout: 60_000 });
+    // The markings below are placed for the Labrador's proportions; the list's first breed is whichever sorts first.
+    const labrador = ui('breed.choice.labrador-placeholder');
+    if ((await labrador.count()) > 0 && (await labrador.getAttribute('aria-pressed')) !== 'true') {
+      await (touch ? labrador.tap() : labrador.click());
+      await expect(labrador).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+    }
     await press('shell.steps.colour');
   };
   const openPaint = async () => {
@@ -91,7 +97,9 @@ test('a white paw and a chest star are painted by hand, survive a reload, and ar
 
   // The file is in millimetres, the dog standing on y = 0, facing +z, its left at +x (spec §03).
   const axis = (n: number) => file.positions.filter((_, i) => i % 3 === n);
-  const [height, front] = [Math.max(...axis(1)), Math.max(...axis(2))];
+  // reduce, not Math.max(...): a detail mesh has more numbers than a call can take arguments.
+  const most = (values: Float32Array) => values.reduce((a, b) => Math.max(a, b), -Infinity);
+  const [height, front] = [most(axis(1)), most(axis(2))];
   const white = [...file.indices].flatMap((vertex, corner) => (isWhite(file.cornerColours![corner]) ? [[file.positions[vertex * 3], file.positions[vertex * 3 + 1], file.positions[vertex * 3 + 2]]] : []));
   const paw = white.filter(([, y]) => y < height * 0.15);
   const star = white.filter(([, y, z]) => y > height * 0.3 && y < height * 0.8 && z > front * 0.4);

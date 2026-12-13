@@ -24,6 +24,12 @@ test('a photo is laid over the dog, gives the brush a colour, paints the side it
   const openPaint = async () => {
     await page.goto('./');
     await expect(ui('viewport.canvas')).toHaveAttribute('data-state', 'dog', { timeout: 60_000 });
+    // The markings below are placed for the Labrador's proportions; the list's first breed is whichever sorts first.
+    const labrador = ui('breed.choice.labrador-placeholder');
+    if ((await labrador.count()) > 0 && (await labrador.getAttribute('aria-pressed')) !== 'true') {
+      await (touch ? labrador.tap() : labrador.click());
+      await expect(labrador).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+    }
     await press('shell.steps.colour');
     await press('colour.go.colour.paint');
     await expect(ui('colour.paint.loading')).toHaveCount(0, { timeout: 60_000 });
