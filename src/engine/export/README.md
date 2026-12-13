@@ -1,13 +1,14 @@
 # src/engine/export/ - from an evaluated mesh to a checked print file
 
 Pure code: no React, no Babylon, no DOM. Spec §03A (scale), §07 (pipeline, label), BUILD-PLAN Gate A (P0).
-Start here: `validateGeometry.ts`, then `decideExportLabel.ts`.
+Start here: `runExportPipeline.ts` (the order of the steps), then `validateGeometry.ts` and `decideExportLabel.ts`.
 
-The order the export worker (Gate B) will call them in:
+The order `runExportPipeline` calls them in, after `resolveDogState` (`../`) has posed and fitted the mesh:
 `resolvePrintScale` → `scaleToPrintMm` → `writeStl` or `writeThreeMf` → `readStl` → `validateGeometry` → `decideExportLabel`.
 
 | File | Job |
 | --- | --- |
+| `runExportPipeline.ts` | one export from a mesh and a snapshot to file bytes and a report: pose and fit, scale, write, re-import, check, label. Called by `src/worker/exportWorker.ts` and by tests; no worker or DOM inside |
 | `triangleMesh.ts` | the mesh shape every step passes on (`positions`, `indices`), its bounds, three vector helpers |
 | `scale.ts` | `resolvePrintScale`: ratio 1:N or a target height, length or width on the posed body; `scaleToPrintMm`: metres to the millimetre export copy |
 | `testMeshes.ts` | boxes for the tests, and the Gate A P0 cube at print size; imported only by tests |
