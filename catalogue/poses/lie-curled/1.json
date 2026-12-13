@@ -1,0 +1,287 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "lie-curled",
+  "version": 1,
+  "name": {
+    "en": "Curled up asleep",
+    "zh-Hant": "蜷縮睡覺",
+    "ja": "丸まって寝る"
+  },
+  "needs": {
+    "bones": [
+      "neck.01",
+      "upper_arm.L",
+      "upper_arm.R",
+      "forearm.L",
+      "forearm.R",
+      "front_pastern.L",
+      "front_pastern.R",
+      "front_paw.L",
+      "front_paw.R",
+      "thigh.L",
+      "thigh.R",
+      "shin.L",
+      "shin.R",
+      "hind_pastern.L",
+      "hind_pastern.R",
+      "hind_paw.L",
+      "hind_paw.R",
+      "spine.02",
+      "spine.03",
+      "spine.04",
+      "neck.02",
+      "head",
+      "tail.01",
+      "tail.02",
+      "tail.03",
+      "tail.04",
+      "tail.05",
+      "spine.01"
+    ]
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "forearms",
+      "chest",
+      "hocks",
+      "head"
+    ],
+    "freeStanding": true,
+    "note": "Curled to its left, nose toward the tail."
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "lie-curled",
+    "layers": [],
+    "controls": {},
+    "overrides": {
+      "neck.01": {
+        "fkDelta": [
+          0.54019,
+          0.24782,
+          -0.17032,
+          0.78598
+        ]
+      },
+      "upper_arm.L": {
+        "fkDelta": [
+          0.15643,
+          0.0,
+          0.0,
+          0.98769
+        ]
+      },
+      "upper_arm.R": {
+        "fkDelta": [
+          0.15643,
+          0.0,
+          0.0,
+          0.98769
+        ]
+      },
+      "forearm.L": {
+        "fkDelta": [
+          -0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "forearm.R": {
+        "fkDelta": [
+          -0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "front_pastern.L": {
+        "fkDelta": [
+          0.03054,
+          0.0,
+          0.0,
+          0.99953
+        ]
+      },
+      "front_pastern.R": {
+        "fkDelta": [
+          0.03054,
+          0.0,
+          0.0,
+          0.99953
+        ]
+      },
+      "front_paw.L": {
+        "fkDelta": [
+          0.40674,
+          0.0,
+          0.0,
+          0.91355
+        ]
+      },
+      "front_paw.R": {
+        "fkDelta": [
+          0.40674,
+          0.0,
+          0.0,
+          0.91355
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          -0.07846,
+          0.0,
+          0.0,
+          0.99692
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          -0.07846,
+          0.0,
+          0.0,
+          0.99692
+        ]
+      },
+      "shin.L": {
+        "fkDelta": [
+          0.39474,
+          0.0,
+          0.0,
+          0.91879
+        ]
+      },
+      "shin.R": {
+        "fkDelta": [
+          0.39474,
+          0.0,
+          0.0,
+          0.91879
+        ]
+      },
+      "hind_pastern.L": {
+        "fkDelta": [
+          -0.90631,
+          0.0,
+          0.0,
+          0.42262
+        ]
+      },
+      "hind_pastern.R": {
+        "fkDelta": [
+          -0.90631,
+          0.0,
+          0.0,
+          0.42262
+        ]
+      },
+      "hind_paw.L": {
+        "fkDelta": [
+          0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "hind_paw.R": {
+        "fkDelta": [
+          0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "spine.02": {
+        "fkDelta": [
+          0.0,
+          0.15643,
+          0.0,
+          0.98769
+        ]
+      },
+      "spine.03": {
+        "fkDelta": [
+          0.0,
+          0.17365,
+          0.0,
+          0.98481
+        ]
+      },
+      "spine.04": {
+        "fkDelta": [
+          0.0,
+          0.17365,
+          0.0,
+          0.98481
+        ]
+      },
+      "neck.02": {
+        "fkDelta": [
+          0.20642,
+          0.29358,
+          -0.06508,
+          0.93111
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          -0.16953,
+          0.21315,
+          0.03758,
+          0.96146
+        ]
+      },
+      "tail.01": {
+        "fkDelta": [
+          0.0,
+          -0.30071,
+          0.0,
+          0.95372
+        ]
+      },
+      "tail.02": {
+        "fkDelta": [
+          0.0,
+          -0.25882,
+          0.0,
+          0.96593
+        ]
+      },
+      "tail.03": {
+        "fkDelta": [
+          0.0,
+          -0.25882,
+          0.0,
+          0.96593
+        ]
+      },
+      "tail.04": {
+        "fkDelta": [
+          0.0,
+          -0.21644,
+          0.0,
+          0.9763
+        ]
+      },
+      "tail.05": {
+        "fkDelta": [
+          0.0,
+          -0.21644,
+          0.0,
+          0.9763
+        ]
+      },
+      "spine.01": {
+        "fkDelta": [
+          0.0,
+          0.10453,
+          0.0,
+          0.99452
+        ]
+      }
+    }
+  }
+}

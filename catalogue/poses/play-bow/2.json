@@ -1,0 +1,184 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "play-bow",
+  "version": 2,
+  "name": {
+    "en": "Play bow",
+    "zh-Hant": "邀玩鞠躬",
+    "ja": "プレイバウ"
+  },
+  "needs": {
+    "bones": [
+      "pelvis",
+      "neck.01",
+      "neck.02",
+      "head",
+      "scapula.L",
+      "scapula.R",
+      "upper_arm.L",
+      "upper_arm.R",
+      "forearm.L",
+      "forearm.R",
+      "front_pastern.L",
+      "front_pastern.R",
+      "front_paw.L",
+      "front_paw.R",
+      "thigh.L",
+      "thigh.R",
+      "tail.01",
+      "tail.02",
+      "tail.03",
+      "tail.04",
+      "tail.05"
+    ]
+  },
+  "thumbnail": "2.png",
+  "groundContact": {
+    "touches": [
+      "forearms",
+      "hind paws"
+    ],
+    "freeStanding": true,
+    "note": "Elbows down, rump up."
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "play-bow",
+    "layers": [],
+    "controls": {
+      "tailLift": 0.3
+    },
+    "overrides": {
+      "pelvis": {
+        "fkDelta": [
+          0.32557,
+          0.0,
+          0.0,
+          0.94552
+        ]
+      },
+      "neck.01": {
+        "fkDelta": [
+          -0.22495,
+          0.0,
+          0.0,
+          0.97437
+        ]
+      },
+      "neck.02": {
+        "fkDelta": [
+          -0.15643,
+          0.0,
+          0.0,
+          0.98769
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          0.04362,
+          0.0,
+          0.0,
+          0.99905
+        ]
+      },
+      "scapula.L": {
+        "fkDelta": [
+          -0.17365,
+          0.0,
+          0.0,
+          0.98481
+        ]
+      },
+      "scapula.R": {
+        "fkDelta": [
+          -0.17365,
+          0.0,
+          0.0,
+          0.98481
+        ]
+      },
+      "upper_arm.L": {
+        "fkDelta": [
+          -0.06976,
+          0.0,
+          0.0,
+          0.99756
+        ]
+      },
+      "upper_arm.R": {
+        "fkDelta": [
+          -0.06976,
+          0.0,
+          0.0,
+          0.99756
+        ]
+      },
+      "forearm.L": {
+        "fkDelta": [
+          -0.70711,
+          0.0,
+          0.0,
+          0.70711
+        ]
+      },
+      "forearm.R": {
+        "fkDelta": [
+          -0.70711,
+          0.0,
+          0.0,
+          0.70711
+        ]
+      },
+      "front_pastern.L": {
+        "fkDelta": [
+          0.05234,
+          0.0,
+          0.0,
+          0.99863
+        ]
+      },
+      "front_pastern.R": {
+        "fkDelta": [
+          0.05234,
+          0.0,
+          0.0,
+          0.99863
+        ]
+      },
+      "front_paw.L": {
+        "fkDelta": [
+          0.40674,
+          0.0,
+          0.0,
+          0.91355
+        ]
+      },
+      "front_paw.R": {
+        "fkDelta": [
+          0.40674,
+          0.0,
+          0.0,
+          0.91355
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          -0.32557,
+          0.0,
+          0.0,
+          0.94552
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          -0.32557,
+          0.0,
+          0.0,
+          0.94552
+        ]
+      }
+    }
+  }
+}

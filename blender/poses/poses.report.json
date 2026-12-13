@@ -1,0 +1,759 @@
+{
+  "measuredOn": "labrador-placeholder@bcc5b4966188",
+  "touchM": 0.004,
+  "stableMarginM": 0.01,
+  "poses": [
+    {
+      "id": "stand",
+      "touches": [
+        "front paws",
+        "hind paws"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_paw.L",
+        "hind_paw.R"
+      ],
+      "marginMm": 121.0,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.0,
+        "left front paw": 0.0,
+        "right front paw": 0.0,
+        "hind paws": 0.0,
+        "left hind paw": 0.0,
+        "right hind paw": 0.0,
+        "rump": 272.3,
+        "hocks": 13.6,
+        "forearms": 102.9,
+        "chest": 257.6,
+        "belly": 262.3,
+        "right side": 262.3,
+        "back": 262.3,
+        "head": 544.6,
+        "tail": 446.9
+      }
+    },
+    {
+      "id": "stand-show",
+      "touches": [
+        "front paws",
+        "hind paws"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_paw.L",
+        "hind_paw.R"
+      ],
+      "marginMm": 119.1,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.9,
+        "left front paw": 0.9,
+        "right front paw": 0.9,
+        "hind paws": 0.0,
+        "left hind paw": 0.0,
+        "right hind paw": 0.0,
+        "rump": 242.2,
+        "hocks": 13.6,
+        "forearms": 103.8,
+        "chest": 258.5,
+        "belly": 242.2,
+        "right side": 242.4,
+        "back": 246.9,
+        "head": 578.4,
+        "tail": 454.5
+      }
+    },
+    {
+      "id": "stand-alert",
+      "touches": [
+        "front paws",
+        "hind paws"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_paw.L",
+        "hind_paw.R"
+      ],
+      "marginMm": 121.0,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.0,
+        "left front paw": 0.0,
+        "right front paw": 0.0,
+        "hind paws": 0.0,
+        "left hind paw": 0.0,
+        "right hind paw": 0.0,
+        "rump": 272.3,
+        "hocks": 13.6,
+        "forearms": 102.9,
+        "chest": 257.6,
+        "belly": 262.3,
+        "right side": 262.3,
+        "back": 262.3,
+        "head": 593.6,
+        "tail": 455.6
+      }
+    },
+    {
+      "id": "stand-relaxed",
+      "touches": [
+        "front paws",
+        "hind paws"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_paw.L",
+        "hind_paw.R"
+      ],
+      "marginMm": 117.8,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.0,
+        "left front paw": 0.0,
+        "right front paw": 0.0,
+        "hind paws": 0.0,
+        "left hind paw": 0.0,
+        "right hind paw": 0.0,
+        "rump": 272.3,
+        "hocks": 13.6,
+        "forearms": 102.9,
+        "chest": 257.6,
+        "belly": 262.3,
+        "right side": 262.3,
+        "back": 262.3,
+        "head": 500.2,
+        "tail": 382.1
+      }
+    },
+    {
+      "id": "walk",
+      "touches": [
+        "front paws",
+        "left hind paw"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_paw.L"
+      ],
+      "marginMm": 92.1,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.0,
+        "left front paw": 0.3,
+        "right front paw": 0.0,
+        "hind paws": 0.0,
+        "left hind paw": 0.0,
+        "right hind paw": 38.5,
+        "rump": 228.0,
+        "hocks": 15.9,
+        "forearms": 90.7,
+        "chest": 216.4,
+        "belly": 224.4,
+        "right side": 224.4,
+        "back": 224.4,
+        "head": 506.9,
+        "tail": 433.4
+      }
+    },
+    {
+      "id": "trot",
+      "touches": [
+        "left front paw",
+        "right hind paw"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_paw.L",
+        "hind_paw.R"
+      ],
+      "marginMm": -31.1,
+      "freeStanding": false,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.3,
+        "left front paw": 0.3,
+        "right front paw": 79.5,
+        "hind paws": 0.0,
+        "left hind paw": 45.0,
+        "right hind paw": 0.0,
+        "rump": 210.7,
+        "hocks": 18.5,
+        "forearms": 112.8,
+        "chest": 197.2,
+        "belly": 204.6,
+        "right side": 204.6,
+        "back": 204.6,
+        "head": 540.1,
+        "tail": 433.1
+      }
+    },
+    {
+      "id": "gallop",
+      "touches": [
+        "right front paw"
+      ],
+      "measuredBones": [
+        "front_pastern.R",
+        "front_paw.R"
+      ],
+      "marginMm": -382.6,
+      "freeStanding": false,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.2,
+        "left front paw": 132.0,
+        "right front paw": 0.2,
+        "hind paws": 35.7,
+        "left hind paw": 35.7,
+        "right hind paw": 50.5,
+        "rump": 171.2,
+        "hocks": 72.5,
+        "forearms": 84.0,
+        "chest": 167.1,
+        "belly": 167.4,
+        "right side": 167.4,
+        "back": 167.4,
+        "head": 463.1,
+        "tail": 421.5
+      }
+    },
+    {
+      "id": "sit",
+      "touches": [
+        "front paws",
+        "hind paws",
+        "rump"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_pastern.L",
+        "hind_pastern.R",
+        "hind_paw.L",
+        "hind_paw.R",
+        "pelvis",
+        "thigh.L",
+        "thigh.R"
+      ],
+      "marginMm": 111.3,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.1,
+        "left front paw": 0.1,
+        "right front paw": 0.1,
+        "hind paws": 0.5,
+        "left hind paw": 0.5,
+        "right hind paw": 0.5,
+        "rump": 0.1,
+        "hocks": 0.1,
+        "forearms": 93.6,
+        "chest": 235.6,
+        "belly": 0.1,
+        "right side": 0.1,
+        "back": 0.1,
+        "head": 579.8,
+        "tail": 8.0
+      }
+    },
+    {
+      "id": "sit-head-tilt",
+      "touches": [
+        "front paws",
+        "hind paws",
+        "rump"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_pastern.L",
+        "hind_pastern.R",
+        "hind_paw.L",
+        "hind_paw.R",
+        "pelvis",
+        "thigh.L",
+        "thigh.R"
+      ],
+      "marginMm": 110.6,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.1,
+        "left front paw": 0.1,
+        "right front paw": 0.1,
+        "hind paws": 0.5,
+        "left hind paw": 0.5,
+        "right hind paw": 0.5,
+        "rump": 0.1,
+        "hocks": 0.1,
+        "forearms": 93.6,
+        "chest": 235.6,
+        "belly": 0.1,
+        "right side": 0.1,
+        "back": 0.1,
+        "head": 580.4,
+        "tail": 8.0
+      }
+    },
+    {
+      "id": "sit-pretty",
+      "touches": [
+        "hind paws",
+        "rump",
+        "tail"
+      ],
+      "measuredBones": [
+        "hind_pastern.L",
+        "hind_pastern.R",
+        "hind_paw.L",
+        "hind_paw.R",
+        "pelvis",
+        "tail.05",
+        "thigh.L",
+        "thigh.R"
+      ],
+      "marginMm": 38.4,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 495.2,
+        "left front paw": 495.2,
+        "right front paw": 495.2,
+        "hind paws": 0.7,
+        "left hind paw": 0.7,
+        "right hind paw": 0.7,
+        "rump": 0.1,
+        "hocks": 0.1,
+        "forearms": 401.9,
+        "chest": 295.1,
+        "belly": 0.1,
+        "right side": 0.1,
+        "back": 0.1,
+        "head": 603.3,
+        "tail": 0.0
+      }
+    },
+    {
+      "id": "give-paw",
+      "touches": [
+        "left front paw",
+        "hind paws",
+        "rump"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_paw.L",
+        "hind_pastern.L",
+        "hind_pastern.R",
+        "hind_paw.L",
+        "hind_paw.R",
+        "pelvis",
+        "thigh.L",
+        "thigh.R"
+      ],
+      "marginMm": 68.7,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.1,
+        "left front paw": 0.1,
+        "right front paw": 229.9,
+        "hind paws": 0.5,
+        "left hind paw": 0.5,
+        "right hind paw": 0.5,
+        "rump": 0.1,
+        "hocks": 0.1,
+        "forearms": 93.6,
+        "chest": 193.3,
+        "belly": 0.1,
+        "right side": 0.1,
+        "back": 0.1,
+        "head": 579.8,
+        "tail": 8.0
+      }
+    },
+    {
+      "id": "lie",
+      "touches": [
+        "forearms",
+        "chest",
+        "hocks"
+      ],
+      "measuredBones": [
+        "forearm.L",
+        "forearm.R",
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_pastern.L",
+        "hind_pastern.R",
+        "hind_paw.L",
+        "hind_paw.R",
+        "shin.L",
+        "shin.R",
+        "spine.02",
+        "upper_arm.L"
+      ],
+      "marginMm": 106.1,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 2.9,
+        "left front paw": 2.9,
+        "right front paw": 2.9,
+        "hind paws": 2.8,
+        "left hind paw": 2.8,
+        "right hind paw": 2.8,
+        "rump": 4.3,
+        "hocks": 3.4,
+        "forearms": 3.0,
+        "chest": 2.9,
+        "belly": 2.9,
+        "right side": 2.9,
+        "back": 2.9,
+        "head": 292.7,
+        "tail": 166.9
+      }
+    },
+    {
+      "id": "lie-head-down",
+      "touches": [
+        "forearms",
+        "chest",
+        "hocks",
+        "head"
+      ],
+      "measuredBones": [
+        "forearm.L",
+        "forearm.R",
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_pastern.L",
+        "hind_pastern.R",
+        "hind_paw.L",
+        "hind_paw.R",
+        "jaw",
+        "shin.L",
+        "shin.R",
+        "spine.02",
+        "upper_arm.L"
+      ],
+      "marginMm": 106.0,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 2.9,
+        "left front paw": 2.9,
+        "right front paw": 2.9,
+        "hind paws": 2.8,
+        "left hind paw": 2.8,
+        "right hind paw": 2.8,
+        "rump": 4.3,
+        "hocks": 3.4,
+        "forearms": 3.0,
+        "chest": 2.9,
+        "belly": 2.9,
+        "right side": 2.9,
+        "back": 2.9,
+        "head": 2.2,
+        "tail": 144.9
+      }
+    },
+    {
+      "id": "lie-side",
+      "touches": [
+        "right side",
+        "head"
+      ],
+      "measuredBones": [
+        "ear.02.R",
+        "ear.03.R",
+        "shin.R",
+        "spine.03",
+        "thigh.R",
+        "upper_arm.R"
+      ],
+      "marginMm": 34.5,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 7.5,
+        "left front paw": 22.2,
+        "right front paw": 7.5,
+        "hind paws": 10.3,
+        "left hind paw": 70.7,
+        "right hind paw": 10.3,
+        "rump": 0.0,
+        "hocks": 14.7,
+        "forearms": 7.8,
+        "chest": 2.2,
+        "belly": 0.0,
+        "right side": 0.0,
+        "back": 2.2,
+        "head": 0.3,
+        "tail": 75.1
+      }
+    },
+    {
+      "id": "lie-curled",
+      "touches": [
+        "forearms",
+        "chest",
+        "hocks",
+        "head"
+      ],
+      "measuredBones": [
+        "forearm.L",
+        "forearm.R",
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_pastern.L",
+        "hind_pastern.R",
+        "hind_paw.L",
+        "hind_paw.R",
+        "shin.L",
+        "shin.R",
+        "snout",
+        "spine.02",
+        "upper_arm.L"
+      ],
+      "marginMm": 97.4,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 2.9,
+        "left front paw": 2.9,
+        "right front paw": 2.9,
+        "hind paws": 2.8,
+        "left hind paw": 2.8,
+        "right hind paw": 2.8,
+        "rump": 4.3,
+        "hocks": 3.4,
+        "forearms": 3.0,
+        "chest": 2.9,
+        "belly": 2.9,
+        "right side": 2.9,
+        "back": 2.9,
+        "head": 3.5,
+        "tail": 166.9
+      }
+    },
+    {
+      "id": "belly-up",
+      "touches": [
+        "back",
+        "head"
+      ],
+      "measuredBones": [
+        "ear.01.L",
+        "neck.01",
+        "pelvis",
+        "scapula.L",
+        "scapula.R",
+        "spine.01",
+        "spine.04"
+      ],
+      "marginMm": 37.7,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 251.8,
+        "left front paw": 251.8,
+        "right front paw": 251.8,
+        "hind paws": 333.9,
+        "left hind paw": 333.9,
+        "right hind paw": 333.9,
+        "rump": 0.6,
+        "hocks": 267.3,
+        "forearms": 174.6,
+        "chest": 0.4,
+        "belly": 0.3,
+        "right side": 0.4,
+        "back": 0.3,
+        "head": 0.3,
+        "tail": 8.1
+      }
+    },
+    {
+      "id": "play-bow",
+      "touches": [
+        "forearms",
+        "hind paws"
+      ],
+      "measuredBones": [
+        "forearm.L",
+        "forearm.R",
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_paw.L",
+        "hind_paw.R",
+        "upper_arm.L",
+        "upper_arm.R"
+      ],
+      "marginMm": 114.3,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 2.0,
+        "left front paw": 2.0,
+        "right front paw": 2.0,
+        "hind paws": 1.4,
+        "left hind paw": 1.4,
+        "right hind paw": 1.4,
+        "rump": 185.1,
+        "hocks": 15.1,
+        "forearms": 2.1,
+        "chest": 1.5,
+        "belly": 88.5,
+        "right side": 88.5,
+        "back": 88.5,
+        "head": 267.0,
+        "tail": 519.9
+      }
+    },
+    {
+      "id": "stretch",
+      "touches": [
+        "front paws",
+        "hind paws"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_paw.L",
+        "hind_paw.R"
+      ],
+      "marginMm": 118.7,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.5,
+        "left front paw": 0.5,
+        "right front paw": 0.5,
+        "hind paws": 0.1,
+        "left hind paw": 0.1,
+        "right hind paw": 0.1,
+        "rump": 172.9,
+        "hocks": 13.7,
+        "forearms": 65.2,
+        "chest": 86.6,
+        "belly": 110.9,
+        "right side": 110.9,
+        "back": 110.9,
+        "head": 420.6,
+        "tail": 498.5
+      }
+    },
+    {
+      "id": "howl",
+      "touches": [
+        "front paws",
+        "hind paws",
+        "rump"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_pastern.L",
+        "hind_pastern.R",
+        "hind_paw.L",
+        "hind_paw.R",
+        "pelvis",
+        "thigh.L",
+        "thigh.R"
+      ],
+      "marginMm": 110.6,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.1,
+        "left front paw": 0.1,
+        "right front paw": 0.1,
+        "hind paws": 0.5,
+        "left hind paw": 0.5,
+        "right hind paw": 0.5,
+        "rump": 0.1,
+        "hocks": 0.1,
+        "forearms": 93.6,
+        "chest": 235.6,
+        "belly": 0.1,
+        "right side": 0.1,
+        "back": 0.1,
+        "head": 655.2,
+        "tail": 8.0
+      }
+    },
+    {
+      "id": "look-back",
+      "touches": [
+        "front paws",
+        "hind paws"
+      ],
+      "measuredBones": [
+        "front_pastern.L",
+        "front_pastern.R",
+        "front_paw.L",
+        "front_paw.R",
+        "hind_paw.L",
+        "hind_paw.R"
+      ],
+      "marginMm": 119.4,
+      "freeStanding": true,
+      "missing": [],
+      "gapMm": {
+        "front paws": 0.0,
+        "left front paw": 0.0,
+        "right front paw": 0.0,
+        "hind paws": 0.0,
+        "left hind paw": 0.0,
+        "right hind paw": 0.0,
+        "rump": 272.3,
+        "hocks": 13.6,
+        "forearms": 102.9,
+        "chest": 257.6,
+        "belly": 262.3,
+        "right side": 262.3,
+        "back": 262.3,
+        "head": 541.7,
+        "tail": 446.9
+      }
+    }
+  ]
+}

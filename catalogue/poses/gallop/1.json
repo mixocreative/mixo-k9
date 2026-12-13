@@ -1,0 +1,219 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "gallop",
+  "version": 1,
+  "name": {
+    "en": "Gallop",
+    "zh-Hant": "奔跑",
+    "ja": "疾走"
+  },
+  "needs": {
+    "bones": [
+      "neck.01",
+      "neck.02",
+      "head",
+      "scapula.R",
+      "upper_arm.R",
+      "front_pastern.R",
+      "front_paw.R",
+      "scapula.L",
+      "upper_arm.L",
+      "forearm.L",
+      "front_pastern.L",
+      "front_paw.L",
+      "thigh.R",
+      "shin.R",
+      "hind_pastern.R",
+      "hind_paw.R",
+      "thigh.L",
+      "shin.L",
+      "hind_pastern.L",
+      "hind_paw.L",
+      "tail.01",
+      "tail.02",
+      "tail.03",
+      "tail.04",
+      "tail.05"
+    ]
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "right front paw"
+    ],
+    "freeStanding": false,
+    "note": "Full stretch, one front paw down. It does not stand by itself: print it on the base, or with a support under the chest."
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "gallop",
+    "layers": [],
+    "controls": {
+      "tailLift": 0.15
+    },
+    "overrides": {
+      "neck.01": {
+        "fkDelta": [
+          0.13917,
+          0.0,
+          0.0,
+          0.99027
+        ]
+      },
+      "neck.02": {
+        "fkDelta": [
+          0.0349,
+          0.0,
+          0.0,
+          0.99939
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          -0.10453,
+          0.0,
+          0.0,
+          0.99452
+        ]
+      },
+      "scapula.R": {
+        "fkDelta": [
+          -0.08716,
+          0.0,
+          0.0,
+          0.99619
+        ]
+      },
+      "upper_arm.R": {
+        "fkDelta": [
+          -0.17365,
+          0.0,
+          0.0,
+          0.98481
+        ]
+      },
+      "front_pastern.R": {
+        "fkDelta": [
+          0.13053,
+          0.0,
+          0.0,
+          0.99144
+        ]
+      },
+      "front_paw.R": {
+        "fkDelta": [
+          0.13053,
+          0.0,
+          0.0,
+          0.99144
+        ]
+      },
+      "scapula.L": {
+        "fkDelta": [
+          -0.12187,
+          0.0,
+          0.0,
+          0.99255
+        ]
+      },
+      "upper_arm.L": {
+        "fkDelta": [
+          -0.30902,
+          0.0,
+          0.0,
+          0.95106
+        ]
+      },
+      "forearm.L": {
+        "fkDelta": [
+          -0.13053,
+          0.0,
+          0.0,
+          0.99144
+        ]
+      },
+      "front_pastern.L": {
+        "fkDelta": [
+          0.17365,
+          0.0,
+          0.0,
+          0.98481
+        ]
+      },
+      "front_paw.L": {
+        "fkDelta": [
+          0.13053,
+          0.0,
+          0.0,
+          0.99144
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          0.38268,
+          0.0,
+          0.0,
+          0.92388
+        ]
+      },
+      "shin.R": {
+        "fkDelta": [
+          -0.21644,
+          0.0,
+          0.0,
+          0.9763
+        ]
+      },
+      "hind_pastern.R": {
+        "fkDelta": [
+          0.42262,
+          0.0,
+          0.0,
+          0.90631
+        ]
+      },
+      "hind_paw.R": {
+        "fkDelta": [
+          0.34202,
+          0.0,
+          0.0,
+          0.93969
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          0.32557,
+          0.0,
+          0.0,
+          0.94552
+        ]
+      },
+      "shin.L": {
+        "fkDelta": [
+          -0.15643,
+          0.0,
+          0.0,
+          0.98769
+        ]
+      },
+      "hind_pastern.L": {
+        "fkDelta": [
+          0.38268,
+          0.0,
+          0.0,
+          0.92388
+        ]
+      },
+      "hind_paw.L": {
+        "fkDelta": [
+          0.34202,
+          0.0,
+          0.0,
+          0.93969
+        ]
+      }
+    }
+  }
+}

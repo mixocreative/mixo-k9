@@ -1,0 +1,250 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "sit-pretty",
+  "version": 1,
+  "name": {
+    "en": "Sit pretty",
+    "zh-Hant": "拜拜",
+    "ja": "ちんちん"
+  },
+  "needs": {
+    "bones": [
+      "pelvis",
+      "spine.01",
+      "spine.02",
+      "spine.03",
+      "tail.01",
+      "neck.01",
+      "neck.02",
+      "head",
+      "upper_arm.L",
+      "upper_arm.R",
+      "forearm.L",
+      "forearm.R",
+      "front_pastern.L",
+      "front_pastern.R",
+      "front_paw.L",
+      "front_paw.R",
+      "thigh.L",
+      "thigh.R",
+      "shin.L",
+      "shin.R",
+      "hind_pastern.L",
+      "hind_pastern.R",
+      "hind_paw.L",
+      "hind_paw.R"
+    ]
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "hind paws",
+      "rump",
+      "tail"
+    ],
+    "freeStanding": true,
+    "note": "On its haunches with the front paws up."
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "sit-pretty",
+    "layers": [],
+    "controls": {},
+    "overrides": {
+      "pelvis": {
+        "fkDelta": [
+          -0.47716,
+          0.0,
+          0.0,
+          0.87882
+        ]
+      },
+      "spine.01": {
+        "fkDelta": [
+          -0.06976,
+          0.0,
+          0.0,
+          0.99756
+        ]
+      },
+      "spine.02": {
+        "fkDelta": [
+          -0.06976,
+          0.0,
+          0.0,
+          0.99756
+        ]
+      },
+      "spine.03": {
+        "fkDelta": [
+          -0.05234,
+          0.0,
+          0.0,
+          0.99863
+        ]
+      },
+      "tail.01": {
+        "fkDelta": [
+          0.43051,
+          0.0,
+          0.0,
+          0.90259
+        ]
+      },
+      "neck.01": {
+        "fkDelta": [
+          0.3173,
+          0.0,
+          0.0,
+          0.94832
+        ]
+      },
+      "neck.02": {
+        "fkDelta": [
+          0.17365,
+          0.0,
+          0.0,
+          0.98481
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          0.25882,
+          0.0,
+          0.0,
+          0.96593
+        ]
+      },
+      "upper_arm.L": {
+        "fkDelta": [
+          0.30071,
+          0.0,
+          0.0,
+          0.95372
+        ]
+      },
+      "upper_arm.R": {
+        "fkDelta": [
+          0.30071,
+          0.0,
+          0.0,
+          0.95372
+        ]
+      },
+      "forearm.L": {
+        "fkDelta": [
+          -0.73728,
+          0.0,
+          0.0,
+          0.67559
+        ]
+      },
+      "forearm.R": {
+        "fkDelta": [
+          -0.73728,
+          0.0,
+          0.0,
+          0.67559
+        ]
+      },
+      "front_pastern.L": {
+        "fkDelta": [
+          0.81915,
+          0.0,
+          0.0,
+          0.57358
+        ]
+      },
+      "front_pastern.R": {
+        "fkDelta": [
+          0.81915,
+          0.0,
+          0.0,
+          0.57358
+        ]
+      },
+      "front_paw.L": {
+        "fkDelta": [
+          0.34202,
+          0.0,
+          0.0,
+          0.93969
+        ]
+      },
+      "front_paw.R": {
+        "fkDelta": [
+          0.34202,
+          0.0,
+          0.0,
+          0.93969
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          -0.27144,
+          0.0,
+          0.0,
+          0.96246
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          -0.27144,
+          0.0,
+          0.0,
+          0.96246
+        ]
+      },
+      "shin.L": {
+        "fkDelta": [
+          0.64945,
+          0.0,
+          0.0,
+          0.76041
+        ]
+      },
+      "shin.R": {
+        "fkDelta": [
+          0.64945,
+          0.0,
+          0.0,
+          0.76041
+        ]
+      },
+      "hind_pastern.L": {
+        "fkDelta": [
+          -0.64945,
+          0.0,
+          0.0,
+          0.76041
+        ]
+      },
+      "hind_pastern.R": {
+        "fkDelta": [
+          -0.64945,
+          0.0,
+          0.0,
+          0.76041
+        ]
+      },
+      "hind_paw.L": {
+        "fkDelta": [
+          0.70091,
+          0.0,
+          0.0,
+          0.71325
+        ]
+      },
+      "hind_paw.R": {
+        "fkDelta": [
+          0.70091,
+          0.0,
+          0.0,
+          0.71325
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "look-back",
+  "version": 1,
+  "name": {
+    "en": "Looking back",
+    "zh-Hant": "回頭看",
+    "ja": "振り返り"
+  },
+  "needs": {
+    "bones": [
+      "spine.03",
+      "spine.04",
+      "neck.01",
+      "neck.02",
+      "head"
+    ]
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "front paws",
+      "hind paws"
+    ],
+    "freeStanding": true,
+    "note": "Standing, looking back over its left shoulder."
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "look-back",
+    "layers": [],
+    "controls": {},
+    "overrides": {
+      "spine.03": {
+        "fkDelta": [
+          0.0,
+          0.08716,
+          0.0,
+          0.99619
+        ]
+      },
+      "spine.04": {
+        "fkDelta": [
+          0.0,
+          0.10453,
+          0.0,
+          0.99452
+        ]
+      },
+      "neck.01": {
+        "fkDelta": [
+          0.0,
+          0.27564,
+          0.0,
+          0.96126
+        ]
+      },
+      "neck.02": {
+        "fkDelta": [
+          0.0,
+          0.27564,
+          0.0,
+          0.96126
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          0.04232,
+          0.24169,
+          -0.01055,
+          0.96937
+        ]
+      }
+    }
+  }
+}

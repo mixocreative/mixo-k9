@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "stand-alert",
+  "version": 1,
+  "name": {
+    "en": "Alert stand",
+    "zh-Hant": "警戒站立",
+    "ja": "警戒して立つ"
+  },
+  "needs": {
+    "bones": [
+      "neck.01",
+      "neck.02",
+      "head",
+      "tail.01",
+      "tail.02",
+      "tail.03",
+      "tail.04",
+      "tail.05",
+      "ear.01.L",
+      "ear.01.R"
+    ]
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "front paws",
+      "hind paws"
+    ],
+    "freeStanding": true
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "stand-alert",
+    "layers": [],
+    "controls": {
+      "tailLift": 0.5,
+      "earLift": 0.6
+    },
+    "overrides": {
+      "neck.01": {
+        "fkDelta": [
+          -0.15643,
+          0.0,
+          0.0,
+          0.98769
+        ]
+      },
+      "neck.02": {
+        "fkDelta": [
+          -0.08716,
+          0.0,
+          0.0,
+          0.99619
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          0.17365,
+          0.0,
+          0.0,
+          0.98481
+        ]
+      }
+    }
+  }
+}

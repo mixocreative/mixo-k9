@@ -1,0 +1,187 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "lie",
+  "version": 2,
+  "name": {
+    "en": "Lie down",
+    "zh-Hant": "趴下",
+    "ja": "ふせ"
+  },
+  "needs": {
+    "bones": [
+      "neck.01",
+      "upper_arm.L",
+      "upper_arm.R",
+      "forearm.L",
+      "forearm.R",
+      "front_pastern.L",
+      "front_pastern.R",
+      "front_paw.L",
+      "front_paw.R",
+      "thigh.L",
+      "thigh.R",
+      "shin.L",
+      "shin.R",
+      "hind_pastern.L",
+      "hind_pastern.R",
+      "hind_paw.L",
+      "hind_paw.R"
+    ]
+  },
+  "thumbnail": "2.png",
+  "groundContact": {
+    "touches": [
+      "forearms",
+      "chest",
+      "hocks"
+    ],
+    "freeStanding": true,
+    "note": "Sphinx: chest down, head up."
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "lie",
+    "layers": [],
+    "controls": {},
+    "overrides": {
+      "neck.01": {
+        "fkDelta": [
+          -0.08716,
+          0.0,
+          0.0,
+          0.99619
+        ]
+      },
+      "upper_arm.L": {
+        "fkDelta": [
+          0.15643,
+          0.0,
+          0.0,
+          0.98769
+        ]
+      },
+      "upper_arm.R": {
+        "fkDelta": [
+          0.15643,
+          0.0,
+          0.0,
+          0.98769
+        ]
+      },
+      "forearm.L": {
+        "fkDelta": [
+          -0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "forearm.R": {
+        "fkDelta": [
+          -0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "front_pastern.L": {
+        "fkDelta": [
+          0.03054,
+          0.0,
+          0.0,
+          0.99953
+        ]
+      },
+      "front_pastern.R": {
+        "fkDelta": [
+          0.03054,
+          0.0,
+          0.0,
+          0.99953
+        ]
+      },
+      "front_paw.L": {
+        "fkDelta": [
+          0.40674,
+          0.0,
+          0.0,
+          0.91355
+        ]
+      },
+      "front_paw.R": {
+        "fkDelta": [
+          0.40674,
+          0.0,
+          0.0,
+          0.91355
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          -0.07846,
+          0.0,
+          0.0,
+          0.99692
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          -0.07846,
+          0.0,
+          0.0,
+          0.99692
+        ]
+      },
+      "shin.L": {
+        "fkDelta": [
+          0.39474,
+          0.0,
+          0.0,
+          0.91879
+        ]
+      },
+      "shin.R": {
+        "fkDelta": [
+          0.39474,
+          0.0,
+          0.0,
+          0.91879
+        ]
+      },
+      "hind_pastern.L": {
+        "fkDelta": [
+          -0.90631,
+          0.0,
+          0.0,
+          0.42262
+        ]
+      },
+      "hind_pastern.R": {
+        "fkDelta": [
+          -0.90631,
+          0.0,
+          0.0,
+          0.42262
+        ]
+      },
+      "hind_paw.L": {
+        "fkDelta": [
+          0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "hind_paw.R": {
+        "fkDelta": [
+          0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      }
+    }
+  }
+}

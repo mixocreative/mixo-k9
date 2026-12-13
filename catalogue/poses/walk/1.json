@@ -1,0 +1,184 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "walk",
+  "version": 1,
+  "name": {
+    "en": "Walk",
+    "zh-Hant": "行走",
+    "ja": "歩く"
+  },
+  "needs": {
+    "bones": [
+      "neck.01",
+      "scapula.L",
+      "upper_arm.L",
+      "front_pastern.L",
+      "front_paw.L",
+      "scapula.R",
+      "upper_arm.R",
+      "front_pastern.R",
+      "front_paw.R",
+      "thigh.R",
+      "shin.R",
+      "hind_pastern.R",
+      "hind_paw.R",
+      "thigh.L",
+      "shin.L",
+      "hind_paw.L",
+      "tail.01",
+      "tail.02",
+      "tail.03",
+      "tail.04",
+      "tail.05"
+    ]
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "front paws",
+      "left hind paw"
+    ],
+    "freeStanding": true,
+    "note": "Mid-stride: three paws down, the right hind paw swinging forward."
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "walk",
+    "layers": [],
+    "controls": {
+      "tailLift": 0.1
+    },
+    "overrides": {
+      "neck.01": {
+        "fkDelta": [
+          0.06976,
+          0.0,
+          0.0,
+          0.99756
+        ]
+      },
+      "scapula.L": {
+        "fkDelta": [
+          -0.06976,
+          0.0,
+          0.0,
+          0.99756
+        ]
+      },
+      "upper_arm.L": {
+        "fkDelta": [
+          -0.10453,
+          0.0,
+          0.0,
+          0.99452
+        ]
+      },
+      "front_pastern.L": {
+        "fkDelta": [
+          0.08716,
+          0.0,
+          0.0,
+          0.99619
+        ]
+      },
+      "front_paw.L": {
+        "fkDelta": [
+          0.08716,
+          0.0,
+          0.0,
+          0.99619
+        ]
+      },
+      "scapula.R": {
+        "fkDelta": [
+          0.05234,
+          0.0,
+          0.0,
+          0.99863
+        ]
+      },
+      "upper_arm.R": {
+        "fkDelta": [
+          0.08281,
+          0.0,
+          0.0,
+          0.99657
+        ]
+      },
+      "front_pastern.R": {
+        "fkDelta": [
+          -0.05234,
+          0.0,
+          0.0,
+          0.99863
+        ]
+      },
+      "front_paw.R": {
+        "fkDelta": [
+          -0.06976,
+          0.0,
+          0.0,
+          0.99756
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          -0.20791,
+          0.0,
+          0.0,
+          0.97815
+        ]
+      },
+      "shin.R": {
+        "fkDelta": [
+          0.19081,
+          0.0,
+          0.0,
+          0.98163
+        ]
+      },
+      "hind_pastern.R": {
+        "fkDelta": [
+          -0.10453,
+          0.0,
+          0.0,
+          0.99452
+        ]
+      },
+      "hind_paw.R": {
+        "fkDelta": [
+          0.17365,
+          0.0,
+          0.0,
+          0.98481
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          0.12187,
+          0.0,
+          0.0,
+          0.99255
+        ]
+      },
+      "shin.L": {
+        "fkDelta": [
+          -0.0349,
+          0.0,
+          0.0,
+          0.99939
+        ]
+      },
+      "hind_paw.L": {
+        "fkDelta": [
+          -0.08716,
+          0.0,
+          0.0,
+          0.99619
+        ]
+      }
+    }
+  }
+}

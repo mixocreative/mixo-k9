@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "stand-show",
+  "version": 1,
+  "name": {
+    "en": "Show stack",
+    "zh-Hant": "展示站姿",
+    "ja": "ショースタック"
+  },
+  "needs": {
+    "bones": [
+      "neck.01",
+      "neck.02",
+      "head",
+      "thigh.L",
+      "thigh.R",
+      "shin.L",
+      "shin.R",
+      "hind_pastern.L",
+      "hind_pastern.R",
+      "tail.01",
+      "tail.02",
+      "tail.03",
+      "tail.04",
+      "tail.05"
+    ]
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "front paws",
+      "hind paws"
+    ],
+    "freeStanding": true,
+    "note": "Hind legs set back, head high."
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "stand-show",
+    "layers": [],
+    "controls": {
+      "tailLift": 0.12
+    },
+    "overrides": {
+      "neck.01": {
+        "fkDelta": [
+          -0.10453,
+          0.0,
+          0.0,
+          0.99452
+        ]
+      },
+      "neck.02": {
+        "fkDelta": [
+          -0.05234,
+          0.0,
+          0.0,
+          0.99863
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          0.12187,
+          0.0,
+          0.0,
+          0.99255
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          0.12187,
+          0.0,
+          0.0,
+          0.99255
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          0.12187,
+          0.0,
+          0.0,
+          0.99255
+        ]
+      },
+      "shin.L": {
+        "fkDelta": [
+          -0.07411,
+          0.0,
+          0.0,
+          0.99725
+        ]
+      },
+      "shin.R": {
+        "fkDelta": [
+          -0.07411,
+          0.0,
+          0.0,
+          0.99725
+        ]
+      },
+      "hind_pastern.L": {
+        "fkDelta": [
+          -0.04798,
+          0.0,
+          0.0,
+          0.99885
+        ]
+      },
+      "hind_pastern.R": {
+        "fkDelta": [
+          -0.04798,
+          0.0,
+          0.0,
+          0.99885
+        ]
+      }
+    }
+  }
+}

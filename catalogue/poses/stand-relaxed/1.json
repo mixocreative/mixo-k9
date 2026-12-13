@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "stand-relaxed",
+  "version": 1,
+  "name": {
+    "en": "Relaxed stand",
+    "zh-Hant": "放鬆站立",
+    "ja": "リラックスして立つ"
+  },
+  "needs": {
+    "bones": [
+      "neck.01",
+      "neck.02",
+      "head",
+      "tail.01",
+      "tail.02",
+      "tail.03",
+      "tail.04",
+      "tail.05"
+    ]
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "front paws",
+      "hind paws"
+    ],
+    "freeStanding": true
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "stand-relaxed",
+    "layers": [],
+    "controls": {
+      "tailLift": -0.3,
+      "headTurn": 0.3
+    },
+    "overrides": {
+      "neck.01": {
+        "fkDelta": [
+          0.12187,
+          0.0,
+          0.0,
+          0.99255
+        ]
+      },
+      "neck.02": {
+        "fkDelta": [
+          0.0349,
+          0.0,
+          0.0,
+          0.99939
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          -0.0349,
+          0.0,
+          0.0,
+          0.99939
+        ]
+      }
+    }
+  }
+}

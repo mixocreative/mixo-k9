@@ -4,7 +4,17 @@
   "id": "stand",
   "version": 1,
   "name": {
-    "en": "Stand"
+    "en": "Stand",
+    "zh-Hant": "站立",
+    "ja": "立つ"
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "front paws",
+      "hind paws"
+    ],
+    "freeStanding": true
   },
   "pose": {
     "schemaVersion": "0.1.0",

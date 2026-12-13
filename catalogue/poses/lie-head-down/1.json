@@ -1,0 +1,213 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "lie-head-down",
+  "version": 1,
+  "name": {
+    "en": "Lying, head on paws",
+    "zh-Hant": "趴著頭靠前腳",
+    "ja": "ふせであごを前足に"
+  },
+  "needs": {
+    "bones": [
+      "neck.01",
+      "upper_arm.L",
+      "upper_arm.R",
+      "forearm.L",
+      "forearm.R",
+      "front_pastern.L",
+      "front_pastern.R",
+      "front_paw.L",
+      "front_paw.R",
+      "thigh.L",
+      "thigh.R",
+      "shin.L",
+      "shin.R",
+      "hind_pastern.L",
+      "hind_pastern.R",
+      "hind_paw.L",
+      "hind_paw.R",
+      "neck.02",
+      "head",
+      "tail.01",
+      "tail.02",
+      "tail.03",
+      "tail.04",
+      "tail.05"
+    ]
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "forearms",
+      "chest",
+      "hocks",
+      "head"
+    ],
+    "freeStanding": true,
+    "note": "Chin on the floor between the front paws."
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "lie-head-down",
+    "layers": [],
+    "controls": {
+      "tailLift": -0.1
+    },
+    "overrides": {
+      "neck.01": {
+        "fkDelta": [
+          0.48862,
+          0.0,
+          0.0,
+          0.8725
+        ]
+      },
+      "upper_arm.L": {
+        "fkDelta": [
+          0.15643,
+          0.0,
+          0.0,
+          0.98769
+        ]
+      },
+      "upper_arm.R": {
+        "fkDelta": [
+          0.15643,
+          0.0,
+          0.0,
+          0.98769
+        ]
+      },
+      "forearm.L": {
+        "fkDelta": [
+          -0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "forearm.R": {
+        "fkDelta": [
+          -0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "front_pastern.L": {
+        "fkDelta": [
+          0.03054,
+          0.0,
+          0.0,
+          0.99953
+        ]
+      },
+      "front_pastern.R": {
+        "fkDelta": [
+          0.03054,
+          0.0,
+          0.0,
+          0.99953
+        ]
+      },
+      "front_paw.L": {
+        "fkDelta": [
+          0.40674,
+          0.0,
+          0.0,
+          0.91355
+        ]
+      },
+      "front_paw.R": {
+        "fkDelta": [
+          0.40674,
+          0.0,
+          0.0,
+          0.91355
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          -0.07846,
+          0.0,
+          0.0,
+          0.99692
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          -0.07846,
+          0.0,
+          0.0,
+          0.99692
+        ]
+      },
+      "shin.L": {
+        "fkDelta": [
+          0.39474,
+          0.0,
+          0.0,
+          0.91879
+        ]
+      },
+      "shin.R": {
+        "fkDelta": [
+          0.39474,
+          0.0,
+          0.0,
+          0.91879
+        ]
+      },
+      "hind_pastern.L": {
+        "fkDelta": [
+          -0.90631,
+          0.0,
+          0.0,
+          0.42262
+        ]
+      },
+      "hind_pastern.R": {
+        "fkDelta": [
+          -0.90631,
+          0.0,
+          0.0,
+          0.42262
+        ]
+      },
+      "hind_paw.L": {
+        "fkDelta": [
+          0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "hind_paw.R": {
+        "fkDelta": [
+          0.74022,
+          0.0,
+          0.0,
+          0.67237
+        ]
+      },
+      "neck.02": {
+        "fkDelta": [
+          0.17365,
+          0.0,
+          0.0,
+          0.98481
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          -0.34202,
+          0.0,
+          0.0,
+          0.93969
+        ]
+      }
+    }
+  }
+}

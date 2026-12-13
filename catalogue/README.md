@@ -11,8 +11,9 @@
 - An item says what it `needs` (bones, capabilities, regions); a breed without them does not list it.
 - Code never names an item: the `catalogue-ids` guard fails on an id in `src/`.
 
-Shipped so far: four body poses (`stand`, `sit`, `lie`, `play-bow`), fifteen coats (`coat-*`), thirteen coat
-patterns (`pattern-*`), five ear parts (`ear-*`) and five tail parts (`tail-*`). The Fit step lists the parts a breed has the bones for, as
+Shipped so far: twenty body poses (standing, moving, sitting, lying and others; `blender/poses/README.md`),
+fifteen coats (`coat-*`), thirteen coat patterns (`pattern-*`), five ear parts (`ear-*`) and five tail parts
+(`tail-*`). The Fit step lists the parts a breed has the bones for, as
 its Ears and Tail rows (`src/stages/FitPanel.tsx`); a new part appears there with no code change.
 
 **Writing a pose.** `pose.overrides.<bone>.fkDelta` is that bone's turn from rest as a quaternion `[x, y, z, w]`
@@ -22,6 +23,13 @@ A pitch of θ about X is `[sin(θ/2), 0, 0, cos(θ/2)]`: positive dips a thing t
 down) and swings a thing that points down backward (a leg's paw goes toward the tail). A child bone inherits its
 parent's turn, so its own value is what is added on top. List every bone the pose turns in `needs.bones`, or a
 breed without them is offered a pose it cannot take. `pose.controls` presets the Pose sliders (`tailLift`…).
+
+**Pose files are written by `blender/poses/make_poses.py`, not by hand**, from the table in
+`blender/poses/pose_table.py`: it poses the live breed, checks that what should touch the floor does, renders
+it, and writes the item with its `thumbnail` (`<version>.png`) and `groundContact`: `touches` (the parts on the
+print bed, in English), `freeStanding` (false = it tips over without the base or a support: trot and gallop) and a `note`. Both are measured on the draft Labrador at the default fit.
+`sit`, `lie` and `play-bow` are at version 2; version 1 of each is `retired` and still loads for the projects
+that reference it.
 
 Trap: a folded pose passes through itself on the detail mesh, so its export is rebuilt as one solid and loses
 detail finer than the voxel (DECISIONS D-SELF-2). `tests/unit/breed-evaluation.test.ts` checks each pose is a

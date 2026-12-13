@@ -1,0 +1,226 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "howl",
+  "version": 1,
+  "name": {
+    "en": "Howl",
+    "zh-Hant": "嚎叫",
+    "ja": "遠吠え"
+  },
+  "needs": {
+    "bones": [
+      "pelvis",
+      "spine.01",
+      "spine.02",
+      "tail.01",
+      "neck.01",
+      "head",
+      "scapula.L",
+      "scapula.R",
+      "upper_arm.L",
+      "upper_arm.R",
+      "front_paw.L",
+      "front_paw.R",
+      "thigh.L",
+      "thigh.R",
+      "shin.L",
+      "shin.R",
+      "hind_pastern.L",
+      "hind_pastern.R",
+      "hind_paw.L",
+      "hind_paw.R",
+      "neck.02",
+      "jaw"
+    ]
+  },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "front paws",
+      "hind paws",
+      "rump"
+    ],
+    "freeStanding": true,
+    "note": "Sitting, muzzle to the sky, mouth open."
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "howl",
+    "layers": [],
+    "controls": {
+      "jawOpen": 0.5
+    },
+    "overrides": {
+      "pelvis": {
+        "fkDelta": [
+          -0.4462,
+          0.0,
+          0.0,
+          0.89493
+        ]
+      },
+      "spine.01": {
+        "fkDelta": [
+          -0.05234,
+          0.0,
+          0.0,
+          0.99863
+        ]
+      },
+      "spine.02": {
+        "fkDelta": [
+          -0.05234,
+          0.0,
+          0.0,
+          0.99863
+        ]
+      },
+      "tail.01": {
+        "fkDelta": [
+          0.40674,
+          0.0,
+          0.0,
+          0.91355
+        ]
+      },
+      "neck.01": {
+        "fkDelta": [
+          0.17365,
+          0.0,
+          0.0,
+          0.98481
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          -0.01745,
+          0.0,
+          0.0,
+          0.99985
+        ]
+      },
+      "scapula.L": {
+        "fkDelta": [
+          0.35021,
+          0.0,
+          0.0,
+          0.93667
+        ]
+      },
+      "scapula.R": {
+        "fkDelta": [
+          0.35021,
+          0.0,
+          0.0,
+          0.93667
+        ]
+      },
+      "upper_arm.L": {
+        "fkDelta": [
+          0.1262,
+          0.0,
+          0.0,
+          0.992
+        ]
+      },
+      "upper_arm.R": {
+        "fkDelta": [
+          0.1262,
+          0.0,
+          0.0,
+          0.992
+        ]
+      },
+      "front_paw.L": {
+        "fkDelta": [
+          0.08281,
+          0.0,
+          0.0,
+          0.99657
+        ]
+      },
+      "front_paw.R": {
+        "fkDelta": [
+          0.08281,
+          0.0,
+          0.0,
+          0.99657
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          -0.2882,
+          0.0,
+          0.0,
+          0.95757
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          -0.2882,
+          0.0,
+          0.0,
+          0.95757
+        ]
+      },
+      "shin.L": {
+        "fkDelta": [
+          0.64945,
+          0.0,
+          0.0,
+          0.76041
+        ]
+      },
+      "shin.R": {
+        "fkDelta": [
+          0.64945,
+          0.0,
+          0.0,
+          0.76041
+        ]
+      },
+      "hind_pastern.L": {
+        "fkDelta": [
+          -0.66913,
+          0.0,
+          0.0,
+          0.74314
+        ]
+      },
+      "hind_pastern.R": {
+        "fkDelta": [
+          -0.66913,
+          0.0,
+          0.0,
+          0.74314
+        ]
+      },
+      "hind_paw.L": {
+        "fkDelta": [
+          0.71934,
+          0.0,
+          0.0,
+          0.69466
+        ]
+      },
+      "hind_paw.R": {
+        "fkDelta": [
+          0.71934,
+          0.0,
+          0.0,
+          0.69466
+        ]
+      },
+      "neck.02": {
+        "fkDelta": [
+          -0.08716,
+          0.0,
+          0.0,
+          0.99619
+        ]
+      }
+    }
+  }
+}
