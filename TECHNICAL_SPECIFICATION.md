@@ -69,7 +69,7 @@ All requirements live in this table, and all ship at launch (D-SCOPE-2); section
 | R18 | The UI follows mixo-app-style; the code follows human-code. | §04A, §11 | T09 |
 | R19 | Three print profiles — resin, FDM, full-colour Mimaki — each with its own minimums, detail and formats. | §07 | T10 |
 | R20 | About 22 base breeds as shape archetypes (O-BREEDS), plus fit controls and swappable ear and tail parts, so a mixed-breed dog is built from its nearest base (D-PARTS-1). | §04B | T11 |
-| R21 | Colour in optional layers: base colour with lighter belly, markings preset, region colours, painted patches, eye and nose colour. | §04B | T10, T11 |
+| R21 | The owner paints the dog to match their own (D-COLOUR-1): a coat with lighter belly and a pattern as optional starting points, then free painting with a brush; what is painted is what a full-colour file holds. Later: region colours, eye and nose colour. | §04B | T10, T11 |
 | R22 | Collars none, flat, rolled with colour and an optional tag; they fit the neck and follow the pose. | §04B | T12 |
 | R23 | Guided flow: every step has a default, and every default dog exports Printable with no profile warnings at the qualified size (DECISIONS O-SIZE) on every profile. Finer controls sit under More. | §04A | T09, T11 |
 | R24 | Adding an item — breed, breed variant, pose, colour, markings preset, pattern or collar — or changing one by a new version or a new id, touches only that item's own files and breaks no other breed, item or saved project (D-MOD-1). A change that cannot be made that way is a new id, never an edit in place. | §01 | T14 |
@@ -283,29 +283,33 @@ R20–R23. Each step is one obvious choice with a good default; finer control is
 
 ### Colour
 
-R21 — Layers compose in a fixed order, each optional except the first: **base colour → lighter belly → markings preset → region colours → paint → fixed features** (eyes, nose, pads, claws, mouth).
+R21, D-COLOUR-1 (owner, 2026-12-14): **the owner paints the dog to match their own.** A coat and a pattern are optional starting points; the brush is the feature, because every dog's markings are its own. What is on screen is what a full-colour file holds. How it is held and written: D-COLOUR-2.
 
-1. **Base colour:** one tap on the breed's standard colours (manifest `coatColours`); under More, a row of real coat colours, a free picker and a Lightness slider.
-2. **Lighter belly:** a toggle (default from the manifest) that lightens the `belly` region.
-3. **Markings:** a short visual list of presets (solid, tuxedo, tricolour, saddle, mask, points, socks, chest blaze, spotted, merle, brindle). Each fills regions from one to three colour slots; spotted, merle and brindle add a seeded pattern with a Shuffle key.
-4. **Region colours** (under More, "Colour an area"): tap a region on the dog (left and right separately where it has sides) and pick a colour. Stored by region id, so it survives a breed switch.
-5. **Paint** (under More, `colour.paint` mode): Paint, Erase, Undo, Done, for one-off patches.
-6. Eye and nose colours are swatch pickers.
+Layers compose in a fixed order, each optional except the first: **base colour → lighter belly → pattern → paint → fixed features** (eyes, nose, pads).
 
-**Composition rule** (`composeColourTexture`, pure):
+1. **Coat** (`colour` stage): one tap on a catalogue colour (yellow, cream, fox red, black, chocolate, white, blue, fawn, sable, brindle, blue and red merle, tricolour, black and tan, parti), or "As the breed". A coat of several colours brings its pattern and that pattern's colours. Lightness slider; **Lighter belly** toggle.
+2. **Pattern:** one from the catalogue (tan points, saddle, dark mask, white blaze, white chest, white socks, Irish white, piebald, ticking, brindle, merle, sable, tan points and white), or none. Each of its colour slots has a colour well; Shuffle reseeds its noise.
+3. **Paint by hand** (`colour.paint` mode): brush, eraser (back to the coat underneath) and eyedropper (the colour the dog wears at that point); brush colour by the browser's colour well, with the last six used; size 2 mm to 8 cm on the dog itself; soft edge; **Paint both sides** on by default (the dab is repeated at the mirrored rest point); Undo, Redo (40 strokes) and Clear; view keys Front, Side, Back, Top. A notice while the detail mesh is still loading, and one if the paint was moved to a new model.
+4. Not built: region colours ("tap an area"), eye and nose colours.
 
-- Every colour is stored as sRGB hex. Composition runs in linear-light RGB at texture resolution and writes sRGB.
-- Each layer is a colour and a coverage in 0…1 per texel; `out = out × (1 − coverage) + colour × coverage`.
-- Lightness shifts the base colour's OKLab L by `s × lightnessRange` (s ∈ [−1, 1]); lighter belly uses the base colour shifted by `bellyLift`. Both numbers are in `look-<ver>.json`; they change only with a new `lookVersion`, and projects keep the `lookVersion` they were saved with.
-- A markings preset is a catalogue item: slots, and for each region the slot that fills it. Coverage is the package's soft region mask.
-- A pattern is a versioned pure generator, `src/engine/patterns/<id>/<version>.ts`: `(restPosition, seed, params) → coverage`, using the mulberry32 PRNG and value noise evaluated on the rest-position map (§05), so the same seed always gives the same pattern and it crosses UV seams. Changing a generator's output is a new version file; the old file stays, and projects store the version they used.
-- Region colours use the region's mask; a region a breed does not ship falls back to the region `look-<ver>.json` names for it.
-- Fixed features come last, from the package's fixed-features texture alpha.
-- UV islands are padded by `seamBleedPx` (look json) so seams never show.
+**Pointer in the Paint mode.** A press that lands ON THE DOG paints (mouse: left drag; touch: one finger). A press beside the dog turns the view. Two fingers always turn and pinch-zoom the view, and a second finger landing takes back the dab the first one made. The **Paint / Look** keys give one finger wholly to the view, for a phone where the dog fills the screen. The wheel and the pinch zoom AT the place on the dog under them, to 5 cm from the surface (`CLOSE_UP_M`), because a toe or an eyebrow dot cannot be painted from the distance the orbit about the dog's middle allows; zooming out brings the orbit back to the whole dog, and so does Done. On a phone the tools are the sheet at the bottom (at most 38 % of the height, scrolling inside), and the dog is framed in the part above it.
 
-**One material vs full colour.** With resin or FDM, the Colour and Collar steps show one line: "This print uses one material. Dog colours stay as a painting guide." **Print preview** shows the dog as the profile prints it: one material colour for resin and FDM, the colour texture for full colour.
+**Composition rule** (`composeCoat`, pure, `src/engine/colour/`):
 
-**Paint.** A stroke is stored as dabs: rest-space point, radius, colour, and the **region id** under the brush when it was painted. A dab's coverage is its radial falloff times that region's mask, so a dab on the ear never colours the cheek. Paint belongs to its breed: stored per breed id with the package's `topologyRevision`; a breed switch keeps it inactive for when the user switches back; reopening against a changed topology re-rasterises the dabs through the rest-position map and says so. Paint is never discarded silently.
+- Every colour is stored as sRGB hex (paint as sRGB bytes). Composition runs in linear-light RGB **per vertex of the detail mesh**, and the file is written back in sRGB (3MF) or linear (GLB `COLOR_0`).
+- Each layer is a colour and a coverage in 0…1 per vertex; `out = out × (1 − coverage) + colour × coverage`.
+- Base, lightness and belly: `mixCoatColour.ts` (the belly and the fixed features are read from the authored vertex colours; `LIGHTNESS_RANGE` and `BELLY_LIFT` in `limits.ts`).
+- A pattern is a catalogue item (`catalogue/patterns/<id>/<version>.json`, D-MOD-1) for the versioned `stencil` generator (`stencil.ts`, version 1): colour slots, and layers that each lay one slot through a mask built from the shared rig's bones (skin-weight share), shares of the body's box, soft balls round a bone, and seeded value noise (integer hash, so the same seed gives the same pattern on every machine), combined by all / any / not and bent by a noise warp for a fur-like edge. All of it is evaluated on the REST mesh, so a pattern follows any fit and pose and fits any breed with those bones. A new pattern is a new file; a change to what the generator draws is a new generator version, and the old one stays. The project holds a COPY of the stencil with the item's `id@version`, the slot colours and the seed, so a later catalogue edit never changes a saved dog.
+- Paint lies over the pattern by its own coverage. Fixed features come last (a multiply by their authored darkness), so a nose stays a nose under white paint.
+
+**One material vs full colour.** With resin or FDM, the Colour step shows one line: "This print uses one material. Dog colours stay as a painting guide." (Not built: a Print preview that shows the one material colour.)
+
+**Paint** (D-COLOUR-2). The paint is a layer over the detail mesh: for each painted vertex a colour and a coverage. While painting it is a dense array; in the project it is sparse (`k9-paint-1`: vertex index, colour, coverage and rest point of each painted vertex, base64, about 15 characters a vertex) with the mesh's `topologyRevision` and vertex count.
+
+- *A stroke.* The pointer's ray meets the engine's own posed positions (`castRay`); the hit goes to the rest mesh by the triangle's barycentric weights; the dab collects the vertices within the brush radius by walking the mesh's edges from the hit (`collectDab`), so it cannot jump through the air from one leg to the other or from the ear to the cheek; coverage falls off from the centre by the soft edge. Within one stroke a vertex takes the most any dab gave it (going over a place twice does not build up); a new stroke does. A fast drag is filled with dabs half a radius apart.
+- *Detail.* The smallest mark is one vertex with its edges. Life size on the Labrador draft (51 685 vertices): 3 mm on the head and paws, 6 mm on the trunk (median edge; one in ten trunk edges is over 13 mm). The minimum brush (2 mm) is under one edge on purpose: it paints exactly one vertex.
+- *When the model changes* (D-REOPEN-2, a breed switch): the same `topologyRevision` and count keep the paint vertex for vertex. Otherwise each new vertex takes the paint of the nearest old painted point within `PAINT_TRANSFER_REACH_M` (12 mm), the Paint mode says the paint was moved, and the moved layer replaces the old one in the project. Paint is never discarded silently.
+- *Parts.* A swapped ear or tail has no paint of its own yet: each of its vertices shows, and exports, the colour of the body nearest it. Planned: a paint layer per part `id@version` and side.
 
 ### Collars and name tags
 
@@ -352,7 +356,7 @@ The profile sets detail, checks and format. Minimums live in `limits.ts` and are
 | --- | --- | --- | --- |
 | **Resin** | shape, one material | full detail; resin minimums; hollowing per O-OBJECT | binary STL or 3MF |
 | **Filament (FDM)** | shape, one material | detail reduced to what a nozzle makes; base per O-FDM; overhang warning | binary STL or 3MF |
-| **Full colour** | shape and colour | Mimaki minimums, set by their own coupons | textured bundle per O-MIMAKI, downloaded as one zip |
+| **Full colour** | shape and colour | Mimaki minimums, set by their own coupons | 3MF with colour groups, or GLB with vertex colours (D-COLOUR-2); a textured bundle per O-MIMAKI later |
 
 The profile is part of `ExportSnapshot`; changing it changes only the export copy and Print preview, never the live dog. Profile minimums produce warnings, never the label (D-LABEL-1).
 
@@ -394,9 +398,19 @@ A rebuilt body has new vertices, so it carries no UVs and no vertex colour. Unti
 
 A pose the resolve cannot fix within the ceiling is not a watertight manifold, so it is Failed with fixes (a nearby preset, smaller detail, larger print).
 
-### Colour transfer (full colour, D-COLOURXFER-2)
+### Colour transfer (full colour)
 
-Manifold carries per-vertex properties through Booleans. Each vertex carries its UV and a source-component id (body, collar, tag, base). Faces that survive keep the breed UVs and the composed texture. New faces — collar, tag, base, remeshed patches — are unwrapped onto an extra atlas page and take colour from their own source component (collar and tag are flat colours; a remeshed patch samples the nearest body point whose normal agrees within `COLOUR_NORMAL_TOL_DEG`). So chest colour never bleeds onto the collar. Atlas resolution comes from the P4 DPI.
+**As built (D-COLOUR-2): colour per vertex.** With the Full colour profile and a format that can hold colour, the worker composes the coat on the detail mesh with `composeCoat` (the function the viewport shows) and gives every vertex of the mesh that is WRITTEN the colour of the nearest point on the posed body's surface (`transferColours`: nearest vertex by a grid, then the closest point on its triangles, colours mixed by barycentric weight). The written mesh is the welded re-import, or, for a folded pose or swapped parts, the rebuilt solid whose vertices are all new; the one rule covers both. The report says `coloured`.
+
+| Format | How colour is written | Read as colour by |
+| --- | --- | --- |
+| 3MF | 3MF Materials and Properties extension: one `m:colorgroup` of the distinct sRGB colours, the object's `pid`, and `pid` `p1` `p2` `p3` on every triangle (one index when the three corners agree) | tool chains that implement the extension (lib3mf, 3D Builder; Mimaki 3D Link lists 3MF). Not by filament slicers (PrusaSlicer, Bambu Studio, OrcaSlicer, Cura), which open it as the shape |
+| GLB | `COLOR_0` (linear RGB float), metres, one matte material | glTF viewers and services that take vertex-coloured glTF |
+| STL | nothing: shape only, whatever the profile | |
+
+Not verified: that a print service's software accepts either file (O-MIMAKI). `tests/walk/paint.spec.ts` reads the colours back out of the 3MF the browser downloaded; `tests/slow/colour-export.slow.ts` checks a painted saddle is on the back in every pose, rebuilt or not.
+
+**Later, for detail finer than the mesh (D-COLOURXFER-2, not built):** Manifold carries per-vertex properties through Booleans. Each vertex carries its UV and a source-component id (body, collar, tag, base). Faces that survive keep the breed UVs and the composed texture. New faces — collar, tag, base, remeshed patches — are unwrapped onto an extra atlas page and take colour from their own source component (collar and tag are flat colours; a remeshed patch samples the nearest body point whose normal agrees within `COLOUR_NORMAL_TOL_DEG`). So chest colour never bleeds onto the collar. Atlas resolution comes from the P4 DPI.
 
 ### Failure handling and budgets
 
@@ -516,7 +530,7 @@ Values are illustrative, not anatomy.
 | `schemaVersion`, `projectId`, `appVersion` | |
 | `breed` | id, plus the `assetRevision`, `topologyRevision`, `rigVersion` and `lookVersion` it was saved against |
 | `fit` | proportion values, ear and tail part `id@version`, shoulder height if set |
-| `colour` | base colour and lightness, lighter belly, markings preset id@version with slot colours, pattern seed and version, region colours by region id and side, eye and nose colours, all sRGB hex; paint dabs per breed id with that breed's `topologyRevision`, inactive breeds included |
+| `colour` | `baseHex`, `base` (the coat's `id@version`), `lightness`, `lighterBelly`; `pattern` (the item's `id@version`, a copy of its stencil, slot colours, seed) or null; `paint` (`k9-paint-1`: the painted vertices of the detail mesh, with its `topologyRevision` and vertex count) or null; all colours sRGB. A file without `pattern` or `paint` is a dog without them. Later: eye and nose colours |
 | `coat` | type, generator version, parameters and seed, where the breed has a procedural coat |
 | `collar` | type id@version, position, colours, tag shape and text |
 | `pose` | the §04 pose document, embedded |
@@ -536,7 +550,7 @@ Typed in `src/contracts/`; each states inputs, outputs, errors and its version r
 - **`EvaluatedGeometry`** (`evaluateGeometry(mesh: MeshData, state: EvaluationState) → EvaluatedGeometry`): per component, `positions: Float32Array`, `indices: Uint32Array`, `uvs: Float32Array`, `sourceComponent` id; frame; units (`M` before scaling, `Mm` after); which transforms are applied.
 - **`ExportSnapshot`** (store → worker): an immutable copy of fit, pose and resolved morph weights, coat parameters and seed, colour layers and the active breed's paint, collar and tag, export settings and `appVersion`, plus the verified package buffers transferred to the worker (never re-fetched). Round-trip fixtures exercise every field.
 - **Export worker protocol:** every message carries `protocolVersion` and `jobId`. Main → worker: `start(snapshot)`. Worker → main: `progress{jobId, phase, fraction}`, `done{jobId, files, report}` (`files`: path, media type, sha256 each; one STL, or one zip for full colour), `failed{jobId, code, components, fixes}`; `report` carries the label and warnings. Cancel is `worker.terminate()` and a fresh worker (D-CANCEL-1). Messages from an old `jobId` are ignored.
-- **Commands** (UI → store, the unit of undo, R14), a closed list: `switchBreed`, `setFit` (proportions, shapes, shoulder height), `setBaseColour` (colour, lightness, lighter belly), `setMarkings` (preset, slot colours, seed), `setRegionColour`, `paintStroke` (paint or erase), `setFeatureColour`, `setCollar`, `setCoat`, `applyPreset`, `setControl`, `rotateBone`, `moveTarget`, `setOwnership`, `mirror`, `resetChannels`, `setExportSettings` (profile, format, size, base). One drag is one command, committed on pointer-up; a lost pointer commits what was shown.
+- **Commands** (UI → store, the unit of undo, R14), a closed list: `switchBreed`, `setFit` (proportions, shapes, shoulder height), `setBaseColour` (colour, lightness, lighter belly), `setPattern` (a catalogue pattern copied in, its slot colours, its seed; built), `setPaint` (the spec's `paintStroke`: the whole paint layer after one stroke, erase, Clear, Undo or Redo; built), `setRegionColour`, `setFeatureColour`, `setCollar`, `setCoat`, `applyPreset`, `setControl`, `rotateBone`, `moveTarget`, `setOwnership`, `mirror`, `resetChannels`, `setExportSettings` (profile, format, size, base). One drag is one command, committed on pointer-up; a lost pointer commits what was shown. As built, Undo exists for paint strokes only: `src/state/paintStore.ts` keeps the last 40 paint layers of the session.
 - **Stage moves:** `goTo(stageId, reason)` (§11).
 
 ## 09 / Verification
@@ -627,7 +641,7 @@ Every `src/engine/` function has plain unit tests before any UI uses it. Guard: 
 | `breed` | stage | breed list with filters |
 | `fit` | stage | proportions, shapes, shoulder height, reference photo |
 | `colour` | stage | base, belly, markings, region colours, eyes, nose |
-| `colour.paint` | mode | "Paint patches" |
+| `colour.paint` | mode | "Paint by hand" |
 | `collar` | stage | type, position, colours, tag |
 | `pose` | stage | presets and sliders |
 | `pose.rotate` | mode | "Rotate joints" |

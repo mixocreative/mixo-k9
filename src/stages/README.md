@@ -12,7 +12,7 @@ that changes the stage and writes the move log).
 | StageDialog.tsx | a dialog stage as a modal over the current stage |
 | BreedPanel.tsx | Breed: the breeds of `breeds.json`, one key each |
 | FitPanel.tsx | Fit: one slider per shape-key pair the manifest lists; the shoulder height readout; the Ears and Tail rows ("Breed's own" and the catalogue parts the breed has bones for) |
-| ColourPanel.tsx | Colour: the coat swatches of the catalogue, Lightness, Lighter belly |
+| colour/ | Colour and its Paint by hand mode: `colour/README.md` |
 | PosePanel.tsx | Pose: the catalogue's presets and the four rig sliders |
 | ExportSetupPanel.tsx | Export: print profile, file type, size (target height or ratio) |
 | ExportRunningPanel.tsx | Exporting: the phase and the progress bar |
@@ -35,8 +35,9 @@ stage: arriving there starts the worker, leaving it (Cancel) ends the worker, an
 `export.result` by itself (`exportDone` or `exportFailed`: the two moves with no key). So the stage table stays
 the one description of the flow, and a job can never run under another stage.
 
-**One folder per stage once it has more than one file.** Each built stage is one panel file so far, so every
-`owner` in the registry is still this folder. When a stage gets its second file, give it
+**One folder per stage once it has more than one file.** Colour has one (`colour/`: its panel and its Paint
+mode's); each other built stage is one panel file so far, so its `owner` in the registry is still this folder.
+When a stage gets its second file, give it
 `src/stages/<id>/` with a README (what the person does there, the ways in, the ways out and what each does to
 their work) and point its `owner` at it; `registry.test.ts` checks the folder and README exist.
 

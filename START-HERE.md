@@ -71,7 +71,7 @@ current stage id and every `data-ui` name on screen.
 | `breed` | stage | picks a breed |
 | `fit` | stage | sets proportions, ears and tail ("Breed's own" or a catalogue part), shoulder height |
 | `coat` | stage | coat settings; exists only for a breed with a procedural coat |
-| `colour` / `colour.paint` | stage / mode | colours and markings / "Paint patches" |
+| `colour` / `colour.paint` | stage / mode | coats, patterns / "Paint by hand": the brush |
 | `collar` | stage | collar and tag |
 | `pose` / `pose.rotate` / `pose.drag` | stage / modes | presets and sliders / "Rotate joints" / "Drag paws" |
 | `face` | stage | expression, mouth, tongue |
@@ -82,9 +82,10 @@ current stage id and every `data-ui` name on screen.
 | `dev.assetPreview` | stage | development builds only |
 
 `src/stages/Shell.tsx` draws the frame and, in the controls panel, the stage's own panel
-(`src/stages/<Name>Panel.tsx`, listed in `Shell.tsx`'s `PANELS`). Built: `breed`, `fit`, `colour`, `pose`,
+(`src/stages/<Name>Panel.tsx`, listed in `Shell.tsx`'s `PANELS`). Built: `breed`, `fit`, `colour` and its
+`colour.paint` mode (`src/stages/colour/`), `pose`,
 `export.setup`, `export.running`, `export.result` and the `project.open` dialog. Still placeholders: `collar`,
-`face`, the three modes, `project.recover`, `diagnostics`. The 3D viewport under them (`src/render/`) shows the
+`face`, the two pose modes, `project.recover`, `diagnostics`. The 3D viewport under them (`src/render/`) shows the
 first breed of `breeds/breeds.json` as soon as it has loaded.
 
 ## Module map
@@ -96,16 +97,16 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | `src/engine/` | pure code, no React, no Babylon: `resolveDogState.ts` (fit + pose → vertices, the one path preview and export share), `evaluateGeometry.ts` (morphs, skinning), `math3d.ts` | `resolveDogState.ts`, then `limits.ts` (every tolerance and limit) |
 | `src/engine/pose/` | `composePose` (pose document → bone turns), `solveSkeleton` (turns → joint matrices), `rigControls` (the four sliders) | `solveSkeleton.ts` (the frame a turn is written in) |
 | `src/engine/fit/` | `applyFit` (slider list from shape keys, values → morph weights), `measureShoulderHeight` | `applyFit.ts` |
-| `src/engine/colour/` | `mixCoatColour` (base colour, lightness, lighter belly → vertex colours) | `mixCoatColour.ts` |
+| `src/engine/colour/` | the coat, per vertex: `composeCoat` (base and belly → pattern → paint → features; the one function screen and file both call), `stencil` (patterns from catalogue data), `paintLayer` (the paint, its saved form, its move to a new model), `brush`, `castRay`, `pointGrid` | `composeCoat.ts` |
 | `src/engine/parts/` | the swapped ear and tail parts (D-PARTS-2): `fitPart` (a part onto a breed, and its pose), `cutOwnSkin` (the breed's own ear or tail off its skin), `joinParts` (both, for one dog) | `joinParts.ts` |
 | `src/engine/export/` | scale, STL and 3MF writers, the solid checks, the rebuild of a folded dog as one solid, the label, and `runExportPipeline` that runs them in order | `README.md`, then `runExportPipeline.ts` |
 | `src/contracts/` | the types that cross a boundary: `MeshData`, `ExportSnapshot`, the worker protocol (spec §08A) | `exportProtocol.ts` |
 | `src/assets/` | `loadBreedPackage` (index, manifest and files, each hash-checked), `readBreedMesh` (GLB → `MeshData`), schema checks | `loadBreedPackage.ts` |
 | `src/catalogue/` | loading content; `shippedCatalogue.ts` is the catalogue bundled with the build | `loadCatalogue.ts` |
-| `src/state/` | stores and what runs on them: `projectStore` (the dog, changed only by its commands), `breedStore`, `sessionStore`, `exportJob`, `projectFile`, `autosave`, `startApp`, `chosenParts` (the solids of the parts a project wears) | `projectStore.ts` |
+| `src/state/` | stores and what runs on them: `projectStore` (the dog, changed only by its commands), `breedStore`, `sessionStore`, `paintStore` (how the brush is held, Undo steps), `exportJob`, `projectFile`, `autosave`, `startApp`, `chosenParts` (the solids of the parts a project wears) | `projectStore.ts` |
 | `src/worker/` | `exportWorker.ts`: one export job off the page's thread | `exportWorker.ts` |
 | `src/stages/` | stages, moves, the shell | `README.md`, then `registry.ts` |
-| `src/render/` | the Babylon side: the 3D viewport, and `syncDog.ts` that keeps it the same as the project | `README.md`, then `renderScene.ts` |
+| `src/render/` | the Babylon side: the 3D viewport, `syncDog.ts` that keeps its shape the same as the project, and `syncCoat.ts` that keeps its colours the same and is the brush | `README.md`, then `renderScene.ts` |
 | `src/ui/` | shared components, words, styles | `locale.ts`, `styles/index.css` |
 | `schemas/`, `tests/fixtures/` | JSON schemas and one valid fixture each | |
 | `catalogue/`, `breeds/` | content as data | their `README.md` |
@@ -119,11 +120,15 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 Not there yet: `goldens/`, and the `check` and `release` commands of `tools/k9/` (Gates A to B).
 
 **How a change reaches the screen and the file.** A panel calls a command of `projectStore` (`setFit`,
-`applyPreset`, `setControl`, `setBaseColour`, `setExportSettings`). `src/render/syncDog.ts` hears the store,
-calls `resolveDogState` on the preview mesh and hands the result to the scene. Export freezes the same project
-into an `ExportSnapshot`; the worker calls `resolveDogState` on the detail mesh. One function, two meshes (R17).
+`applyPreset`, `setControl`, `setBaseColour`, `setPattern`, `setPaint`, `setExportSettings`). `src/render/syncDog.ts` hears the store,
+calls `resolveDogState` on the mesh on show and hands the result to the scene. Export freezes the same project
+into an `ExportSnapshot`; the worker calls `resolveDogState` on the detail mesh. One function (R17). The screen
+shows the preview mesh for the first seconds and then the detail mesh itself, so for most of a session screen
+and file are the same vertices.
 Swapped parts take the same road: `prepareParts` and `poseParts` (`src/engine/parts/joinParts.ts`) run on the
-preview mesh for the screen and on the detail mesh for the file.
+mesh on show for the screen and on the detail mesh for the file.
+Colour takes it too: `src/render/syncCoat.ts` and the worker both call `composeCoat` on the detail mesh, and the
+brush writes the paint layer that function reads (DECISIONS D-COLOUR-1, D-COLOUR-2).
 
 ## Glossary
 
@@ -142,7 +147,9 @@ One word per thing, the same on screen, in code and in docs. Engine words never 
 | Gate 0, A, B… | BUILD-PLAN | a milestone of the build |
 | Rotate joints | `pose.rotate` (FK) | turning one joint by hand |
 | Drag paws | `pose.drag` (IK) | pulling a paw, the head or the pelvis to a place |
-| Paint patches | `colour.paint` | painting colour onto the coat |
+| Paint by hand | `colour.paint` | painting the dog's own markings onto the coat with a brush |
+| coat, pattern | a `colour` item, a `pattern` item; `Coat`, `CoatPattern`, `Stencil` | the base colour to start from; where further colours go (tan points, merle patches), as data for the stencil generator |
+| paint | `PaintLayer` (`colour.paint` in the project) | what the brush has put on the dog: a colour and a coverage per painted vertex of the detail mesh |
 | model version | `assetRevision` | which build of a breed a project was saved with |
 | Filament (FDM), Resin, Full colour | `printProfile` | how the dog will be printed |
 | Printable / Failed | `decideExportLabel`, `SOLID-*` codes | the export is a watertight solid, or not |
@@ -179,7 +186,8 @@ ownership"; add a row here when a store is built.
 | move log | `sessionStore` | no | page load; keeps the last `MOVE_LOG_MAX` |
 | open gates | `sessionStore` | no | page load (nothing opens `proceduralCoat` yet: no breed has such a coat) |
 | breed and its revisions, fit, parts, colour, pose, export settings | `projectStore`, written only by its commands | the project file (Save); autosave in `localStorage` (`mixok9-autosave-v1`) after every change | New, Open |
-| the breed list, the loaded package, its preview mesh | `breedStore` | no (the browser's HTTP cache keeps the files) | page load; replaced when another breed loads |
+| the breed list, the loaded package, its preview mesh and (a few seconds later) its detail mesh | `breedStore` | no (the browser's HTTP cache keeps the files) | page load; replaced when another breed loads |
+| how the brush is held (tool, colour, size, both sides), the recent colours, the Undo and Redo steps of strokes | `paintStore` | no | page load; the steps also when paint arrives from elsewhere (Open, New) |
 | the solids of the parts a project wears | `chosenParts` (a cache by `id@version`) | no | page load |
 | export job: phase, progress, the last result and its file | `exportJob` | no | the next export; Cancel drops the job and keeps the last result |
 | "autosave failed" notice | `sessionStore.autosaveFailed` | no | the next autosave that succeeds |
@@ -280,7 +288,8 @@ The first wiring of Gate B. Each is a choice to confirm or change, or a piece no
      each other (the report says how); a safe decimation is not built.
    - The height can come out under the target by part of a voxel (lie: 99.6 mm for 100) because the scale is
      not fixed again after the rebuild.
-   - A rebuilt dog has new vertices: no UVs, no vertex colour. Full colour is shape only either way (item 8).
+   - A rebuilt dog has new vertices: its colour is carried over by nearest point on the posed body
+     (`transferColour.ts`), so a marking's edge is as sharp as the rebuilt mesh there, not as the detail mesh.
    - Nobody has looked at a rebuilt dog in a slicer or printed one (BUILD-PLAN P1).
 2. **The draft Labrador's Build slider passes through itself at rest** at −1 and from about +0.5, and Head turn
    can at its ends. Those exports are now rebuilt and Printable like a folded pose, at the same loss of detail.
@@ -297,12 +306,20 @@ The first wiring of Gate B. Each is a choice to confirm or change, or a piece no
    recomputed (spec §04B `applyFit`): a long-legged dog bends at the authored knee. Shoulder height is
    measured on the skin and shown; the shoulder-height control is not built.
 6. **The belly is read from brightness**: packages ship no `belly` region mask, so `mixCoatColour.ts` takes
-   the vertices brighter than the coat as belly and the darker ones as fixed features. Colour is per vertex
-   (the package has no UVs or textures yet); markings, region colours and paint are not built.
+   the vertices brighter than the coat as belly and the darker ones as fixed features.
+   **Colour is per vertex of the detail mesh** (the package has no UVs or textures yet), paint included
+   (D-COLOUR-2). So the smallest mark is one vertex and its edges. Measured on the Labrador draft
+   (51 685 vertices): edges are 3 mm on the head and paws (median; 9 in 10 under 5 mm) and 6 mm on the trunk
+   (9 in 10 under 13 mm), life size. An eyebrow dot or one toe holds; a crisp 5 mm star on the chest does not,
+   it comes out as a soft 1 to 2 cm blot. The cure is a denser detail mesh or a colour texture (spec §05), not
+   a smaller brush. Region colours ("tap an area"), eye and nose colours are not built.
+   Paint is not undone by anything but the Paint mode's own Undo, and that is lost on reload.
 7. **The pose sliders' table lives in code** (`rigControls.ts`) and the two look numbers in `limits.ts`; the
    spec puts them in `rig-<ver>.json` and `look-<ver>.json`, which are still vocabulary stubs.
 8. **The print profile changes nothing in the file yet.** It is chosen, saved and shown; no profile warning
-   exists, FDM detail is not reduced, and Full colour exports the shape only (the Export step says so).
+   exists and FDM detail is not reduced. Full colour does change the file: a 3MF or GLB carries the coat as a
+   colour per vertex (`src/engine/export/README.md` says which software reads it; no print service has been
+   tried, O-MIMAKI).
    No coat, collar, base, hollowing or union: one body, one solid.
 9. **3MF is not re-imported**: it is written from the welded mesh the STL check passed (no 3MF reader).
    Manifold runs in the export worker only for the rebuild (item 1); the worker tells it where Vite serves
@@ -344,7 +361,10 @@ or change, or a piece not built, with its next step.
    (the fitted joints do not exist yet, item 5 of the editor's list). `npm run test:slow` exports a dog with
    parts at the default fit and with every slider at each end, not at each slider's end alone.
 6. **The print scale ignores the parts** (D-SCALE-1): an 80 mm dog with erect ears is about 92 mm tall.
-7. **A part is one colour on screen**, the coat's at the skin it replaces; it has no belly or markings.
+7. **A part has no coat of its own**: on screen and in the file each of its vertices takes the colour of the
+   body nearest it (the ear or tail it replaced, where that was). It cannot be painted, and the breed's own ear
+   under it cannot either. To paint a swapped ear, parts need their own paint layer, stored by part
+   `id@version` and side, hit-tested with the body and passed to the export as a second colour source.
 8. **The parts' `zh-Hant` and `ja` names live in the catalogue files and were added by hand**;
    `make_parts.py` writes only `en`, so its next export drops them (`catalogue/README.md`).
 9. **The Pose sliders' ends with a part are not exported by any test** (Tail at 1 with a curled tail can

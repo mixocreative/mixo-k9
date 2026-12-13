@@ -7,12 +7,14 @@ Start here: `renderScene.ts` (`startViewport(canvas)`: the one way in), then `fr
 | ViewportCanvas.tsx | the canvas and the one line of words over it; starts the scene and the dog sync; measures how much of the view the phone's sheet covers. The only React file here |
 | renderScene.ts | runs the viewport on a canvas: engine, scene, resize, pixel ratio, the current dog, dispose |
 | buildStudio.ts | the lights and the contact shadow; clears to transparent so the page's backdrop shows |
-| createOrbitCamera.ts | the orbit camera and its pointer rules (spec §04A) |
-| frameCamera.ts | pure: framing distance, zoom and pan limits, the pixel-ratio cap. Unit-tested |
+| createOrbitCamera.ts | the orbit camera and its pointer rules (spec §04A); `zoomAt` closes on a place on the dog, for the brush |
+| frameCamera.ts | pure: framing distance, zoom and pan limits, zoom at a point, the pixel-ratio cap. Unit-tested |
 | loadBreedGlb.ts | loads a GLB (URL or bytes) at real size; hands back the joints and morph targets by name, the body, the bounds; zeroes every morph weight |
 | driveDog.ts | puts an evaluated dog on the loaded one: morph weights, joint rotations, the floor lift; paints the vertex colours; `cutBody` swaps the body's triangles when a part hides its own ear or tail |
-| showParts.ts | draws the swapped ear and tail parts, already posed by the engine, as one plain mesh in the coat's material |
-| syncDog.ts | hears the breed and project stores and keeps the scene the same as the project; the only file here that reads a store |
+| showParts.ts | draws the swapped ear and tail parts, already posed by the engine, as one plain mesh in the coat's material, coloured per vertex |
+| syncDog.ts | hears the breed and project stores and keeps the scene's shape the same as the project: which mesh is on show (preview, then detail), fit, pose, parts |
+| syncCoat.ts | keeps the dog's colours the same as the project's coat (base, pattern, paint), and is the brush while the Paint mode is on: a press on the dog becomes dabs on the paint layer. Reads stores, like syncDog |
+| pointerTool.ts | hands the pointer to a tool (the brush): a press on the dog goes to the tool, beside it or with two fingers to the view; zoom at the pointer |
 | roleColors.ts | reads a palette role (CSS variable) for the scene; the only door for a colour |
 | probeWebgl.ts | `?probe=webgl`: one Babylon frame, for the walk and for a person on a new device |
 
@@ -24,7 +26,7 @@ returns a `Viewport`: `loadBreedGlb(source)`, `driveDog(drive)`, `paintDog(rgb)`
 `frameDog()`, `dispose()`.
 
 **Who poses the dog.** Not Babylon. `syncDog.ts` calls the engine's `resolveDogState` (the function the export
-worker also calls) on the preview mesh, and `driveDog` copies its answer onto the loaded GLB: a weight per morph
+worker also calls) on the mesh on show, and `driveDog` copies its answer onto the loaded GLB: a weight per morph
 target, a rotation per joint, one lift for the root. Babylon then skins on the GPU. Swapped ear and tail parts are the exception: the engine poses them on the CPU
 (`src/engine/parts/`, a part turns about its own joints, not the breed's) and `showParts` only draws the result. The numbers on screen and
 in the file come from one place (R17); nothing in this folder decides a pose.
@@ -64,3 +66,18 @@ Debt, written down:
   extension. Next: import only the extensions breed packages use, once Gate A fixes that list.
 - The canvas has no focus ring (shell.css says why). Next: the view keys of §04A.
 - A lost WebGL context is not handled; Babylon restores it by itself where the browser allows.
+
+**Which mesh is on show.** The preview LOD first (a third of the bytes), then the detail mesh as soon as
+`breedStore` has it, swapped in without moving the camera. The coat's pattern and paint are per vertex of the
+detail mesh, and the export makes its file from that same mesh, so a painted vertex on screen is the vertex in
+the file. Until the detail mesh arrives the dog wears its base colour only and cannot be painted.
+
+**The brush** (`syncCoat.ts`, DECISIONS D-COLOUR-2). The ray under the pointer is Babylon's; everything after is
+the engine's, on the engine's own posed positions: `castRay` finds the triangle, the hit is carried to the REST
+mesh by its barycentric weights, `collectDab` walks the surface from there (never through the air to a nearby
+leg), `applyDab` writes the paint, `layPaint` recomposes only the vertices touched. So paint is stored at rest
+and follows any fit, pose or part. A stroke is committed to the project when the pointer lifts.
+- Trap: the brush hits the triangles that are DRAWN. With a swapped ear the breed's own ear is cut away and
+  cannot be painted; the swapped part itself cannot be painted yet either (it takes the body's colour nearest it).
+- Trap: `paintDog(rgb, vertices)` copies only those vertices on the CPU but uploads the whole colour buffer.
+  Measure before adding dirty ranges: it is one `bufferSubData` of a few hundred kilobytes.

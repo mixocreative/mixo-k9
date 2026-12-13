@@ -11,8 +11,8 @@
 - An item says what it `needs` (bones, capabilities, regions); a breed without them does not list it.
 - Code never names an item: the `catalogue-ids` guard fails on an id in `src/`.
 
-Shipped so far: four body poses (`stand`, `sit`, `lie`, `play-bow`), five coat colours (`coat-*`), five ear
-parts (`ear-*`) and five tail parts (`tail-*`). The Fit step lists the parts a breed has the bones for, as
+Shipped so far: four body poses (`stand`, `sit`, `lie`, `play-bow`), fifteen coats (`coat-*`), thirteen coat
+patterns (`pattern-*`), five ear parts (`ear-*`) and five tail parts (`tail-*`). The Fit step lists the parts a breed has the bones for, as
 its Ears and Tail rows (`src/stages/FitPanel.tsx`); a new part appears there with no code change.
 
 **Writing a pose.** `pose.overrides.<bone>.fkDelta` is that bone's turn from rest as a quaternion `[x, y, z, w]`
@@ -27,8 +27,31 @@ Trap: a folded pose passes through itself on the detail mesh, so its export is r
 detail finer than the voxel (DECISIONS D-SELF-2). `tests/unit/breed-evaluation.test.ts` checks each pose is a
 closed one-piece surface on the floor; `npm run test:slow` exports each at every fit corner and must say Printable.
 
-**Writing a coat colour.** `baseHex` is sRGB; it replaces the breed's own coat colour and keeps the mesh's
-darker features (nose, eyes) and its lighter belly (`src/engine/colour/mixCoatColour.ts`).
+**Writing a coat.** `hex` is sRGB; it replaces the breed's own coat colour and keeps the mesh's darker features
+(nose, eyes) and its lighter belly (`src/engine/colour/mixCoatColour.ts`). A coat of several colours also
+names a pattern, `"pattern": "<id>@<version>"`, and may recolour its slots, `"slots": { "<slot id>": "#rrggbb" }`:
+black and tan is black, the tan-points pattern, and its `points` slot in tan. Choosing the coat puts both on the
+dog; the person can change either afterwards.
+
+**Writing a pattern** (DECISIONS D-COLOUR-1, schema `catalogue-pattern.schema.json`). A pattern is data for the
+`stencil` generator (`src/engine/colour/stencil.ts`): no code. `params.slots` are its colours (id, name, default
+hex); `params.layers` are laid in order, each a `slot`, a `mask` saying where it goes (0…1 per vertex), and
+optionally `opacity` and `warp` (bends the mask by noise so an edge wanders as fur does). Masks:
+- `{ "bones": ["forearm*", "front_paw*"], "from": 0.3, "to": 0.6 }`: the share of the vertex's skin weight on
+  those bones of the shared rig (a trailing `*` matches `.L` and `.R`), ramped.
+- `{ "axis": "y", "from": 0.4, "to": 0.3 }`: a place in the body's box. `y` 0 floor to 1 top, `z` 0 tail end to
+  1 nose end, `x` -1 right to 1 left, `side` 0 the midline to 1 the widest point. `from` above `to` covers the
+  low side.
+- `{ "near": "eye.L", "offset": [0, 0.03, 0], "radius": 0.03, "soft": 0.6, "both": true }`: a soft ball round a
+  bone, in body heights; `both` mirrors it.
+- `{ "noise": { "scale": 11, "octaves": 3, "from": 0.6, "to": 0.64 } }`: seeded noise, `scale` features per body
+  height, optionally `stretch`ed per axis (brindle's stripes). The Shuffle key changes the seed.
+- `{ "all": [...] }`, `{ "any": [...] }`, `{ "not": ... }` combine them.
+Everything is measured on the breed's REST mesh in shares of its own box and its own bones, so one pattern fits
+every breed and follows any fit and pose. List the bones the masks name in `needs.bones`.
+Trap: a soft edge is a `from`/`to` a little apart plus a small `warp`; a hard edge looks like a sticker.
+`tests/unit/breed-evaluation.test.ts` fails a layer that marks none of a breed, or nearly all of it. Look at a
+new pattern on the dog before shipping it: the test cannot tell a saddle from a blob.
 
 **An ear or tail part (D-PARTS-1)** is three files: `<version>.json`, its solid `<version>.glb` and a thumbnail
 `<version>.png`. They are written by `blender/parts/make_parts.py`, never by hand. The shape is the part's cage in
