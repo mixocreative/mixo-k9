@@ -23,11 +23,14 @@ The **preview LOD** (optional) is a build output, never hand-edited. Trap: Blend
 
 The editor's fit, colour and collar steps (spec §04B) work on every breed only if every breed ships the same pieces:
 
-- **Fit controls** (size, build, leg length, muzzle length), each authored as a morph target on the detail mesh **and** a matching set of rest-bone offsets, tested together at both extremes.
-- **Ear and tail choices** the breed supports, as morph or bone presets on the same mesh (never separate meshes that would need joining).
-- **Region masks** for the named body regions (muzzle, mask, eyebrows, ears, chest, belly, back/saddle, legs, paws, tail, tail tip), painted on the breed's UVs, used by every markings preset.
+- **Fit controls** (build, leg length, muzzle length; ids in `schemas/look-<ver>.json`), each authored as a morph target on the detail mesh **and** the fitted rest-joint positions that match it. The browser recomputes inverse bind matrices from those joints (spec §04B); the validator checks each fitted joint against its landmark on the morphed mesh at both extremes and at the mixed corners. Size is a uniform scale and needs no authoring.
+- **Ear and tail shapes** the breed supports, authored as rest shapes (morph plus fitted rest joints) on the same mesh, never separate meshes that would need joining. A bob tail is an authored stub; the validator rejects degenerate or too-thin geometry under every shape.
+- **Region masks** for every region id in `look-<ver>.json` (muzzle, mask, eyebrows, ears, chest, belly, back/saddle, legs, paws, tail, tail tip; left and right where the region has sides), soft 8-bit, painted on the breed's UVs; composition order is fixed by spec §04B.
+- **Rest-position map:** the unfitted rest position of the surface at every texel, so patterns and paint are evaluated in rest space and cross seams.
+- **Fixed-features texture:** eyes, nose, pads, claws, mouth and teeth.
 - **UVs** laid out for print-resolution colour: no overlapping islands, seams on the underside where possible.
-- **Standard coat colours** for the breed, and neck circumference for collar fitting.
+- **Standard coat colours** for the breed, and whether it has a lighter belly by default.
+- **Coat silhouette** sculpted into the detail mesh for long and curly breeds, so the breed ships before the procedural coat gates.
 
 The validator rejects a package missing any of these, so a new breed cannot ship half-customisable.
 

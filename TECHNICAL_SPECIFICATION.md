@@ -1,6 +1,6 @@
 # mixo-k9: Technical architecture and requirements
 
-Version 0.8 | 2026-12-13 | Normative: this file says what the product must do and the contracts code must meet.
+Version 0.9 | 2026-12-13 | Normative: this file says what the product must do and the contracts code must meet.
 
 | Document | Holds |
 | --- | --- |
@@ -30,7 +30,7 @@ All requirements live in this table; sections below elaborate them and refer bac
 | R07 | Each breed owns its mesh, skin weights, inverse bind matrices, rest transforms and segment lengths; breeds share semantic bone identifiers and hierarchy, not identical armatures. | §03 | T01 |
 | R08 | Versioned, layered pose presets with channel masks and a documented composition order. | §04 | T02 |
 | R09 | Articulated jaw, teeth, mouth interior and tongue that export as intended solids. | §05 | T03 |
-| R10 | Portable UVs and baked breed textures; monochrome preview of printable detail. | §05 | T04 |
+| R10 | Portable UVs, region masks and a rest-position map per breed; Print preview of what the chosen profile prints. | §05 | T04 |
 | R11 | Coat is a replaceable module; final output contains real relief or solid locks, never shader-only fur. | §06 | T04 |
 | R12 | Never label a failed or unverified export as printable; report diagnostics and retry options. | §07 | T05 |
 | R13 | Save a project to a user-downloaded file and reopen it; autosave the open project and offer recovery after a crash or reload. | §08 | T10 |
@@ -41,9 +41,9 @@ All requirements live in this table; sections below elaborate them and refer bac
 | R18 | The editor UI follows the mixo-app-style standard and the code follows the human-code standard. | §04A, §11 | T11 |
 | R19 | Three print profiles — resin, FDM, full-colour Mimaki — each with its own minimum feature sizes, detail level and output formats; export validates against the chosen profile. | §07 | T05, T12 |
 | R20 | Enough breeds to cover most owners, and fit controls (size, build, legs, muzzle, ears, tail) so a mixed-breed dog can start from its nearest breed. | §04B | T13 |
-| R21 | Colour any dog in three optional layers: breed colour, markings preset, painted patches; plus eye and nose colour. | §04B, §05 | T12, T13 |
+| R21 | Colour any dog in optional layers: base colour (with lighter belly), markings preset, region colours, painted patches; plus eye and nose colour. | §04B, §05 | T12, T13 |
 | R22 | Collars in a few types with colour and an optional name tag; they fit the neck automatically and follow the pose. | §04B | T14 |
-| R23 | Fool-proof: a guided flow where every step has a printable default, advanced controls are hidden until asked for, and no choice can produce an export that is labelled printable but is not. | §04A | T11, T13 |
+| R23 | Fool-proof: a guided flow where every step has a good default, finer controls sit under More, defaults are qualified at named profile and size settings, and no choice can produce an export labelled printable that is not. | §04A | T11, T13 |
 
 ### Non-goals
 
@@ -186,7 +186,7 @@ The example target is illustrative, not an anatomical measurement. Define the an
 
 - Parametric sliders for spine, tail, ears, jaw and tongue; mirror left/right, undo/redo, reset selected channels, save/load pose JSON.
 
-- Switch breed while preserving semantic state and actual size; report unsupported controls. Frame with the camera, never normalize model bounds. Preview print dimensions without resizing the live rig; offer coat detail, color and monochrome modes.
+- Switch breed while preserving semantic state and actual size; report unsupported controls. Frame with the camera, never normalize model bounds. Preview print dimensions without resizing the live rig; offer coat detail and Print preview.
 
 ## 04A / Editor UI contract
 
@@ -202,7 +202,9 @@ R15, R18 — The editor follows the mixo-app-style skill (`S:\ai\skills\mixo-app
 
 ### Guided flow (R23)
 
-The left panel is a step list the user can follow top to bottom or jump around in: **Breed → Fit → Colour → Collar → Pose → Export.** Each step opens with its one main choice and a "More" disclosure for the finer controls (shade slider, painting, Rotate joints, Drag paws). The steps are stages in the §11 registry; nothing is locked behind finishing an earlier step, and the dog in the viewport is always a valid, printable dog. Coat type and face (expression, mouth, tongue) appear as steps when their gates ship.
+The left panel is a step list the user can follow top to bottom or jump around in: **Breed → Fit → Colour → Collar → Pose → Export.** Each step opens with its one main choice and a "More" disclosure for the finer controls (lightness, region colours, painting, Size, Rotate joints, Drag paws). The steps are stages in the §11 registry; nothing is locked behind finishing an earlier step. The live dog is editable, not certified printable; printability is decided at export for the chosen profile. Coat (Gate D) and Face (Gate C) appear as steps when their gates ship, giving Breed → Fit → Coat → Colour → Collar → Pose → Face → Export.
+
+**Print method is visible from the start, never forced.** The footer shows "Print with: Resin · FDM · Full colour" with nothing chosen on first run; the user can pick it there at any time, the Colour step offers the same choice inline, and Export asks only if it is still unset. The choice is remembered across projects as a preference and saved in each project's export settings.
 
 ### Layout
 
@@ -210,7 +212,8 @@ The left panel is a step list the user can follow top to bottom or jump around i
 - **Left panel:** the step list above; inside a step, its choices (breed cards, colour swatches, markings presets, collar types, pose presets).
 - **Centre:** the viewport. View keys (frame, front, side, top, orbit, pan) sit top-right as visible keys.
 - **Right panel:** controls for the current stage, in the skill's field-row and number styles; every length shows its unit in the number face (mm).
-- **Footer:** life-size dimensions, print dimensions at the current export setting, and status.
+- **Footer:** print method, life-size dimensions (cm), print dimensions at the current export setting (mm), and status.
+- **Components:** breed, preset and collar cards use the skill's choice-key class; "More" is a `details`/`summary` disclosure with the skill's left chevron; colour swatches are the one `ColourSwatch` component.
 - **Tool modes** (Rotate joints, Drag paws): a hairline frame around the viewport, a mode badge top-left naming the mode, and one mode bar: segmented mode switch → options → contextual actions → Done.
 - **One primary key per view.** In a tool mode, Done is the sole primary; outside tool modes, Export may hold it.
 
@@ -230,49 +233,54 @@ The left panel is a step list the user can follow top to bottom or jump around i
 ### Guards (CI)
 
 - `tokens.css` and `base.css` hash-match the skill at the pinned commit.
-- No colour literal or inline style in `src/ui/` and `src/stages/`; `src/render/` takes colours only from `roleColors.ts`.
+- No colour literal or inline style in `src/ui/` and `src/stages/`, with one allowlisted exception: `ColourSwatch` may set `--swatch` inline, because a dog colour is content like a coat texture; every swatch has the strong hairline border and a chosen swatch gets the accent ring; `src/render/` takes colours only from `roleColors.ts`.
 - The palette fills every role in every shipped scheme.
 - The stage walk (§11) exercises hover and pressed on every key with a real pointer and checks text 4.5:1 and icons 3:1 against the computed fill. Trap: copied tokens make contrast the skill's job only until k9's own palette roles are added; those are checked here.
 - Exactly one element with the primary class is visible per stage and mode.
 
 ## 04B / Making it your dog: breed, fit, colour, collar
 
-R20–R23. The rule for this whole section: **each step is one obvious choice with a good default, and the finer control is one level down.** A user who only taps breed → colour → Export gets a printable dog that looks like the breed.
+R20–R23. The rule for this whole section: **each step is one obvious choice with a good default, and the finer control is one level down** (under "More"). A user who only taps breed → colour → Export gets a dog that looks like the breed. The ids of every fit control, ear and tail shape, body region, markings preset and collar type are defined once, in `schemas/look-<ver>.json` (versioned like the rig, §03); this section and the code refer to them by id.
 
 ### Breeds and fit
 
-- **Launch set:** the breeds most owners have, chosen by registration and ownership data in the target markets (English, Taiwan, Japan) plus a "Mixed breed" entry; the list and its source are DECISIONS.md O-BREEDS. Each breed is one package, so the set grows by releasing packages (ASSET-PIPELINE.md), never by code changes.
-- **Mixed breed** is not a separate model. It opens a short picker ("closest in shape": small/medium/large × slim/stocky, with example breeds) that lands on the nearest launch breed with its fit controls pre-set.
-- **Fit controls**, the same on every breed, each a morph target authored in Blender on the detail mesh, so fit never changes topology and never breaks coat attachments or print validity:
-  - Size (overall scale within the breed's real range, shown in cm at the shoulder)
-  - Build (slim ↔ stocky)
-  - Leg length
-  - Muzzle length
-  - Ears: a choice of the shapes the breed and its common mixes have (upright, half-up, folded, floppy), authored as morph or bone presets on the same mesh
-  - Tail: the breed's choices (curled, straight, sickle, bob/docked)
-- A breed's manifest lists which ear and tail choices it supports; unsupported ones are not shown.
-- Trap: a morph moves vertices but not bones, so a longer-leg morph on its own leaves the knee bending in the wrong place. Each fit control that changes proportions ships two halves authored together in Blender: the morph target and a matching set of rest-bone offsets in the manifest. `evaluateGeometry` applies fit (morphs and rest offsets) before the pose, so IK limb lengths, ground contact and print scale all see the fitted dog. Goldens include one fitted extreme per breed.
-- **Reference photo:** the user can open a photo of their dog beside the viewport to match by eye. It stays in the browser and is not saved into the project unless the user chooses to.
+- **Launch set: eight breeds chosen as shape archetypes**, so that most dogs, mixed breeds included, have a close starting point: Labrador, Golden Retriever, Dachshund, Pug, Chihuahua, Shiba Inu, Toy Poodle, Pomeranian (DECISIONS O-BREEDS; more only if measured authoring hours allow). Each breed is one package, so the set grows by releasing packages (ASSET-PIPELINE.md), never by code changes.
+- **Coat silhouette is part of the sculpt.** A long-coated or curly breed (Golden, Toy Poodle, Pomeranian) ships with its coat's shape and mass sculpted into the detail mesh, so it is releasable before the procedural coat gates (§06); relief and locks arrive later as an upgrade. It still passes every check for the geometry it actually ships.
+- **Mixed breed:** the breed list filters by size, ear type and coat length; the user picks the closest and goes to Fit. If nothing is close, the app says so rather than pretending.
+- **Fit controls** (on every breed, ids in `look-<ver>.json`):
+  - Build (slim ↔ stocky), Leg length, Muzzle length: proportion controls.
+  - Ears: the shapes the breed supports (upright, half-up, folded, floppy).
+  - Tail: the breed's shapes (curled, straight, sickle, bob).
+  - Size, under More: standing shoulder height in cm. A uniform scale of the whole fitted anatomy (joints, anchors, attachments), not a morph. It changes the life-size readout and 1:N exports only; target-size exports are unaffected. The loader's bounds check uses the unfitted rest.
+- **How fit works (`applyFit`).** Each proportion control, and each ear and tail shape, sets the dog's **rest anatomy** before any pose: a morph target carries all the shape change, and fitted rest-joint positions with recomputed inverse bind matrices give the skeleton that matches it. IK lengths, anatomical anchors and attachment frames are recomputed from the fitted rest. Pose presets act on top. Trap: moving rest joints without recomputing inverse binds deforms the mesh a second time on top of the morph; with recomputed binds, the joints move and no vertex does. Fixed topology guarantees correspondence (coat roots, regions, paint), not printability: slider ranges are authored so both corners pass, and goldens cover all-minimum, all-maximum and two mixed corners per breed.
+- A bob tail is an authored stub shape, never collapsed vertices, and it hides the tail pose controls. Fit values and supported choices survive a breed switch; an unsupported shape falls back to the breed default with a notice.
+- **Reference photo:** the user can open a photo of their dog beside the viewport to match by eye. It is session-only: never saved in the project, the autosave or the diagnostic bundle.
 
 ### Colour
 
-Three layers, applied in order; only the first is needed. Colour is a texture painted onto the breed's UVs at export resolution; it never changes geometry.
+Layers are composed in a fixed order: **base colour → lighter belly → markings preset → region colours → paint → fixed features** (eyes, nose, pads, claws, mouth). Only the first is needed.
 
-1. **Coat colour** — one tap on the breed's standard colours (e.g. Labrador: black, yellow, chocolate). A free colour picker sits behind it, with a swatch row of real coat colours (black, liver, red, gold, cream, fawn, blue, grey, white) and a **shade** slider that darkens the back and lightens the belly and legs, as most coats do.
-2. **Markings** — a preset from one shared library, each with one to three colour slots: solid, bicolour/tuxedo, tricolour, saddle/blanket, mask, points, socks, chest blaze, spotted, ticked, merle, brindle, sable. Markings are defined on **named body regions** (muzzle, mask, eyebrows, ears, chest, belly, back/saddle, legs, paws, tail, tail tip) that every breed package ships as region masks, so a markings preset works on every breed and survives a breed switch. Merle, brindle, spots and ticking add a seeded procedural pattern inside their regions; the seed has a "shuffle" key.
-3. **Paint** — a brush for patches no preset covers (a spot over one eye). Strokes are stored in UV space of the current breed; switching breed keeps layers 1–2 and warns that painted patches stay with the old breed (undo brings them back).
+1. **Base colour** — one tap on the breed's standard colours (e.g. Labrador: black, yellow, chocolate). Behind it, a swatch row of real coat colours (black, liver, red, gold, cream, fawn, blue, grey, white), a free picker and a lightness slider. A separate **Lighter belly** toggle (on by default where the breed has it) lightens chest, belly and inner legs.
+2. **Markings** — a short visual list of presets (solid, bicolour/tuxedo, tricolour, saddle, mask, points, socks, chest blaze, spotted, merle, brindle), the rest under More. Each preset fills named body regions with one to three colour slots, so it works on every breed and survives a breed switch. Spotted, merle and brindle add a seeded pattern inside their regions; the seed is stored and has a Shuffle key.
+3. **Region colours**, under More — "Colour an area": tap a body region on the dog (left and right separately where the region has sides) and give it a colour. This covers a white chest, one dark ear or white socks without any brush skill. Region colours are stored by region id, so they survive a breed switch.
+4. **Paint**, under More (`colour.paint` mode, ships at Gate C) — a brush with Paint, Erase, Undo and Done for one-off patches. A stroke is stored as rest-space dabs (point, radius, colour) and only colours the surface it was painted on, never an adjacent limb.
 
-Eye colour and nose colour are separate swatch pickers. Every colour is stored as sRGB hex in the project.
+Eye and nose colours are swatch pickers. Every colour is stored as sRGB hex.
 
-**What prints where:** the full-colour profile prints the colour texture. Resin and FDM print the shape only; the viewport offers a "Print preview" toggle that shows the dog as it will come out of the chosen profile (single material colour for resin and FDM).
+**Seams:** patterns, the belly shading and paint are evaluated in rest space through each breed's rest-position map (§05), so they continue across UV seams; UV islands are padded so seams never show a gap.
+
+**Paint and breed switches:** paint belongs to its breed and is stored in the project per breed id and painting-layout revision, independent of undo. Switching breed keeps base, belly, markings and region colours; the old breed's paint is kept inactive and returns when the user switches back. Reopening against a newer painting layout re-rasterises the dabs; if the layout changed incompatibly, the paint is kept inactive with a notice, never applied to the wrong place and never discarded.
+
+**One material vs full colour:** the print method is visible from the start (§04A). When it is resin or FDM, the Colour and Collar steps show one line: "This print uses one material colour. Dog colours stay as a painting guide." Colour is never required. **Print preview** shows the dog as the chosen profile will print it: one material colour for resin and FDM, the full colour texture for Mimaki.
 
 ### Collars and name tags
 
-- **Types:** none, flat, rolled, chain, bandana; optional name tag (bone, round or heart) with engraved or raised text, up to the profile's minimum text size.
-- **Fit:** a collar is generated as a closed solid ring around the neck at the breed's neck circumference after fit morphs, weighted 100% to the neck bones, so it follows any pose without new rigging. Its position along the neck is a slider.
-- **Colour:** collar colour and tag colour from the same picker.
-- **Print:** collars and tags are part of the export solid (merged with the body, or overlapping shells where P0s allows); the profile's minimum feature size applies to collar thickness and tag text, and the export warns when text is too small for the chosen print size.
-- New accessory types are catalogue entries (geometry + attachment bone + colour slots), released like breed packages.
+- **Types at launch:** none, flat, rolled. Chain and bandana are later catalogue entries once they pass their own print tests.
+- **Fit:** the collar is lofted from the fitted neck's cross-section at the position slider, with skin weights copied from the nearest neck skin vertices so it bends with the neck. At print size it is sunk into the neck by `collarEmbedMm` so it fuses.
+- **Tag** (bone, round or heart; optional text): fused to the collar and resting on the chest, never on a free ring. Text uses a bundled outline font covering Latin, digits, kana and CJK, loaded only when a tag has text; CJK has its own minimum height per profile.
+- **Colour:** collar and tag colours come from the same swatch picker.
+- **Print:** collar and tag are part of the export solid. Connectivity, collar thickness and tag text size are checked after posing, coat and scaling. A failure makes the export "Failed" with one-tap fixes (make text bigger, remove text, thicker collar, larger print); text is never dropped silently.
+- New accessory types are catalogue entries in `look-<ver>.json` (geometry recipe, attachment, colour slots), released like breed packages.
 
 ## 05 / Facial articulation & textures
 
@@ -284,11 +292,11 @@ Mouth parts follow the same mesh roles as the body (§02): teeth, gums, mouth in
 
 ### Other facial controls
 
-Ear chains for upright, folded and floppy ears; eye rotation where useful; morph targets for eyelids, lips, cheeks and nose wrinkles. Support panting, neutral and alert expressions as semantic presets. Extreme brachycephalic anatomy needs specific corrective shapes and limits. Morphs and skinning must be evaluated in the same order for preview and export.
+Ear and tail shapes are fit choices (§04B); ear bones still take pose. Eye rotation where useful; morph targets for eyelids, lips, cheeks and nose wrinkles. Support panting, neutral and alert expressions as semantic presets. Extreme brachycephalic anatomy needs specific corrective shapes and limits. Morphs and skinning must be evaluated in the same order for preview and export.
 
 ### Texture pipeline
 
-R10 — Each breed ships UVs laid out for print-resolution colour (no overlapping islands, seams on the underside where possible), the named body-region masks used by markings (§04B), and its standard coat colours. The browser composes the colour texture from the user's layers (coat colour and shade, markings, paint, eyes, nose, collar) at preview resolution live and at print resolution on export. Colour stays fixed to the surface across poses because it lives in UV space. Use sRGB for colour and linear data for height/normal maps. The "Print preview" toggle shows the dog as the chosen profile will print it. STL carries no colour; colour leaves only through the full-colour profile's formats (§07).
+R10 — Each breed ships UVs laid out for print-resolution colour (no overlapping islands, seams on the underside where possible), soft region masks for the `look-<ver>.json` regions, a fixed-features texture (eyes, nose, pads, claws, mouth, teeth), a **rest-position map** (the unfitted rest position of the surface at each texel), and its standard coat colours. The browser composes the colour texture from the user's layers in the §04B order, at preview resolution live and at print resolution on export. Patterns, belly shading and paint are evaluated in rest space through the rest-position map, so they cross UV seams unbroken; islands are padded by the calibrated bleed. Colour stays fixed to the surface across poses because it lives on the surface. Use sRGB for colour and linear data for height/normal maps. The "Print preview" toggle shows the dog as the chosen profile will print it. STL carries no colour; colour leaves only through the full-colour profile's formats (§07).
 
 ### Manufacturing considerations
 
@@ -326,9 +334,11 @@ The user picks a print profile in `export.setup`; it sets detail level, checks a
 
 | Profile | Prints | Detail and checks | Output |
 | --- | --- | --- | --- |
-| **Resin** | shape, one material | full coat relief; minimum feature and text sizes from resin calibration (starting guess 0.3 mm features); hollowing per DECISIONS O-OBJECT | binary STL; 3MF |
-| **FDM** | shape, one material | coat relief simplified to what a nozzle can make (starting guess 0.8 mm features, 0.4 mm relief); a flat base is always added; overhang warning for raised paws and open mouths | binary STL; 3MF |
-| **Full colour (Mimaki)** | shape and colour texture | resin-like shape detail; the colour texture is baked at print resolution (DPI from calibration) and checked for UV coverage | textured mesh in a format the Mimaki preparation software accepts — OBJ + MTL + PNG, VRML or textured 3MF, chosen by DECISIONS O-MIMAKI (all unverified) |
+| **Resin** | shape, one material | full coat relief; feature and text minimums from resin calibration; hollowing per DECISIONS O-OBJECT | binary STL; 3MF |
+| **FDM** | shape, one material | coat relief simplified to what a nozzle can make; base policy per DECISIONS O-FDM; overhang warning for raised paws and open mouths | binary STL; 3MF |
+| **Full colour (Mimaki)** | shape and colour texture | feature minimums calibrated for Mimaki on their own, not inherited from resin; colour atlas baked after geometry processing (below) | a textured format the Mimaki preparation software accepts; Mimaki lists OBJ, VRML and 3MF (verified from Mimaki's published 3DUJ-553 specification); which textured bundle, its units and colour fidelity are DECISIONS O-MIMAKI (unverified) |
+
+The minimums live in `src/engine/limits.ts`; starting guesses are in DECISIONS O-FDM and are replaced by calibration prints.
 
 - The profile is part of `ExportSnapshot` and the project's export settings; changing it never changes the live dog, only the export copy and the "Print preview".
 - `decideExportLabel` takes the profile, so "printable" always means printable on that profile.
@@ -339,7 +349,7 @@ The steps run in this order; the order is what makes the scale well defined.
 
 - Freeze the life-size pose, morphs and coat parameters into an `ExportSnapshot` (§08A). Apply morphs before skinning, then evaluate bind matrices and world transforms.
 - **Fix the scale from the posed smooth body.** A ratio 1:N gives scale 1/N directly. A target dimension (`targetHeightMm`, `targetLengthMm` or `targetWidthMm`, one axis) is measured on the posed body without coat and without base, so scale never depends on coat generation and needs no iteration. Reject a target on an axis whose extent is zero. On an export-only copy, uniformly scale; convert metres to millimetres exactly once.
-- Coat, collar, tag and base are generated after scale is fixed, at final print size and at the profile's detail level. For the full-colour profile, the colour texture is composed at print resolution at this step. The export summary and footer report the final bounds including coat and tongue, and the base separately, so the user sees how much the coat added.
+- Coat, collar, tag and base are generated after scale is fixed, at final print size and at the profile's detail level. The export summary and footer report the final bounds including coat and tongue, and the base separately, so the user sees how much the coat added.
 
 - Generate high-resolution coat detail and displacement in the export copy, using final print dimensions for feature thickness; reconcile UV seams and normals. Bake all geometry into a common coordinate system.
 
@@ -349,7 +359,9 @@ The steps run in this order; the order is what makes the scale well defined.
 
 - Add the base and stability features chosen in DECISIONS.md (flattened paw contacts, optional plinth, hollowing and drain holes) to the scaled export copy only, never to the live rig. This happens before validation, so validation sees the final object.
 
-- Serialize in the profile's formats (table above): binary STL in millimetres by convention; 3MF with explicit units; the full-colour textured format; optional GLB as a separate baked asset. Then re-import the written file and validate that: finite coordinates, degenerate triangles, edge manifoldness, winding, self-intersections, disconnected components, volume, minimum feature thickness and text size for the profile, and for full colour, that every visible triangle has texture coverage. Distinguish intentionally separate parts from errors. Compare the posed-body bounds with the requested dimension within the BUILD-PLAN tolerance.
+- Serialize in the profile's formats (table above): binary STL in millimetres by convention; 3MF with explicit units; the full-colour textured format; optional GLB as a separate baked asset. Then re-import the written file and validate that: finite coordinates, degenerate triangles, edge manifoldness, winding, self-intersections, disconnected components, volume, minimum feature thickness and text size for the profile, and for full colour, that markings land where the source colour placed them (checked by sampling region centres on the re-imported file, P4). Distinguish intentionally separate parts from errors. Compare the posed-body bounds with the requested dimension within the BUILD-PLAN tolerance.
+
+- **Full colour is transferred last.** Remeshing, union, collar, coat and base create surfaces that have no breed UVs, so colour cannot ride along through geometry processing. After the final mesh exists, the worker unwraps it into a new texture atlas and each texel takes its colour from the matching point on the posed pre-merge surfaces, **within the same component** (body texels from the body, collar texels from the collar), so nearby parts never bleed into each other. Seams are padded; texels with no source take the base colour. Atlas resolution comes from the P4-calibrated DPI. Unverified until P4: that a wasm unwrapper fits the worker's memory, and the real usable Mimaki DPI.
 
 - Classify the result with one pure function, `decideExportLabel(report, printProfile, slicerProfile)`: **printable** (every check passed), **slicer-dependent** (passes only because P0s showed the named slicer accepts overlapping or self-intersecting shells; the profile is recorded) or **failed**. No other code assigns a label (R12).
 
@@ -392,7 +404,7 @@ assets/     gestures/ expressions/ coats/
 goldens/    <id>/<pose>.json reference results (§09)
 src/        module map in §11
 wasm/       geometry/ validation/ bindings/
-schemas/    rig-<ver>.json manifest pose project breeds-index (.schema.json)
+schemas/    rig-<ver>.json look-<ver>.json manifest pose project breeds-index (.schema.json)
 tests/      unit/ fixtures/ saved/ integration/ print/
 ```
 
@@ -400,7 +412,7 @@ Which repo owns what: the asset repo owns `k9 build` (Python inside the pinned B
 
 ### Breed package
 
-manifest.json: schema and rig versions, breed ID, asset URLs, units (always `"m"`), expected life-size rest bounds in metres, semantic bone map, anatomical measurements, optional capabilities, joint limits, preferred bend directions, coat metadata and license; fit controls with their rest-bone offsets, supported ear and tail choices, standard coat colours, the named body-region masks, and neck circumference for collar fitting. Record the source-sculpt revision (provenance only), `rigVersion`, `topologyRevision`, and a `files` list giving every payload file's path and sha256. The manifest never contains `assetRevision` or approval fields. detail.glb: the skinned print-detail mesh with skeleton, morphs and textures. preview.glb (optional): a decimated LOD of the same mesh, same skeleton and weights. Optional height maps, masks, guide data and corrective assets. 
+manifest.json: schema and rig versions, breed ID, asset URLs, units (always `"m"`), expected life-size rest bounds in metres, semantic bone map, anatomical measurements, optional capabilities, joint limits, preferred bend directions, coat metadata and license; fit controls with their rest-bone offsets, supported ear and tail choices, standard coat colours, the named body-region masks, the region masks, fixed-features texture and rest-position map (§05). Record the source-sculpt revision (provenance only), `rigVersion`, `topologyRevision`, and a `files` list giving every payload file's path and sha256. The manifest never contains `assetRevision` or approval fields. detail.glb: the skinned print-detail mesh with skeleton, morphs and textures. preview.glb (optional): a decimated LOD of the same mesh, same skeleton and weights. Optional height maps, masks, guide data and corrective assets. 
 
 ### Revision levels
 
@@ -452,7 +464,7 @@ Example values are illustrative, not breed anatomy specifications. Validate mani
 
 ### Saved project
 
-project.json (schema `project.schema.json`, R13): schema version, project id, `appVersion`, `coatGeneratorVersion`, breed ID with its `rigVersion`, `topologyRevision` and `assetRevision`, fit values, ear and tail choices, colour layers (coat colour and shade, markings preset with slot colours and seed, paint strokes, eye and nose colours, as sRGB hex), collar and tag (type, position, colours, tag text), the pose document (§04 schema, embedded), coat type and parameters with seeds, and export settings (`printProfile`, ratio or `targetHeightMm`/`targetLengthMm`/`targetWidthMm`, format, base and hollowing options). The reference photo is not saved unless the user opts in. A project never stores evaluated geometry or resolved joint angles; it re-evaluates on load under the rules above.
+project.json (schema `project.schema.json`, R13): schema version, project id, `appVersion`, `coatGeneratorVersion`, breed ID with its `rigVersion`, `topologyRevision` and `assetRevision`, fit values, ear and tail choices, colour layers (base colour and lightness, lighter-belly toggle, markings preset with slot colours and seed, region colours by region id, eye and nose colours, all as sRGB hex), paint dabs stored per breed id and painting-layout revision (including inactive breeds' paint), collar and tag (type, position, colours, tag text), the pose document (§04 schema, embedded), coat type and parameters with seeds, and export settings (`printProfile`, ratio or `targetHeightMm`/`targetLengthMm`/`targetWidthMm`, format, base and hollowing options). The reference photo is never saved. A project never stores evaluated geometry or resolved joint angles; it re-evaluates on load under the rules above.
 
 Projects are user-downloaded files (the durable copy). The app also autosaves the open project to IndexedDB as a convenience browsers may clear:
 
@@ -465,10 +477,10 @@ Projects are user-downloaded files (the durable copy). The app also autosaves th
 Typed in `src/contracts/`; this section says what each must carry. Every contract states inputs, outputs, errors and its version rule, and changes only with its consumers in the same commit.
 
 - **`BreedLoadResult`** (AssetRegistry → app): the package's three revisions, parsed manifest, GPU-free mesh data for the evaluator, capability list, and either `ok` or a typed error (`notFound`, `hashMismatch`, `schemaTooNew`, `boundsMismatch`, `staleAttachments`) with a diagnostic code. Breed loads are serialized: a newer load request cancels an older one, and a breed switch commits to the store only after its load succeeds, so a failed load keeps the current work.
-- **`ExportSnapshot`** (store → worker): an immutable copy of pose document, resolved morph weights, coat parameters and seed, breed revisions, export settings and `appVersion`. Owned by the export job; never shares buffers with the renderer.
-- **`EvaluatedGeometry`** (`evaluateGeometry` → coat, print, goldens): indexed typed-array buffers per component, component ids, coordinate frame, units (`M` before scaling, `Mm` after), and which transforms are already applied.
-- **Export worker protocol:** every message carries `protocolVersion` and `jobId`. Main → worker: `start(snapshot, settings)`. Worker → main: `progress{jobId, phase, fraction}`, `done{jobId, bytes, report}`, `failed{jobId, code, components, kept}`. Cancel is `worker.terminate()` and a fresh worker, so there is no cancel message to acknowledge. The main thread ignores any message whose `jobId` is not the current job.
-- **Commands** (UI → store, the unit of undo, R14): a closed list (`applyPreset`, `setControl`, `rotateBone`, `moveTarget`, `setOwnership`, `switchBreed`, `setFit`, `setCoatColour`, `setMarkings`, `paintStroke`, `setFeatureColour`, `setCollar`, `setCoat`, `setExportSettings`, `resetChannels`, `mirror`). One pointer drag or one paint stroke is one command, committed on pointer-up; a lost pointer or focus change during a drag commits what was shown, never a half state. `switchBreed` is undoable.
+- **`ExportSnapshot`** (store → worker): an immutable copy of every customisation that shapes or colours the print — fit values and ear/tail choices, pose document and resolved morph weights, coat parameters and seed, colour layers and the active breed's paint, collar and tag, export settings including `printProfile` — plus the breed package referenced by `assetRevision` (verified by hash, not copied) and `appVersion`. Round-trip fixtures exercise every field. Owned by the export job; never shares buffers with the renderer.
+- **`EvaluatedGeometry`** (`evaluateGeometry` → coat, print, goldens): indexed typed-array buffers per component, component ids, UVs and colour source per component, coordinate frame, units (`M` before scaling, `Mm` after), and which transforms are already applied.
+- **Export worker protocol:** every message carries `protocolVersion` and `jobId`. Main → worker: `start(snapshot, settings)`. Worker → main: `progress{jobId, phase, fraction}`, `done{jobId, files, report}` where `files` is a named bundle (path, media type, sha256 per file) downloaded as one zip so texture paths stay relative, `failed{jobId, code, components, kept}`. Cancel is `worker.terminate()` and a fresh worker, so there is no cancel message to acknowledge. The main thread ignores any message whose `jobId` is not the current job.
+- **Commands** (UI → store, the unit of undo, R14): a closed list (`applyPreset`, `setControl`, `rotateBone`, `moveTarget`, `setOwnership`, `switchBreed`, `setFit`, `setCoatColour`, `setMarkings`, `setRegionColour`, `paintStroke`, `setFeatureColour`, `setCollar`, `setCoat`, `setExportSettings`, `resetChannels`, `mirror`). One pointer drag or one paint stroke is one command, committed on pointer-up; a lost pointer or focus change during a drag commits what was shown, never a half state. `switchBreed` is undoable.
 - **Stage moves:** `goTo(stageId, reason)` (§11).
 
 ### Engineering discipline
@@ -512,9 +524,9 @@ The BUILD-PLAN gates run once; goldens run on every change.
 
 - T10 / R13: every saved-data fixture reopens with the outcome `decideProjectLoad` predicts; download, reopen and autosave-restore round-trip a project without loss; two tabs on one project never overwrite each other.
 
-- T12 / R19, R21: for each print profile, one fixture dog exports, re-imports and passes that profile's checks; a calibration print per profile matches its minimum feature and text sizes; the full-colour print's colours match the on-screen swatches within the calibrated tolerance on the named Mimaki printer.
+- T12 / R19, R21: for each print profile, one fixture dog exports, re-imports and passes that profile's checks; acceptance coupons per profile pass their minimum feature, gap, connection and text sizes, and separate warning fixtures prove each refusal fires; the full-colour print passes P4.
 
-- T13 / R20, R21, R23: every launch breed loads, accepts every fit extreme, every markings preset and a breed switch with colour kept, and exports printable on every profile with only default choices.
+- T13 / R20, R21, R23: geometry — every launch breed × its fit corners (all-min, all-max, two mixed) × each profile exports and passes; colour — every launch breed × every markings preset and region colour composes without seam breaks (compose only, no export); breed switch keeps colour and parks paint; with only default choices, every launch breed exports printable at the BUILD-PLAN qualified size on every profile. Before release, five owners who have not seen the app each re-create their dog uncoached; every place one gets stuck is fixed or logged.
 
 - T14 / R22: every collar type and tag fits every launch breed at fit extremes, follows the P1 poses without separating from the neck, and its tag text passes or is warned for each profile.
 
@@ -583,6 +595,8 @@ START-HERE.md holds the full map; the rules that shape the code:
 | breed and revisions, fit, colour layers, collar, pose document, coat settings, export settings | projectStore | project file, autosave | on New or Open |
 | undo history | history | no | on New or Open |
 | stage, mode, selection, panels | sessionStore | no | selection on stage change |
+| Print preview toggle, reference photo | sessionStore | no (never saved anywhere) | on New or Open |
+| print method preference | preferences | localStorage | never |
 | camera | sessionStore | no | never on hot reload or breed switch |
 | loaded breed package, GPU resources | AssetRegistry, renderScene | browser HTTP cache | disposed on breed switch |
 | export job and its snapshot | runExportJob | no | on cancel, done or failure |

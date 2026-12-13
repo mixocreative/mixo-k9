@@ -56,25 +56,27 @@ Create a 100 mm cube, a 100 mm bone chain and a mesh with skinning, morphs, tran
 
 ## Gate B: two smooth breeds
 
+Base policy per profile (DECISIONS O-OBJECT, O-FDM) and the qualified default print sizes are decided before Gate B starts. The eight-breed list (DECISIONS O-BREEDS) is frozen before Gate B too, so sculpting runs in parallel with Gate B.
+
 **Entry conditions:** the full rig contract (controls, limits, mask precedence, FK/IK ownership and switching) in `schemas/rig-0.x.json`; `k9 build` and `k9 check` working end to end (ASSET-PIPELINE.md).
 
-Delivers Labrador and Dachshund with closed mouths: the guided flow (Breed → Fit → Colour → Collar → Pose → Export) with fit controls, coat colour and markings presets, one collar type, portable semantic poses, Rotate joints and Drag paws, posed self-intersection handling, browser export for the resin and FDM profiles, save and reopen, autosave recovery, slicer re-import and physical sample prints.
+Delivers Labrador and Dachshund with closed mouths: the guided flow (Breed → Fit → Colour → Collar → Pose → Export) with fit controls, base colour, lighter belly, markings presets and region colours, the flat collar, portable semantic poses, Rotate joints and Drag paws, posed self-intersection handling, the print-method choice, browser export for the resin and FDM profiles, save and reopen, autosave recovery, slicer re-import and physical sample prints.
 
 | Test | Fixture and measurement | Pass condition |
 | --- | --- | --- |
 | P1: smooth print | Labrador and Dachshund, closed mouth; standing and sitting; browser export; re-import; named slicer; sample resin print | Sitting poses go through the §07 self-intersection path (prevent, detect, resolve; or accept only where P0s allows). No manual mesh repair in the slicer, no unintended components, no detected self-intersections unless P0s permits them, and the physical sample passes documented visual and dimensional inspection. Record orientation, supports, resin, scale and which self-intersection path was used. |
-| P1f: FDM print | Labrador standing with a flat collar and tag; FDM profile; named FDM slicer and printer | Slices without repair; the coat relief, collar and tag text survive at the profile's minimum sizes or were warned; calibrates the FDM values in `limits.ts`. |
+| P1f: FDM print | Labrador standing with a flat collar; FDM profile; named FDM slicer and printer; FDM acceptance coupons (feature, gap, connection) | Slices without repair; the collar prints connected; coupons fix the FDM feature values in `limits.ts`. Separate warning fixtures prove the FDM refusals fire. Relief is calibrated at Gate D and tag text at Gate C, by coupon. |
 | P3: portable pose | One saved semantic pose on Labrador and Dachshund, including locked paw contact and a Rotate/Drag edit | JSON round-trip reproduces semantic controls and targets; switching breeds preserves target intent and physical scale; neither solver silently overwrites an explicit edit. |
 
 Also passes T02, T10 and the goldens for every P1 pose.
 
 ## Gate C: face and full colour
 
-Jaw, mouth interior, tongue-out poses (with the §05 tongue print checks), Pug and its brachycephalic correctives, and measured artist repair time per breed. Full-colour Mimaki export, painting, all collar types and name tags.
+Jaw, mouth interior, tongue-out poses (with the §05 tongue print checks), Pug and its brachycephalic correctives, and measured artist repair time per breed. Full-colour Mimaki export (colour atlas baked after geometry processing), painting, the rolled collar and name tags with text coupons per profile.
 
 | Test | Fixture and measurement | Pass condition |
 | --- | --- | --- |
-| P4: full-colour print | A colour test dog (tricolour markings, painted patch, collar and tag) plus a swatch card of the real-coat colours; Mimaki profile; named printer and preparation software | The chosen format (DECISIONS O-MIMAKI) imports without repair with textures attached; printed colours match the on-screen swatches within a tolerance fixed before the print; seams and markings land where the screen shows them; sets the texture DPI. |
+| P4: full-colour print | A colour test dog (tricolour markings, painted patch, collar and tag) plus a swatch card of the real-coat colours; Mimaki profile; named printer and preparation software | The chosen format (DECISIONS O-MIMAKI) imports without repair with textures attached; markings land where the screen shows them, including across seams and onto collar and remeshed areas; the owner judges the printed swatch card against the screen in daylight and accepts it (one card per material batch); Mimaki feature coupons pass; sets the texture DPI. Runs once here; T13 adds one re-imported colour golden per coat category later. |
 
 ## Gate D: short and medium coats
 
