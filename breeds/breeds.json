@@ -90,6 +90,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "maltese": {
+    "title": "Maltese (draft)",
+    "live": "a8a291e3ebe984ceddc4e4a7537ccf12e86758594b46d5969736399e7edab8e3",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "miniature-schnauzer": {
     "title": "Miniature Schnauzer (draft)",
     "live": "9f903ae3d80c3c2514b4dc4d452d4428c93a73a1453095b851f16b87b3f3488f",
