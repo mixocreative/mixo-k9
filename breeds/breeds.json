@@ -26,5 +26,12 @@
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
+  },
+  "pug": {
+    "title": "Pug (draft)",
+    "live": "4f3a009ee5e30cdf29066b6ea1018408ae9c1d4633d797b23b8ee443454b4732",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
   }
 }
