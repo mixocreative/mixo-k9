@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "0.1.0",
+  "rigVersion": "0.1.0",
+  "lookVersion": "0.1.0",
+  "id": "pug",
+  "name": {
+    "en": "Pug",
+    "zh-Hant": "巴哥犬",
+    "ja": "パグ"
+  },
+  "units": "m",
+  "restBoundsM": [
+    0.3,
+    0.28,
+    0.12
+  ],
+  "shoulderHeightM": {
+    "default": 0.28,
+    "min": 0.22,
+    "max": 0.34
+  },
+  "boneMap": {
+    "root": "root",
+    "head": "head"
+  },
+  "capabilities": [
+    "tail"
+  ],
+  "regions": [
+    "body"
+  ],
+  "coatColours": [
+    "#c8a165"
+  ],
+  "lighterBellyDefault": false,
+  "topologyRevision": "4444444444444444444444444444444444444444444444444444444444444444",
+  "files": [
+    {
+      "path": "detail.glb",
+      "sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "bytes": 900
+    }
+  ],
+  "licence": "CC0-1.0 (synthetic test data, no mesh yet)",
+  "traits": {
+    "size": "small",
+    "ears": "folded",
+    "coat": "short"
+  },
+  "boneCount": 2,
+  "fit": {
+    "chest": {}
+  },
+  "shapes": [
+    "ear-folded"
+  ],
+  "shapeKeys": [
+    "fit.chest.max",
+    "shape.ear-folded"
+  ],
+  "landmarks": {
+    "pelvis": [
+      0,
+      0.202,
+      -0.1
+    ]
+  }
+}
