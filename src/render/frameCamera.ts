@@ -72,3 +72,10 @@ export function clampTargetM(target: readonly [number, number, number], bounds: 
   const [x, y, z] = bounds ? target.map((value, axis) => Math.min(Math.max(value, bounds.min[axis]), bounds.max[axis])) : target;
   return [x, Math.max(y, 0), z];
 }
+
+/**
+ * How long the scene keeps drawing after the last change (renderScene.ts draws on demand). Long enough for the
+ * orbit camera's glide after a drag to come to rest; Babylon's inertia of 0.9 per frame is below a pixel well
+ * inside a second.
+ */
+export const DRAW_AFTER_CHANGE_MS = 1500;

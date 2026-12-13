@@ -2,15 +2,26 @@
 // the size of the element. The Babylon adapter of spec §11; everything outside src/render/ talks to the scene
 // through the `Viewport` this returns. Loaded as its own chunk (ViewportCanvas.tsx), never in the first paint.
 import { Engine } from '@babylonjs/core/Engines/engine';
+import { Viewport as CameraViewport } from '@babylonjs/core/Maths/math.viewport';
 import { Scene } from '@babylonjs/core/scene';
 import { buildStudio } from './buildStudio';
 import { createOrbitCamera } from './createOrbitCamera';
-import { capPixelRatio } from './frameCamera';
+import { driveDog, paintDog, type DogDrive } from './driveDog';
+import { capPixelRatio, DRAW_AFTER_CHANGE_MS } from './frameCamera';
 import { loadBreedGlb, type LoadedBreed } from './loadBreedGlb';
 
 export interface Viewport {
-  /** Replaces the dog on show with the GLB at `url`, at real size, and frames it. Rejects if it cannot load. */
-  loadBreedGlb(url: string): Promise<LoadedBreed>;
+  /** Replaces the dog on show with this GLB (a URL or its bytes), at real size, and frames it. Rejects if it cannot load. */
+  loadBreedGlb(source: string | ArrayBuffer): Promise<LoadedBreed>;
+  /** Shows the dog on show in this fit and pose. Does nothing with no dog. */
+  driveDog(drive: DogDrive): void;
+  /** Colours the dog on show: r, g, b per vertex, linear light. Does nothing with no dog. */
+  paintDog(rgb: Float32Array): void;
+  /**
+   * Says how much of the canvas, from the bottom up (0…1), is under the controls sheet. The dog is then drawn
+   * and framed in the part that is left, while the canvas itself still fills the whole view.
+   */
+  setCoveredBottom(share: number): void;
   /** Puts the camera back on the first look with the whole dog in view. Does nothing with no dog. */
   frameDog(): void;
   dispose(): void;
@@ -18,7 +29,8 @@ export interface Viewport {
 
 /**
  * Input: a canvas sized by CSS. Output: the running viewport. Throws if the browser has no WebGL.
- * Side effects: a render loop, a ResizeObserver and pointer listeners on the canvas, all ended by dispose().
+ * Side effects: a render loop, a ResizeObserver and pointer listeners on the canvas. dispose() ends the loop and
+ * the observer; the listeners go with the canvas.
  */
 export function startViewport(canvas: HTMLCanvasElement): Viewport {
   // Last argument off: Babylon would draw every device pixel; fitCanvas sets the capped ratio instead.
@@ -30,31 +42,60 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
   const orbit = createOrbitCamera(scene);
   let dog: LoadedBreed | null = null;
 
+  let wake = () => {}; // set below, with the render loop; fitCanvas runs once before it exists
   const fitCanvas = () => {
     // Read every time: the ratio changes when the window moves to another screen or the page is zoomed.
     engine.setHardwareScalingLevel(1 / capPixelRatio(window.devicePixelRatio));
     engine.resize();
     if (dog) orbit.frame(dog.boundsM, false); // a new shape of view moves the zoom limits, not the person's view
+    wake();
   };
   const resizeObserver = new ResizeObserver(fitCanvas);
   resizeObserver.observe(canvas);
   fitCanvas();
 
-  // shortcut: draws every frame, also when nothing moves. Draw on demand (camera moved, dog changed) when
-  // battery use on phones is measured at Gate B.
-  engine.runRenderLoop(() => scene.render());
+  // Draws on demand: for a short while after anything that can change the picture (a drag, a zoom, a new fit,
+  // pose or colour, a resize), and until every shader is ready. A still dog costs no frames: on a phone that is
+  // the battery, and in the stage walk's software WebGL an always-drawing dog made every key press six times
+  // slower. Trap: anything new that changes the picture must call wake(), or it shows only on the next drag.
+  let drawUntilMs = 0;
+  wake = () => { drawUntilMs = performance.now() + DRAW_AFTER_CHANGE_MS; };
+  const wakeOnDrag = (event: PointerEvent) => { if (event.buttons !== 0) wake(); };
+  canvas.addEventListener('pointerdown', wake);
+  canvas.addEventListener('pointermove', wakeOnDrag);
+  canvas.addEventListener('wheel', wake, { passive: true });
+  engine.runRenderLoop(() => {
+    if (performance.now() < drawUntilMs || !scene.isReady()) scene.render();
+  });
+  wake();
 
   return {
-    async loadBreedGlb(url) {
-      const loaded = await loadBreedGlb(scene, url);
+    async loadBreedGlb(source) {
+      const loaded = await loadBreedGlb(scene, source);
       dog?.dispose();
       dog = loaded;
       studio.placeShadow(loaded.boundsM);
       orbit.frame(loaded.boundsM, true);
+      wake();
       return loaded;
+    },
+    driveDog(drive) {
+      if (dog) driveDog(dog, drive);
+      wake();
+    },
+    paintDog(rgb) {
+      if (dog) paintDog(dog, rgb);
+      wake();
+    },
+    setCoveredBottom(share) {
+      // Babylon measures a camera viewport from the bottom-left corner, so y = share leaves the top part.
+      orbit.camera.viewport = new CameraViewport(0, share, 1, 1 - share);
+      if (dog) orbit.frame(dog.boundsM, false); // the person's own view is kept, as on a resize
+      wake();
     },
     frameDog() {
       if (dog) orbit.frame(dog.boundsM, true);
+      wake();
     },
     dispose() {
       resizeObserver.disconnect();

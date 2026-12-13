@@ -1,7 +1,8 @@
 // Makes the orbit camera and gives it the pointer rules of spec §04A: one finger or a left drag orbits, a pinch
-// or the wheel zooms, two fingers or a right drag pan. Nothing needs a held key.
+// or the wheel zooms, two fingers pan. Nothing needs right-drag or a held key.
 // The numbers (distance, limits) come from frameCamera.ts; this file only applies them to Babylon.
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
+import type { ArcRotateCameraPointersInput } from '@babylonjs/core/Cameras/Inputs/arcRotateCameraPointersInput';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { clampTargetM, frameBounds, LOWER_BETA_RAD, UPPER_BETA_RAD, type BoundsM } from './frameCamera';
@@ -31,6 +32,9 @@ export function createOrbitCamera(scene: Scene): OrbitCamera {
   camera.panningInertia = 0; // a pan that keeps sliding carries the dog off after the fingers lift
   // Second argument off: Babylon would otherwise also pan on Ctrl + left drag, a held key §04A rules out.
   camera.attachControl(false, false);
+  // Left button only. Trap (spec §04A): Babylon pans on right-drag by default; the spec rules it out, so the
+  // right and middle buttons do nothing here. A mouse reaches every view by orbit and zoom; touch pans with two fingers.
+  (camera.inputs.attached.pointers as ArcRotateCameraPointersInput).buttons = [0];
 
   // Panning moves the target; every frame it is put back inside the dog's box and above the floor (the why is
   // on clampTargetM).
