@@ -104,6 +104,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "shiba-inu": {
+    "title": "Shiba Inu (draft)",
+    "live": "001094152d455f493aec530eeec4b359af70a150bdd85f74d2e76c0d70ea760a",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "shih-tzu": {
     "title": "Shih Tzu (draft)",
     "live": "be1775d992657d9163156500f4d3e4accefb13bbceff12c3849d58d8b2b0c690",
