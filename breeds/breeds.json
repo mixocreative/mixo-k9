@@ -13,6 +13,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "corgi": {
+    "title": "Corgi (draft)",
+    "live": "eb54e97acd0840582bbc07d14b3c217dca6f449c023d99210771bf52364f0421",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "dachshund": {
     "title": "Dachshund (draft)",
     "live": "b52333b630095a53d69766dd1ec1d541a393377a3f3d4bfbfb74c9bcf1e3504d",
