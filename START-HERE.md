@@ -248,8 +248,9 @@ The first wiring of Gate B. Each is a choice to confirm or change, or a piece no
    the reason. Nothing resolves it: spec §07 step 6 is not built. `tests/walk/editor.spec.ts` pins the Failed
    answer and must flip to Printable when the resolve ships (BUILD-PLAN P1's pass condition).
 2. **The draft Labrador's Build slider also fails the solid check** at −1 and from about +0.5 (the shape key
-   pushes skin through skin at rest). That is the asset's to fix (spec §04B: "ranges are authored so every fit
-   corner passes"); no test covers fit corners yet. Leg, body and muzzle length pass across their range.
+   pushes skin through skin at rest), and Head turn can at its ends. That is the asset's to fix (spec §04B:
+   "ranges are authored so every fit corner passes"); no test covers fit corners yet. Leg, body and muzzle
+   length, Tail, Ears and Jaw pass across their range (measured on revision `3d90529271eb`).
 3. **A bone turn is written in model axes at rest** (`solveSkeleton.ts`), so one preset means the same on every
    breed whatever roll its bones have. The spec says "rest-relative quaternion delta" without naming the frame.
    Presets are bone turns, not the spec's portable intent (contacts, IK): a short-legged breed sits with the
