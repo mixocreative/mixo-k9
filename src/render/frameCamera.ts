@@ -32,6 +32,12 @@ export const UPPER_BETA_RAD = Math.PI / 2 - 0.03;
 const FRAME_MARGIN = 1.15;
 /** Zoom range around the framed distance: in to a paw or the face, out until the dog is a third of the view. */
 const CLOSEST_OF_SIZE = 0.4;
+/**
+ * The closest the camera comes to a point ON the dog it was zoomed in at (zoomAtPoint below), metres: the view
+ * is then about 4 cm tall, so an eyebrow dot or one toe can be painted by hand (D-COLOUR-1).
+ * Trap: this is not a limit for the orbit about the dog's middle. That close to the middle is inside the dog.
+ */
+export const CLOSE_UP_M = 0.05;
 const FARTHEST_OF_FRAMED = 3;
 
 export function capPixelRatio(devicePixelRatio: number): number {
@@ -79,3 +85,25 @@ export function clampTargetM(target: readonly [number, number, number], bounds: 
  * inside a second.
  */
 export const DRAW_AFTER_CHANGE_MS = 1500;
+
+/**
+ * Zooms by `factor` (under 1 is in) the way a map does. In, at a point on the dog under the pointer: that point
+ * stays where it is on screen, so the camera closes on it and what it orbits moves toward it. Out: what it
+ * orbits goes back to `home` in step with the distance, so by the framed distance the whole dog is centred again.
+ * Inputs in metres. Output: the new orbit centre and distance. No side effects.
+ */
+export function zoomAtPoint(
+  view: { targetM: [number, number, number]; radiusM: number },
+  factor: number,
+  pointM: [number, number, number] | null,
+  home: { targetM: [number, number, number]; radiusM: number; lowerRadiusM: number; upperRadiusM: number },
+): { targetM: [number, number, number]; radiusM: number } {
+  if (factor < 1) {
+    const radiusM = Math.max(view.radiusM * factor, pointM ? CLOSE_UP_M : Math.min(view.radiusM, home.lowerRadiusM));
+    const k = radiusM / view.radiusM;
+    return { radiusM, targetM: pointM ? view.targetM.map((value, axis) => pointM[axis] + (value - pointM[axis]) * k) as [number, number, number] : view.targetM };
+  }
+  const radiusM = Math.min(view.radiusM * factor, home.upperRadiusM);
+  const back = view.radiusM >= home.radiusM ? 1 : (radiusM - view.radiusM) / (home.radiusM - view.radiusM);
+  return { radiusM, targetM: view.targetM.map((value, axis) => value + (home.targetM[axis] - value) * Math.min(1, back)) as [number, number, number] };
+}

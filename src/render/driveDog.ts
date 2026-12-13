@@ -34,18 +34,26 @@ export function driveDog(dog: LoadedBreed, drive: DogDrive): void {
 }
 
 /**
- * Input: r, g, b per vertex in linear light, in the GLB's vertex order. Side effect: replaces the body's vertex
- * colours. Does nothing (with a console warning) if the count does not match: colours on the wrong vertices
- * would look like a rendering bug, not a data one.
+ * Input: r, g, b per vertex in linear light, in the GLB's vertex order, and optionally the vertices that
+ * changed (a brush dab). Side effect: replaces the body's vertex colours. Does nothing (with a console warning)
+ * if the count does not match: colours on the wrong vertices would look like a rendering bug, not a data one.
+ * With `vertices`, only those are copied on the CPU; the buffer still goes to the GPU whole, which for a
+ * hundred thousand vertices is well under a millisecond and needs no bookkeeping of dirty ranges.
  */
-export function paintDog(dog: LoadedBreed, rgb: Float32Array): void {
-  if (!dog.body || dog.body.getTotalVertices() !== rgb.length / 3) {
+export function paintDog(dog: LoadedBreed, rgb: Float32Array, vertices?: ArrayLike<number>): void {
+  const count = rgb.length / 3;
+  if (!dog.body || dog.body.getTotalVertices() !== count) {
     console.warn('[viewport] coat colours do not match the mesh; left as authored');
     return;
   }
-  const rgba = new Float32Array((rgb.length / 3) * 4).fill(1);
-  for (let vertex = 0; vertex < rgb.length / 3; vertex++) rgba.set(rgb.subarray(vertex * 3, vertex * 3 + 3), vertex * 4);
-  dog.body.setVerticesData(VertexBuffer.ColorKind, rgba, true, 4);
+  const fresh = !dog.rgba;
+  const rgba = (dog.rgba ??= new Float32Array(count * 4).fill(1));
+  const copy = (vertex: number) => rgba.set(rgb.subarray(vertex * 3, vertex * 3 + 3), vertex * 4);
+  if (vertices && !fresh) for (let n = 0; n < vertices.length; n++) copy(vertices[n]);
+  else for (let vertex = 0; vertex < count; vertex++) copy(vertex);
+  // The first time replaces the GLB's own colour buffer (which may be bytes, or three wide) with an updatable one.
+  if (fresh) dog.body.setVerticesData(VertexBuffer.ColorKind, rgba, true, 4);
+  else dog.body.updateVerticesData(VertexBuffer.ColorKind, rgba);
 }
 
 /**

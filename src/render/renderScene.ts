@@ -7,24 +7,36 @@ import { Scene } from '@babylonjs/core/scene';
 import { buildStudio } from './buildStudio';
 import { createOrbitCamera } from './createOrbitCamera';
 import { cutBody, driveDog, paintDog, type DogDrive } from './driveDog';
-import { capPixelRatio, DRAW_AFTER_CHANGE_MS } from './frameCamera';
+import { capPixelRatio, DRAW_AFTER_CHANGE_MS, LOWER_BETA_RAD } from './frameCamera';
 import { loadBreedGlb, type LoadedBreed } from './loadBreedGlb';
+import { attachPointerTool, type PointerTool } from './pointerTool';
 import { showParts, type PartsOnShow, type PartsShape } from './showParts';
+import type { ViewName } from '../state/sessionStore';
+
+// Where the camera sits for each, as the orbit's angles: the dog faces +Z, its left is +X (spec §03).
+const VIEW_ALPHA_RAD: Record<ViewName, number> = { front: Math.PI / 2, side: 0, back: -Math.PI / 2, top: Math.PI / 2 };
 
 export interface Viewport {
-  /** Replaces the dog on show with this GLB (a URL or its bytes), at real size, and frames it. Rejects if it cannot load. */
-  loadBreedGlb(source: string | ArrayBuffer): Promise<LoadedBreed>;
+  /**
+   * Replaces the dog on show with this GLB (a URL or its bytes), at real size, and frames it. Rejects if it
+   * cannot load. With `keepView` the camera stays where the person put it: the same dog in more detail.
+   */
+  loadBreedGlb(source: string | ArrayBuffer, keepView?: boolean): Promise<LoadedBreed>;
   /** Shows the dog on show in this fit and pose. Does nothing with no dog. */
   driveDog(drive: DogDrive): void;
-  /** Colours the dog on show: r, g, b per vertex, linear light. Does nothing with no dog. */
-  paintDog(rgb: Float32Array): void;
+  /** Colours the dog on show: r, g, b per vertex, linear light; with `vertices`, only those changed. Does nothing with no dog. */
+  paintDog(rgb: Float32Array, vertices?: ArrayLike<number>): void;
+  /** Gives presses on the dog to a tool (the brush) instead of the orbit, or back to the orbit (null). pointerTool.ts has the rules. */
+  setPointerTool(tool: PointerTool | null): void;
+  /** Turns the camera to a named view, keeping its distance and what it looks at. */
+  setView(view: ViewName): void;
   /** Draws the body with these triangles (its own, or those left once a swapped part hides its own ear or tail). */
   cutBody(indices: Uint32Array): void;
   /**
-   * Shows the swapped ear and tail parts, already posed by the engine (metres, in the dog's space), in one
-   * colour (r, g, b, linear light); null takes them away. Does nothing with no dog.
+   * Shows the swapped ear and tail parts, already posed by the engine (metres, in the dog's space), coloured
+   * r, g, b per vertex (linear light); null takes them away. Does nothing with no dog.
    */
-  showParts(shape: PartsShape | null, rgb: readonly number[]): void;
+  showParts(shape: PartsShape | null, rgb: Float32Array): void;
   /**
    * Says how much of the canvas, from the bottom up (0…1), is under the controls sheet. The dog is then drawn
    * and framed in the part that is left, while the canvas itself still fills the whole view.
@@ -50,6 +62,7 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
   const orbit = createOrbitCamera(scene);
   let dog: LoadedBreed | null = null;
   let parts: PartsOnShow | null = null;
+  let detachTool: (() => void) | null = null;
 
   let wake = () => {}; // set below, with the render loop; fitCanvas runs once before it exists
   const fitCanvas = () => {
@@ -79,13 +92,13 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
   wake();
 
   return {
-    async loadBreedGlb(source) {
+    async loadBreedGlb(source, keepView = false) {
       const loaded = await loadBreedGlb(scene, source);
       dog?.dispose();
-      parts = showParts(scene, parts, null, null, []); // the parts were fitted to the dog that just left
+      parts = showParts(scene, parts, null, null, null); // the parts were fitted to the dog that just left
       dog = loaded;
       studio.placeShadow(loaded.boundsM);
-      orbit.frame(loaded.boundsM, true);
+      orbit.frame(loaded.boundsM, !keepView);
       wake();
       return loaded;
     },
@@ -93,8 +106,18 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
       if (dog) driveDog(dog, drive);
       wake();
     },
-    paintDog(rgb) {
-      if (dog) paintDog(dog, rgb);
+    paintDog(rgb, vertices) {
+      if (dog) paintDog(dog, rgb, vertices);
+      wake();
+    },
+    setPointerTool(tool) {
+      detachTool?.();
+      detachTool = tool && attachPointerTool(canvas, scene, orbit, tool, wake);
+    },
+    setView(view) {
+      orbit.camera.alpha = VIEW_ALPHA_RAD[view];
+      // From above is as steep as the orbit allows (frameCamera.ts: never quite straight down); the rest are level.
+      orbit.camera.beta = view === 'top' ? LOWER_BETA_RAD : Math.PI / 2 - 0.12;
       wake();
     },
     cutBody(indices) {

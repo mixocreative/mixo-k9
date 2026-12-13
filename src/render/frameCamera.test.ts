@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { capPixelRatio, clampTargetM, frameBounds, LOWER_BETA_RAD, MAX_PIXEL_RATIO, UPPER_BETA_RAD, type BoundsM } from './frameCamera';
+import { capPixelRatio, clampTargetM, frameBounds, LOWER_BETA_RAD, MAX_PIXEL_RATIO, UPPER_BETA_RAD, type BoundsM, CLOSE_UP_M, zoomAtPoint } from './frameCamera';
 
 // A Labrador-sized box standing on the floor: 0.25 m wide, 0.6 m tall, 0.9 m long.
 const DOG: BoundsM = { min: [-0.125, 0, -0.45], max: [0.125, 0.6, 0.45] };
@@ -56,4 +56,24 @@ test('the pixel ratio is capped for phones and never below 1', () => {
   expect(capPixelRatio(3)).toBe(MAX_PIXEL_RATIO);
   expect(capPixelRatio(1.5)).toBe(1.5);
   expect(capPixelRatio(0.5)).toBe(1);
+});
+
+test('zooming in at a point on the dog keeps that point still on screen; zooming out brings the orbit home', () => {
+  const home = frameBounds(DOG, 0.8, 1.6);
+  const point: [number, number, number] = [0.1, 0.05, 0.4]; // a front paw
+  let view = { targetM: home.targetM, radiusM: home.radiusM };
+  // In: the camera, its target and the point stay in line, each distance scaled alike.
+  const closer = zoomAtPoint(view, 0.5, point, home);
+  expect(closer.radiusM).toBeCloseTo(home.radiusM / 2);
+  closer.targetM.forEach((value, axis) => expect(value).toBeCloseTo(point[axis] + (home.targetM[axis] - point[axis]) / 2));
+  // All the way in: no nearer than the close-up distance, with the paw (almost) what the camera orbits.
+  for (let notch = 0; notch < 60; notch++) view = zoomAtPoint(view, 0.8, point, home);
+  expect(view.radiusM).toBe(CLOSE_UP_M);
+  view.targetM.forEach((value, axis) => expect(Math.abs(value - point[axis])).toBeLessThan(0.02));
+  // With no point under the pointer the orbit's own limit holds, and what it orbits stays.
+  expect(zoomAtPoint({ targetM: home.targetM, radiusM: home.radiusM }, 0.001, null, home)).toEqual({ targetM: home.targetM, radiusM: home.lowerRadiusM });
+  // Out again: centred on the dog by the framed distance, and never past the far limit.
+  for (let notch = 0; notch < 60; notch++) view = zoomAtPoint(view, 1.25, null, home);
+  expect(view.radiusM).toBe(home.upperRadiusM);
+  view.targetM.forEach((value, axis) => expect(value).toBeCloseTo(home.targetM[axis]));
 });

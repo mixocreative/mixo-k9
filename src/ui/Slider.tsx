@@ -10,14 +10,16 @@ export interface SliderProps {
   max: number;
   step: number;
   onChange: (value: number) => void;
+  /** Decimal places of the number shown. Default 2. */
+  digits?: number;
 }
 
-export function Slider({ ui, label, value, min, max, step, onChange }: SliderProps) {
+export function Slider({ ui, label, value, min, max, step, onChange, digits = 2 }: SliderProps) {
   return (
     <label className="slider">
       <span className="slider-label">{label}</span>
       <input type="range" data-ui={ui} min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
-      <span className="num slider-value">{value.toFixed(2)}</span>
+      <span className="num slider-value">{value.toFixed(digits)}</span>
     </label>
   );
 }

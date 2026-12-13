@@ -17,9 +17,18 @@
 /* Swatches. Trap: --swatch is the dog's colour, set inline by ColourSwatch.tsx; every other value is a role.
    The chosen one wears the accent ring outside its border, so the ring reads on a black coat and a cream one. */
 .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
-button.swatch { width: calc(var(--row) + 6px); height: calc(var(--row) + 6px); padding: 0; background: var(--swatch); border: 1px solid var(--line-strong); }
-button.swatch[aria-pressed='true'] { background: var(--swatch); border-color: var(--line-strong); outline: 2px solid var(--accent); outline-offset: 2px; }
-:root[data-ui-style='industrial'] button.swatch:hover:not(:disabled) { background: var(--swatch); border-color: var(--ink); }
+button.swatch { width: calc(var(--row) + 6px); height: calc(var(--row) + 6px); padding: 0; background: linear-gradient(135deg, var(--swatch) 62%, var(--swatch-2) 62%); border: 1px solid var(--line-strong); }
+button.swatch[aria-pressed='true'] { background: linear-gradient(135deg, var(--swatch) 62%, var(--swatch-2) 62%); border-color: var(--line-strong); outline: 2px solid var(--accent); outline-offset: 2px; }
+:root[data-ui-style='industrial'] button.swatch:hover:not(:disabled) { background: linear-gradient(135deg, var(--swatch) 62%, var(--swatch-2) 62%); border-color: var(--ink); }
+
+/* The brush colour: the browser's own colour well, sized as a swatch beside the recent ones. */
+input.colour-well, .field-row input[type='color'] { width: calc(var(--row) + 6px); height: calc(var(--row) + 6px); padding: 0; background: none; border: 1px solid var(--line-strong); cursor: pointer; }
+/* Narrow: a row of keys that must not wrap (the Paint tools), so the sheet stays short and the dog stays in view. */
+@media (max-width: 899px), (pointer: coarse) {
+  .choices.one-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .choices.one-row button { flex: none; }
+  input.colour-well, .field-row input[type='color'] { width: 44px; height: 44px; flex: none; }
+}
 
 /* A row of parts to pick one from (ears, tails): the word, then a grid of tiles, "Breed's own" first.
    A tile is a key with a picture: thumbnail over name. Its fill, border and chosen state are the key's own.

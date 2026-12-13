@@ -7,14 +7,16 @@ export interface ColourSwatchProps {
   ui: string;
   /** sRGB hex of the colour shown. */
   hex: string;
+  /** A second colour, shown as the lower corner: a coat of two colours (black and tan). */
+  hex2?: string;
   /** The colour's name: read out, and shown as the hover hint. */
   name: string;
   chosen: boolean;
   onPress: () => void;
 }
 
-export function ColourSwatch({ ui, hex, name, chosen, onPress }: ColourSwatchProps) {
+export function ColourSwatch({ ui, hex, hex2, name, chosen, onPress }: ColourSwatchProps) {
   return (
-    <button type="button" className="swatch" data-ui={ui} aria-label={name} title={name} aria-pressed={chosen} style={{ '--swatch': hex } as React.CSSProperties} onClick={onPress} />
+    <button type="button" className="swatch" data-ui={ui} aria-label={name} title={name} aria-pressed={chosen} style={{ '--swatch': hex, '--swatch-2': hex2 ?? hex } as React.CSSProperties} onClick={onPress} />
   );
 }

@@ -7,6 +7,9 @@ import { defineConfig } from '@playwright/test';
 const WIDE = { viewport: { width: 1280, height: 800 } };
 const NARROW = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 
+// Two checkouts on one machine (git worktrees) must not test each other's build: each gives its own port.
+const PORT = process.env.K9_WALK_PORT ?? '4173';
+
 export default defineConfig({
   testDir: 'tests/walk',
   outputDir: 'test-results',
@@ -18,14 +21,14 @@ export default defineConfig({
   // (D-CI-1). An assertion waits this long before it fails; a passing one returns as soon as it is true.
   expect: { timeout: 20_000 },
   use: {
-    baseURL: 'http://localhost:4173/mixo-k9/',
+    baseURL: `http://localhost:${PORT}/mixo-k9/`,
     // Trap: keys fade between states in .12s. Contrast must be measured on the settled colours, and base.css
     // turns transitions off under reduced motion.
     reducedMotion: 'reduce',
   },
   webServer: {
-    command: 'npm run preview -- --port 4173 --strictPort',
-    url: 'http://localhost:4173/mixo-k9/',
+    command: `npm run preview -- --port ${PORT} --strictPort`,
+    url: `http://localhost:${PORT}/mixo-k9/`,
     reuseExistingServer: !process.env.CI,
   },
   projects: [

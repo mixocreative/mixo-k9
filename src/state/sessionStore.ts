@@ -25,7 +25,12 @@ export interface SessionState {
   moves: readonly MoveLine[];
   /** The last autosave could not be written (quota, private mode): the status chip says so until one succeeds. */
   autosaveFailed: boolean;
+  /** The last view key pressed (Front, Side…): the viewport turns its camera there. A new object each press, so the same view can be asked for twice. */
+  viewAsk: { view: ViewName } | null;
 }
+
+/** A named look at the dog: from its front, its left side, its back, or from above. */
+export type ViewName = 'front' | 'side' | 'back' | 'top';
 
 export const useSession = create<SessionState>(() => ({
   stage: 'boot',
@@ -33,4 +38,10 @@ export const useSession = create<SessionState>(() => ({
   openGates: import.meta.env.DEV ? ['devBuild'] : [],
   moves: [],
   autosaveFailed: false,
+  viewAsk: null,
 }));
+
+/** A view key was pressed. Not a stage move: the stage, and the person's work, stay as they are. */
+export function askView(view: ViewName): void {
+  useSession.setState({ viewAsk: { view } });
+}

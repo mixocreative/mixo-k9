@@ -14,7 +14,8 @@ import { t } from '../ui/locale';
 import { PrimaryKey } from '../ui/PrimaryKey';
 import { Wordmark } from '../ui/Wordmark';
 import { BreedPanel } from './BreedPanel';
-import { ColourPanel } from './ColourPanel';
+import { ColourPanel } from './colour/ColourPanel';
+import { PaintPanel } from './colour/PaintPanel';
 import { ExportResultPanel } from './ExportResultPanel';
 import { ExportRunningPanel } from './ExportRunningPanel';
 import { ExportSetupPanel } from './ExportSetupPanel';
@@ -31,6 +32,7 @@ const PANELS: Partial<Record<StageId, ComponentType>> = {
   'breed': BreedPanel,
   'fit': FitPanel,
   'colour': ColourPanel,
+  'colour.paint': PaintPanel,
   'pose': PosePanel,
   'export.setup': ExportSetupPanel,
   'export.running': ExportRunningPanel,

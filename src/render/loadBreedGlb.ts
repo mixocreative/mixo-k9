@@ -22,6 +22,8 @@ export interface LoadedBreed {
   joints: Map<string, TransformNode>;
   /** Trap: the bounds of the authored rest shape. Babylon does not refresh them for a pose or a morph. */
   boundsM: BoundsM;
+  /** The body's colours as last painted (r, g, b, a per vertex), kept so a brush dab rewrites only its own vertices. */
+  rgba: Float32Array | null;
   dispose(): void;
 }
 
@@ -64,6 +66,7 @@ export async function loadBreedGlb(scene: Scene, source: string | ArrayBuffer): 
     morphTargets,
     joints,
     boundsM: { min: [min.x, min.y, min.z], max: [max.x, max.y, max.z] },
+    rgba: null,
     dispose: () => root.dispose(false, true),
   };
 }

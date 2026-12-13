@@ -5,7 +5,7 @@ import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import type { ArcRotateCameraPointersInput } from '@babylonjs/core/Cameras/Inputs/arcRotateCameraPointersInput';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import { clampTargetM, frameBounds, LOWER_BETA_RAD, UPPER_BETA_RAD, type BoundsM } from './frameCamera';
+import { clampTargetM, CLOSE_UP_M, frameBounds, LOWER_BETA_RAD, UPPER_BETA_RAD, zoomAtPoint, type BoundsM, type CameraFrame } from './frameCamera';
 
 // The first look: three-quarters from the front, a little above the back.
 const START_ALPHA_RAD = Math.PI / 2 + 0.7;
@@ -20,6 +20,10 @@ export interface OrbitCamera {
    * the whole dog in view; without it (a resize) the person's own view is kept and only clamped.
    */
   frame(bounds: BoundsM, move: boolean): void;
+  /** Zooms by `factor` (under 1 is in), at a point on the dog if one is given: the rule is zoomAtPoint's (frameCamera.ts). */
+  zoomAt(factor: number, pointM: [number, number, number] | null): void;
+  /** Ends a close-up: the orbit is about the dog's middle again, no nearer than its own limit. Does nothing if there was none. */
+  endCloseUp(): void;
 }
 
 /** Input: the scene. Output: the camera, already listening to the scene's canvas. Side effects: pointer and wheel listeners on the canvas. */
@@ -39,6 +43,7 @@ export function createOrbitCamera(scene: Scene): OrbitCamera {
   // Panning moves the target; every frame it is put back inside the dog's box and above the floor (the why is
   // on clampTargetM).
   let panBounds: BoundsM | null = null;
+  let framed: CameraFrame | null = null;
   scene.onBeforeRenderObservable.add(() => {
     camera.target.fromArray(clampTargetM([camera.target.x, camera.target.y, camera.target.z], panBounds));
   });
@@ -48,7 +53,9 @@ export function createOrbitCamera(scene: Scene): OrbitCamera {
     frame(bounds, move) {
       const aspect = scene.getEngine().getAspectRatio(camera);
       const frame = frameBounds(bounds, camera.fov, aspect);
-      camera.lowerRadiusLimit = frame.lowerRadiusM;
+      framed = frame;
+      // Trap: a close-up in progress (zoomAt) keeps its own nearer limit through a resize or a finer mesh arriving.
+      if (!(camera.lowerRadiusLimit === CLOSE_UP_M && !move)) camera.lowerRadiusLimit = frame.lowerRadiusM;
       camera.upperRadiusLimit = frame.upperRadiusM;
       panBounds = bounds;
       camera.panningSensibility = frame.panPxPerM;
@@ -59,6 +66,22 @@ export function createOrbitCamera(scene: Scene): OrbitCamera {
       camera.alpha = START_ALPHA_RAD;
       camera.beta = START_BETA_RAD;
       camera.radius = frame.radiusM;
+    },
+    zoomAt(factor, pointM) {
+      if (!framed) return;
+      const next = zoomAtPoint({ targetM: camera.target.asArray() as [number, number, number], radiusM: camera.radius }, factor, pointM, framed);
+      // Babylon holds the distance above lowerRadiusLimit every frame: the close-up lowers it, and zooming back
+      // out past the orbit's own limit restores it.
+      if (factor < 1 && pointM) camera.lowerRadiusLimit = CLOSE_UP_M;
+      else if (next.radiusM >= framed.lowerRadiusM) camera.lowerRadiusLimit = framed.lowerRadiusM;
+      camera.target.fromArray(next.targetM);
+      camera.radius = next.radiusM;
+    },
+    endCloseUp() {
+      if (!framed || camera.lowerRadiusLimit !== CLOSE_UP_M) return;
+      camera.lowerRadiusLimit = framed.lowerRadiusM;
+      camera.target.fromArray(framed.targetM);
+      camera.radius = Math.max(camera.radius, framed.lowerRadiusM);
     },
   };
 }
