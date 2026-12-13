@@ -130,11 +130,6 @@
       "exclusiveMinimum": 0,
       "$comment": "The master rig's chain length the solid is sized for: scale = the breed's fitted chain length / this."
     },
-    "lengthRatio": {
-      "type": "number",
-      "exclusiveMinimum": 0,
-      "$comment": "The part's own length / the chain length."
-    },
     "cageQuads": {
       "type": "integer",
       "minimum": 1,

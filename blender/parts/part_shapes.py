@@ -12,12 +12,15 @@ How a part is made: sweep() lofts one closed tube through a row of keys, root to
 "face" is the way the inner side of the leather (or the top of the tail) looks; the width runs
 across it. A fold (rose, button) is the path turning while `face` turns with it.
 
-What sweep() returns is a CAGE, not the solid: a low-poly, all-quad mesh (a ring of 8 or 12 points
-per loop, a loop every centimetre or two, four- or six-quad caps) that a person can edit by hand.
-make_parts.py puts a Subdivision Surface modifier (level 2) on it; the catalogue's GLB is that
-subdivided surface. Trap: subdivision pulls a surface INSIDE its cage, so every section is typed
-at its finished size and sweep() fattens the cage ring to make up for it. Thickness is therefore
-measured on the subdivided solid, in make_parts.py, never on the cage.
+What sweep() returns is a SEED CAGE, not the solid: a low-poly, all-quad mesh (a ring of 8 or 12
+points per loop, a loop every centimetre or two, four- or six-quad caps) that a person can edit by
+hand. `make_parts.py --seed` puts it in parts.blend once, with a Subdivision Surface modifier
+(level 2). From then on THE CAGE IN parts.blend IS THE PART: a person edits it there, and the
+export reads it there. Trap: changing a number in this file changes nothing that ships until that
+part is seeded again with --force, which throws away any hand edit of its cage.
+Trap: subdivision pulls a surface INSIDE its cage, so every section is typed at its finished size
+and sweep() fattens the cage ring to make up for it. Thickness is therefore measured on the
+subdivided solid, in make_parts.py, never on the cage.
 
 The first key of every part is the COLLAR: it sits behind the root, inside the skull or the rump,
 and is as fat as the root. It is what a union overlaps, so no gap opens on a breed whose head or
@@ -36,7 +39,7 @@ Known rough edges (drafts, not sculpts):
 
 import numpy as np
 
-BLADE = 0.011                               # half thickness of the plume's feather blade, at the cage
+BLADE = 0.013                               # half thickness of the plume's feather blade, at the cage
 QUADS = (100, 600)                          # a cage a person can edit: no fewer, no more
 
 
@@ -52,13 +55,13 @@ def chain_weights(t, bones):
     return np.clip(1 - np.abs(x - (np.arange(bones) + 0.5)), 0, 1)
 
 
-def sweep(keys, chain_length, length=None, loops=14, ring=8, n=2.5):
-    """Keys -> (cage verts, cage quads, t, probes, length).
+def sweep(keys, chain_length, length=None, loops=14, ring=8, n=6.0):
+    """Keys -> (cage verts, cage quads, t).
+    n: how square the section is. 2 is an ellipse (tails). Ears take 6, a rounded slab: an ellipse
+       of leather thins all the way to its rim, and most of the sheet would be under print thickness.
     t: per cage vertex, how far along the chain it sits (0 root .. 1 tip), what the skin weights
        read. A part longer than the chain is spread over the whole chain; a shorter one (bob) stays
        on the first bones, so a far tail bone never swings a stub about a pivot it is nowhere near.
-    probes: per loop from the root on (the tip loop left out: a tip rounds to nothing), the rows
-       (centre xyz, face xyz, wide xyz, blade depth) make_parts.py casts rays from to measure walls.
     length: the root-to-tip length as a share of the chain; None keeps the typed positions.
     Trap: `length` scales positions only. Scaling the section with it would thin the leather."""
     keys = np.array(keys, dtype=float)
@@ -106,9 +109,7 @@ def sweep(keys, chain_length, length=None, loops=14, ring=8, n=2.5):
     part_length = arc[-1] + reach
     station_t = np.clip(arc / max(part_length, chain_length), 0, 1)
     t = np.concatenate([np.repeat(station_t, ring), [0.0, station_t[-1]]])
-    depth = np.where(blade > 1e-6, under * 0.6, 0.0)
-    probes = np.column_stack([p, face, wide, depth])[root:-1]
-    return verts, faces, t, probes, part_length
+    return verts, faces, t
 
 
 # ----------------------------------------------------------------------------------------
@@ -124,8 +125,8 @@ EARS = {
               K((0.000, 0.000, 0.000), 0.038, 0.014, _FRONT, 0.30),
               K((0.004, -0.003, 0.030), 0.036, 0.009, _FRONT, 0.50),
               K((0.009, -0.006, 0.062), 0.028, 0.0065, _FRONT, 0.50),
-              K((0.013, -0.009, 0.090), 0.017, 0.0055, _FRONT, 0.35),
-              K((0.016, -0.011, 0.110), 0.008, 0.005, _FRONT, 0.20)]),
+              K((0.013, -0.009, 0.090), 0.017, 0.0068, _FRONT, 0.35),
+              K((0.016, -0.011, 0.110), 0.008, 0.0065, _FRONT, 0.20)]),
     # Hanging ears lie ON the cheek: 20 mm out from the root is half sunk into a Labrador's cheek, so
     # the union has a clear step to cut and no paper-thin gap behind the leather. Trap: an ear whose
     # outer side is level with the skin gives a ragged, near-coplanar union.
@@ -135,19 +136,19 @@ EARS = {
               K((0.000, 0.000, 0.000), 0.027, 0.010, (-0.2, 0, -1)),
               K((0.012, -0.002, -0.005), 0.033, 0.008, (-0.6, 0, -0.8), 0.05),   # the fold over the top
               K((0.019, -0.006, -0.022), 0.038, 0.0065, (-1, 0, -0.2), 0.10),
-              K((0.021, -0.011, -0.048), 0.038, 0.0055, _IN, 0.10),
-              K((0.021, -0.017, -0.078), 0.030, 0.005, _IN, 0.08),
-              K((0.020, -0.022, -0.102), 0.017, 0.005, _IN, 0.04),
-              K((0.019, -0.024, -0.113), 0.008, 0.005, _IN)]),
+              K((0.021, -0.011, -0.048), 0.038, 0.0068, _IN, 0.10),
+              K((0.021, -0.017, -0.078), 0.030, 0.0065, _IN, 0.08),
+              K((0.020, -0.022, -0.102), 0.017, 0.0065, _IN, 0.04),
+              K((0.019, -0.024, -0.113), 0.008, 0.0065, _IN)]),
     "ear-rose": dict(
         title="Rose ears", like="Greyhound, Whippet, Pit Bull", length=0.85,
         keys=[K((-0.008, 0.000, -0.018), 0.022, 0.013, (0.6, -0.8, 0)),
               K((0.000, 0.000, 0.000), 0.023, 0.011, (0.6, -0.8, 0), 0.30),
               K((0.006, 0.005, 0.015), 0.024, 0.008, (0.7, -0.7, 0.1), 0.45),
               K((0.012, 0.018, 0.022), 0.023, 0.0065, (0.85, -0.4, 0.3), 0.50),  # folds back, burr showing
-              K((0.017, 0.038, 0.016), 0.021, 0.0055, (0.9, -0.2, 0.35), 0.45),
-              K((0.020, 0.058, 0.000), 0.015, 0.005, (0.9, -0.15, 0.35), 0.30),
-              K((0.021, 0.072, -0.016), 0.007, 0.005, (0.9, -0.1, 0.35), 0.10)]),
+              K((0.017, 0.038, 0.016), 0.021, 0.0068, (0.9, -0.2, 0.35), 0.45),
+              K((0.020, 0.058, 0.000), 0.015, 0.0065, (0.9, -0.15, 0.35), 0.30),
+              K((0.021, 0.072, -0.016), 0.007, 0.0065, (0.9, -0.1, 0.35), 0.10)]),
     "ear-button": dict(
         title="Button ears", like="Jack Russell, Fox Terrier, Pug", length=0.85,
         keys=[K((-0.008, 0.006, -0.022), 0.024, 0.014, (0.4, -0.9, 0)),
@@ -155,19 +156,19 @@ EARS = {
               K((0.004, -0.003, 0.020), 0.025, 0.009, (0.4, -0.9, -0.1), 0.25),
               K((0.008, -0.011, 0.034), 0.026, 0.007, (0.3, -0.5, -0.8), 0.15),
               K((0.012, -0.026, 0.038), 0.025, 0.006, (0, 0.1, -1), 0.10),       # the fold: flap tips forward
-              K((0.016, -0.042, 0.028), 0.022, 0.0055, (-0.1, 0.6, -0.8), 0.10),
-              K((0.019, -0.055, 0.011), 0.015, 0.005, (-0.15, 0.75, -0.65), 0.05),
-              K((0.021, -0.064, -0.004), 0.007, 0.005, (-0.15, 0.8, -0.6))]),
+              K((0.016, -0.042, 0.028), 0.022, 0.0068, (-0.1, 0.6, -0.8), 0.10),
+              K((0.019, -0.055, 0.011), 0.015, 0.0065, (-0.15, 0.75, -0.65), 0.05),
+              K((0.021, -0.064, -0.004), 0.007, 0.0065, (-0.15, 0.8, -0.6))]),
     "ear-pendant": dict(
         title="Long pendant ears", like="Cocker Spaniel, Beagle, Basset", length=1.55, loops=16,
         keys=[K((-0.016, 0.002, 0.008), 0.024, 0.012, (0.3, 0, -1)),
               K((0.000, 0.000, 0.000), 0.027, 0.010, (-0.3, 0, -1)),
               K((0.011, 0.000, -0.008), 0.033, 0.008, (-0.7, 0, -0.7), 0.05),
               K((0.018, -0.004, -0.036), 0.041, 0.0065, _IN, 0.10),
-              K((0.020, -0.010, -0.082), 0.047, 0.0055, _IN, 0.10),
-              K((0.020, -0.016, -0.126), 0.047, 0.0055, _IN, 0.08),
-              K((0.019, -0.020, -0.158), 0.036, 0.005, _IN, 0.04),
-              K((0.018, -0.022, -0.176), 0.018, 0.005, _IN)]),
+              K((0.020, -0.010, -0.082), 0.047, 0.0068, _IN, 0.10),
+              K((0.020, -0.016, -0.126), 0.047, 0.0068, _IN, 0.08),
+              K((0.019, -0.020, -0.158), 0.036, 0.0065, _IN, 0.04),
+              K((0.018, -0.022, -0.176), 0.018, 0.0065, _IN)]),
 }
 
 
@@ -229,15 +230,14 @@ _SWEEP_ARGS = ("length", "loops", "ring", "n")
 
 
 def build(part_id, chain_length):
-    """A part's cage in its root's frame: (verts, quads, t, probes, length / chain length)."""
+    """A part's seed cage in its root's frame: (verts, quads, t)."""
     spec = PARTS[part_id]
-    verts, faces, t, probes, part_length = sweep(spec["keys"], chain_length, **{k: spec[k] for k in _SWEEP_ARGS if k in spec})
-    return verts, faces, t, probes, part_length / chain_length
+    return sweep(spec["keys"], chain_length, **{k: spec[k] for k in _SWEEP_ARGS if k in spec})
 
 
 if __name__ == "__main__":   # python part_shapes.py
     for part_id, spec in PARTS.items():
-        verts, faces, t, probes, ratio = build(part_id, 0.114 if spec["kind"] == "ear" else 0.352)
+        verts, faces, t = build(part_id, 0.114 if spec["kind"] == "ear" else 0.352)
         edges = {}
         for face in faces:
             for a, b in zip(face, face[1:] + face[:1]):
@@ -247,7 +247,7 @@ if __name__ == "__main__":   # python part_shapes.py
         assert QUADS[0] <= len(faces) <= QUADS[1], f"{part_id} has {len(faces)} quads"
         assert np.isfinite(verts).all(), part_id
         assert t.min() == 0 and 0 < t.max() <= 1, part_id
-        print(f"{part_id:12s} cage {len(faces):3d} quads, {len(verts):3d} verts   length {ratio:.2f} of the chain")
+        print(f"{part_id:12s} cage {len(faces):3d} quads, {len(verts):3d} verts")
     w = chain_weights(np.array([0, 0.5, 1.0]), 5)
     assert np.allclose(w.sum(axis=1), 1) and w[0, 0] == 1 and w[2, 4] == 1 and w[1, 2] == 1
     print("part_shapes: ok")

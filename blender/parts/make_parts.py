@@ -1,21 +1,27 @@
 """
 MAKE PARTS - the swappable ear and tail parts (D-PARTS-1) as catalogue items. Blender 5.2, headless.
-The shapes are in part_shapes.py (read that to change a part); this file is the Blender side:
-cage, Subdivision Surface, skin to the master rig's chain, GLB, item JSON, renders, and the checks.
 
-Build everything (parts.blend, catalogue/ears|tails/<id>/1.glb + 1.json + 1.png, renders/,
-parts.report.json):
+parts.blend IS THE SOURCE: one collection per part, each a low-poly all-quad CAGE with two live
+modifiers, Armature then Subdivision Surface (level 2). A person edits a part by opening
+parts.blend, moving the cage's vertices (or adding a loop), saving, and running the export.
+
+Export (the default): reads the cages AS THEY ARE in parts.blend, subdivides and skins them, runs
+the checks, and writes catalogue/ears|tails/<id>/1.glb + 1.json + 1.png, renders/ and
+parts.report.json. It never writes parts.blend.
   "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup \
-      --python blender/parts/make_parts.py
-Look only (renders and the report into a folder; nothing else is written):
-  ... --python blender/parts/make_parts.py -- --look C:/some/folder [--only ear-rose,tail-plume]
-Exits non-zero if any part, or any Labrador + part voxel union, is not one closed solid.
+      --python blender/parts/make_parts.py [-- --only ear-rose,tail-plume]
+Look only (renders and the report into a folder; nothing in the repo is written):
+  ... --python blender/parts/make_parts.py -- --look C:/some/folder [--only ...]
+Exits non-zero if a cage is missing, is not all quads, has an unskinned vertex, is under print
+thickness, or if the part or its Labrador + part voxel union is not one closed solid. A part that
+fails is still rendered (to look at) but its catalogue files are left as they were.
 
-parts.blend is the file a person edits: one collection per part, each a low-poly all-quad CAGE
-with two live modifiers, Armature then Subdivision Surface (level 2). Trap: this script rebuilds
-parts.blend from part_shapes.py, so a hand edit of a cage is lost on the next run. To keep one,
-export that part from Blender by hand (glTF, Apply Modifiers on) and take it out of PARTS, or type
-the edit back into its keys.
+Seed: makes a cage from part_shapes.py ONLY for a part parts.blend does not have yet.
+  ... --python blender/parts/make_parts.py -- --seed [--force ear-rose,tail-plume]
+Trap: --force rebuilds the named cages from part_shapes.py and THROWS AWAY any hand edit of them
+(it prints which). Without --force, seeding never touches a cage that exists.
+Trap: a cage's vertex groups are its skin. A vertex added by hand needs weights on the chain's
+bones (Blender's loop cut and subdivide interpolate them; a vertex made from nothing has none).
 
 What a part file is (the contract the app will read):
   - 1.glb: the SUBDIVIDED cage, one mesh in the MASTER rig's space (metres; glTF +Y up, facing +Z),
@@ -148,29 +154,20 @@ def mesh_from(name, verts, faces):
     return mesh
 
 
-def thinnest_wall(solid, probes):
-    """The thinnest wall of the subdivided solid, metres: through the leather (or the tail) at each
-    loop's middle, across its width, and across the feather blade where there is one. A ray that
-    finds no wall means the probe is outside the solid: that reads as 0 and fails the part."""
+def thinnest_wall(solid):
+    """The thinnest wall of the subdivided solid, metres: from every vertex, straight in, to the
+    other side. No knowledge of how the cage was made, so it holds for a hand-edited one."""
     tree = BVHTree.FromPolygons([v.co for v in solid.vertices], [p.vertices for p in solid.polygons])
-    through = lambda at, way: sum(tree.ray_cast(Vector(at), Vector(way) * sign)[3] or 0 for sign in (1, -1))
-    walls = []
-    for row in probes:
-        centre, face, wide, depth = row[:3], row[3:6], row[6:9], row[9]
-        walls += [through(centre, face), through(centre, wide)]
-        if depth:
-            walls.append(through(centre - face * depth, wide))
-    return min(walls)
+    return min(tree.ray_cast(v.co - v.normal * 1e-4, -v.normal)[3] or 0 for v in solid.vertices)
 
 
-def make_part(part_id):
-    """The part in the master rig's space: the editable cage (Armature, then Subdivision Surface)
-    in its own collection with its armature of chain bones, and `solid`, the subdivided mesh."""
+def seed_cage(part_id):
+    """A new cage from part_shapes.py, in its own collection, in the master rig's space: the mesh,
+    its armature of chain bones, its skin, then Armature and Subdivision Surface, both live."""
     kind = shapes.PARTS[part_id]["kind"]
     bones = KINDS[kind]["chain"]
     joints = master_chain(kind)
-    length = chain_length(joints)
-    local, quads, t, probes, ratio = shapes.build(part_id, length)
+    local, quads, t = shapes.build(part_id, chain_length(joints))
     home = bpy.data.collections.new(part_id)
     bpy.context.scene.collection.children.link(home)
     obj = bpy.data.objects.new(part_id, mesh_from(part_id, local + np.array(joints[0]), quads))
@@ -195,13 +192,61 @@ def make_part(part_id):
     obj.modifiers.new("Armature", "ARMATURE").object = rig
     smooth = obj.modifiers.new("Subdivision", "SUBSURF")    # after the armature, so a posed cage is still smoothed
     smooth.levels = smooth.render_levels = SUBDIVISION
-    rig.hide_render = obj.hide_render = True
+
+
+def seed(force):
+    """parts.blend gains a cage for every part it lacks; only the parts named in `force` are rebuilt."""
+    if os.path.exists(BLEND):
+        bpy.ops.wm.open_mainfile(filepath=BLEND)
+    else:
+        for obj in list(bpy.data.objects):          # factory cube, light, camera
+            bpy.data.objects.remove(obj)
+        units = bpy.context.scene.unit_settings
+        units.system, units.scale_length, units.length_unit = "METRIC", 1.0, "MILLIMETERS"   # D-UNIT-1
+    made, rebuilt = [], []
+    for part_id in shapes.PARTS:
+        home = bpy.data.collections.get(part_id)
+        if home and part_id not in force:
+            continue
+        if home:
+            for obj in list(home.objects):
+                data = obj.data
+                bpy.data.objects.remove(obj)
+                (bpy.data.meshes if isinstance(data, bpy.types.Mesh) else bpy.data.armatures).remove(data)
+            bpy.data.collections.remove(home)
+        seed_cage(part_id)
+        (rebuilt if home else made).append(part_id)
+    if made or rebuilt:                                      # nothing to add: the file is not rewritten
+        bpy.context.preferences.filepaths.save_version = 0      # no parts.blend1 beside it
+        bpy.ops.wm.save_as_mainfile(filepath=BLEND, compress=True)
+    print(json.dumps({"k9": "parts-seed", "made": made, "rebuiltDiscardingEdits": rebuilt,
+                      "kept": [p for p in shapes.PARTS if p not in made + rebuilt]}))
+    return True
+
+
+def read_part(part_id):
+    """A part as it is in parts.blend: the cage, its rig, the subdivided `solid`, and what is wrong
+    with the cage in plain words (nothing, for a cage that can ship)."""
+    kind = shapes.PARTS[part_id]["kind"]
+    obj, rig = bpy.data.objects.get(part_id), bpy.data.objects.get(part_id + "_rig")
+    if not obj or not rig:
+        raise k9.K9Error(f"parts.blend has no cage '{part_id}' with its '{part_id}_rig': run --seed")
+    joints = master_chain(kind)
+    groups = {obj.vertex_groups[b].index for b in KINDS[kind]["chain"] if b in obj.vertex_groups}
+    loose = sum(1 for v in obj.data.vertices if abs(sum(g.weight for g in v.groups if g.group in groups) - 1) > 0.01)
+    faults = []
+    if any(len(p.vertices) != 4 for p in obj.data.polygons):
+        faults.append("the cage is not all quads")
+    if loose:
+        faults.append(f"{loose} cage vertices are not fully weighted to the chain's bones")
+    if [(m.type, getattr(m, "levels", None)) for m in obj.modifiers] != [("ARMATURE", None), ("SUBSURF", SUBDIVISION)]:
+        faults.append(f"modifiers must be Armature then Subdivision Surface level {SUBDIVISION}")
+    obj.hide_render = rig.hide_render = True
     solid = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    solid.name = part_id + "_solid"
-    co = np.array([v.co for v in solid.vertices])
-    return dict(id=part_id, kind=kind, obj=obj, rig=rig, solid=solid, verts=co, faces=[list(p.vertices) for p in solid.polygons],
-                joints=joints, cageQuads=len(quads), lengthReferenceM=round(length, 4), lengthRatio=round(ratio, 2),
-                minThicknessM=round(thinnest_wall(solid, probes + np.array([*joints[0], *[0] * 7])), 4))
+    return dict(id=part_id, kind=kind, obj=obj, rig=rig, solid=solid, verts=np.array([v.co for v in solid.vertices]),
+                faces=[list(p.vertices) for p in solid.polygons], joints=joints, cageFaults=faults,
+                cageQuads=len(obj.data.polygons), lengthReferenceM=round(chain_length(joints), 4),
+                minThicknessM=round(thinnest_wall(solid), 4))
 
 
 def coat_material():
@@ -256,7 +301,7 @@ def export_item(part, wall_mm):
         "like": spec["like"],
         "chain": kind["chain"], "attachBone": kind["chain"][0], "sides": kind["sides"],
         "hides": kind["hides"],
-        "lengthReferenceM": part["lengthReferenceM"], "lengthRatio": part["lengthRatio"],
+        "lengthReferenceM": part["lengthReferenceM"],
         "cageQuads": part["cageQuads"], "triangles": triangles, "minThicknessM": part["minThicknessM"],
         "printNote": (f"Thinnest wall {part['minThicknessM'] * 1000:.1f} mm at master scale: {wall_mm:.2f} mm on a "
                       f"{PRINT_TALL_MM} mm-tall draft Labrador (a printer needs about {PRINT_WALL_MM} mm). "
@@ -410,17 +455,15 @@ def composite(part, body, rig):
 
 # ----------------------------------------------------------------------------------------
 def main(args):
+    if "--seed" in args:
+        return seed(args[args.index("--force") + 1].split(",") if "--force" in args else [])
     look = args[args.index("--look") + 1] if "--look" in args else None
     only = args[args.index("--only") + 1].split(",") if "--only" in args else list(shapes.PARTS)
     renders = look or RENDERS
-    units = bpy.context.scene.unit_settings
-    units.system, units.scale_length, units.length_unit = "METRIC", 1.0, "MILLIMETERS"   # D-UNIT-1
-    for obj in list(bpy.data.objects):          # factory cube, light, camera
-        bpy.data.objects.remove(obj)
-    parts = [make_part(part_id) for part_id in only]
-    if not look:
-        bpy.context.preferences.filepaths.save_version = 0      # no parts.blend1 beside it
-        bpy.ops.wm.save_as_mainfile(filepath=BLEND, compress=True)   # the cages only: saved before the studio and the dog come in
+    if not os.path.exists(BLEND):
+        raise k9.K9Error("no parts.blend: run --seed once")
+    bpy.ops.wm.open_mainfile(filepath=BLEND)    # read only: nothing below saves it
+    parts = [read_part(part_id) for part_id in only]
     studio = ph.studio()
     # Cycles, not the placeholder's EEVEE: EEVEE speckles thin leather that sits in shadow.
     scene = bpy.context.scene
@@ -430,23 +473,27 @@ def main(args):
     rows = []
     for part in parts:
         part_id = part["id"]
-        row = {"id": part_id, "kind": part["kind"], **{k: part[k] for k in ("cageQuads", "lengthReferenceM", "lengthRatio", "minThicknessM")}}
+        row = {"id": part_id, "kind": part["kind"], **{k: part[k] for k in ("cageQuads", "cageFaults", "lengthReferenceM", "minThicknessM")}}
         row["part"] = solid_report(part["solid"])
         scale = chain_length(dog_chain(rig, part["kind"], "L")) / part["lengthReferenceM"]
         row["wallMmAt100mmLabrador"] = round(part["minThicknessM"] * scale * PRINT_TALL_MM / tall, 2)
-        folder = None if look else export_item(part, row["wallMmAt100mmLabrador"])
-        render_part(part, renders, studio, folder and os.path.join(folder, "1.png"))
         dog, (row["labradorWithoutOwn"], row["unionExact"], row["unionVoxel"]) = composite(part, body, rig)
+        # unionExact is reported, not required: the exact boolean leaves open edges where a hanging
+        # ear lies nearly level with the cheek, and the draft dog itself is made by the voxel union.
+        row["ok"] = (not part["cageFaults"] and row["part"]["watertight"] and row["part"]["selfHits"] == 0
+                     and row["unionVoxel"]["watertight"] and row["wallMmAt100mmLabrador"] >= PRINT_WALL_MM)
+        folder = export_item(part, row["wallMmAt100mmLabrador"]) if row["ok"] and not look else None   # a failed part never reaches the catalogue
+        render_part(part, renders, studio, folder and os.path.join(folder, "1.png"))
         show_only([dog])
         for view in KINDS[part["kind"]]["views"]:
             render(view, renders, "_" + part_id, studio)
         bpy.data.objects.remove(dog)
-        # unionExact is reported, not required: the exact boolean leaves open edges where a hanging
-        # ear lies nearly level with the cheek, and the draft dog itself is made by the voxel union.
-        row["ok"] = (row["part"]["watertight"] and row["part"]["selfHits"] == 0 and row["unionVoxel"]["watertight"]
-                     and row["wallMmAt100mmLabrador"] >= PRINT_WALL_MM)
         rows.append(row)
         print(json.dumps({"k9": "part", **row}))
+    if not look and os.path.exists(REPORT):     # an --only run keeps the other parts' rows
+        with open(REPORT, encoding="utf-8") as file:
+            kept = [r for r in json.load(file)["parts"] if r["id"] in shapes.PARTS and r["id"] not in only]
+        rows = sorted(kept + rows, key=lambda r: list(shapes.PARTS).index(r["id"]))
     report = {"k9": "parts", "blender": bpy.app.version_string, "ok": all(r["ok"] for r in rows), "parts": rows}
     os.makedirs(renders, exist_ok=True)
     with open(os.path.join(look, "parts.report.json") if look else REPORT, "w", encoding="utf-8", newline="\n") as file:

@@ -30,8 +30,8 @@ closed one-piece surface on the floor; `npm run test:slow` exports each at every
 darker features (nose, eyes) and its lighter belly (`src/engine/colour/mixCoatColour.ts`).
 
 **An ear or tail part (D-PARTS-1)** is three files: `<version>.json`, its solid `<version>.glb` and a thumbnail
-`<version>.png`. They are written by `blender/parts/make_parts.py`, never by hand; the shape is edited in
-`blender/parts/part_shapes.py` (or the cage in `blender/parts/parts.blend`). The solid is one closed mesh in the
+`<version>.png`. They are written by `blender/parts/make_parts.py`, never by hand. The shape is the part's cage in
+`blender/parts/parts.blend`: edit it there, run the export (`blender/README.md`). The solid is one closed mesh in the
 master rig's space, its root at the head of `attachBone`, skinned to joints named as `chain`; an ear is the left
 ear and the right one is its mirror in X. `lengthReferenceM` is the master chain length it was sized for, so a
 breed scales it by its own fitted chain length over that. `hides` names the breed's own sculpted ear or tail skin
