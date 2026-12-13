@@ -548,7 +548,7 @@
         "spine.02",
         "upper_arm.L"
       ],
-      "marginMm": 97.4,
+      "marginMm": 83.2,
       "freeStanding": true,
       "missing": [],
       "gapMm": {
@@ -565,7 +565,7 @@
         "belly": 2.9,
         "right side": 2.9,
         "back": 2.9,
-        "head": 3.5,
+        "head": 2.9,
         "tail": 166.9
       }
     },

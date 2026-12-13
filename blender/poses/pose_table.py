@@ -150,11 +150,14 @@ POSES = [
     dict(id="lie-curled", en="Curled up asleep", zh="蜷縮睡覺", ja="丸まって寝る",
          touches=["forearms", "chest", "hocks", "head"],
          note="Curled to its left, nose toward the tail.",
+         # Trap: a loose curl on purpose. With the spine bent 70 degrees the skin inside the bend folds into
+         # itself, and hand paint on the back lands a few facets off in the rebuilt export
+         # (tests/slow/colour-export.slow.ts fails). Tighten it when the breed's skin holds the bend.
          bones={**LIE,
-                "spine.02": (0, 18, 0), "spine.03": (0, 20, 0), "spine.04": (0, 20, 0),
-                "neck.01": (69, 35, 0), "neck.02": (25, 35, 0), "head": (-20, 25, 0),
-                "tail.01": (0, -35, 0), "tail.02": (0, -30, 0), "tail.03": (0, -30, 0),
-                "tail.04": (0, -25, 0), "tail.05": (0, -25, 0), "spine.01": (0, 12, 0)}),
+                "spine.02": (0, 10, 0), "spine.03": (0, 12, 0), "spine.04": (0, 12, 0),
+                "neck.01": (43.9, 35, 0), "neck.02": (45, 30, 0), "head": (-20, 20, 0),
+                "tail.01": (0, -30, 0), "tail.02": (0, -25, 0), "tail.03": (0, -30, 0),
+                "tail.04": (0, -25, 0), "tail.05": (0, -25, 0), "spine.01": (0, 6, 0)}),
     dict(id="belly-up", en="Belly up", zh="翻肚", ja="へそ天",
          touches=["back", "head"],
          note="Rolled over on its back.",
