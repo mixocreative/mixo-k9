@@ -41,7 +41,8 @@ export default defineConfig({
   worker: { format: 'es' },
   test: {
     // Trap: guard fixtures under tests/guards/*.bad/ hold deliberately broken code; never collect tests from them.
-    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+    // `npm run test:slow` runs only the slow files and `npm test` never does: npm names the running script.
+    include: process.env.npm_lifecycle_event === 'test:slow' ? ['tests/slow/**/*.slow.ts'] : ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     exclude: ['**/node_modules/**', 'tests/guards/*.bad/**'],
   },
 });

@@ -19,6 +19,7 @@ const origin = read('git remote get-url origin');
 // The same checks a CI run would do. Any failure throws and stops the deploy before anything is pushed.
 run('npm run build');
 run('npm test');
+run('npm run test:slow'); // every pose at every fit corner, exported: too slow for every push, not for a release
 run('npm run guard');
 run('npm run walk');
 

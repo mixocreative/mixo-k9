@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | `build-catalogue-index.mjs` | `gen:catalogue` (runs before dev, build and test) | writes `catalogue/index.json` from the catalogue folders |
 | `make-wordmark.mjs` | `gen:wordmark` | writes `public/wordmark.svg` |
-| `deploy.mjs` | `deploy` | build, test, guard, walk, then pushes `dist/` to `gh-pages` (D-CI-1) |
+| `deploy.mjs` | `deploy` | build, test, test:slow, guard, walk, then pushes `dist/` to `gh-pages` (D-CI-1) |
 | `k9/package.ts` | `package:breed` | turns a Blender export folder into a breed package and makes it live in `breeds.json` |
 | `k9/hashTopology.ts` | | `topologyRevision`: the byte recipe of spec §08, and nothing else |
 | `k9/checkCompatibleRevision.ts` | | the rule that lets a new revision replace the live one under the same breed id |
