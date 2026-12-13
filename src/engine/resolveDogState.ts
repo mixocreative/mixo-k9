@@ -1,0 +1,33 @@
+// Resolves what the dog looks like right now: fit weights and a pose in, posed vertices and what drives the
+// viewport out. The one path both the preview and the export take (R17), so they cannot disagree.
+import type { MeshData } from '../contracts/meshData';
+import { evaluateGeometry, findLowestY } from './evaluateGeometry';
+import { composePose, type PoseDocument } from './pose/composePose';
+import { solveSkeleton } from './pose/solveSkeleton';
+
+export interface DogState {
+  morphWeights: number[];
+  /** 4 per joint (xyzw), in the parent's frame: set on the viewport's bones. */
+  localRotations: Float32Array;
+  /** How far the whole dog is raised (or lowered, negative) so its lowest point rests on the floor. */
+  liftM: number;
+  /** The posed, morphed, lifted vertices of `mesh`, metres. */
+  positions: Float32Array;
+}
+
+/**
+ * Input: a mesh, one weight per morph of that mesh, and a pose document (null = rest).
+ * Output: the resolved state. No side effects.
+ * Paw contact (spec §03, the smallest version): the posed dog is moved straight up or down until its lowest
+ * VERTEX is where the rest dog's lowest vertex was, so a sitting dog sits on the floor and a long-legged one
+ * does not sink into it. Skin, not bone origins: a lying dog rests on its belly.
+ * Trap: the floor is measured on the same mesh that is shown or exported. Preview and detail each find their
+ * own; reusing the preview's lift for the detail mesh leaves the print a fraction of a millimetre off the floor.
+ */
+export function resolveDogState(mesh: MeshData, morphWeights: number[], pose: PoseDocument | null): DogState {
+  const { localRotations, skinMatrices } = solveSkeleton(mesh.skeleton, composePose(pose));
+  const positions = evaluateGeometry(mesh, { morphWeights, skinMatrices, liftM: 0 });
+  const liftM = findLowestY(mesh.positions) - findLowestY(positions);
+  for (let at = 1; at < positions.length; at += 3) positions[at] += liftM;
+  return { morphWeights, localRotations, liftM, positions };
+}
