@@ -6,7 +6,8 @@ Contracts are in [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md) (§NN)
 the first usable editor for one breed. A breed loads from `breeds/breeds.json`; Fit, Colour, Pose and Export
 work; Export runs in a worker and says Printable or Failed; a project saves, opens and autosaves. A dog whose
 pose folds it into itself (sit, lie, play bow) is rebuilt as one solid and exports Printable (DECISIONS
-D-SELF-2). What Gate B still lacks is under "The editor: assumptions and debt" below. Gate 0 results:
+D-SELF-2). The Fit step swaps the ears and the tail for catalogue parts, which pose with the dog and are
+unioned into the export (D-PARTS-1, D-PARTS-2). What Gate B still lacks is under "The editor: assumptions and debt" below. Gate 0 results:
 [calibration/gate-0-report.md](calibration/gate-0-report.md); what the rebuild costs:
 [calibration/resolve-report.md](calibration/resolve-report.md). Large files and their next cut:
 [SIZE-DEBT.md](SIZE-DEBT.md).
@@ -31,15 +32,16 @@ npm run test:slow  # every pose at every fit corner through the whole export; ab
 ```
 
 `npm run test:slow` (`tests/slow/`) is not part of `npm test`: each row rebuilds a folded dog, which takes
-seconds. Run it after a change to the export, the poses, the fit or a breed; `npm run deploy` always does.
+seconds. `parts-export.slow.ts` exports every ear and tail part on a standing dog, and an erect ear with a
+curled tail in every pose. Run it after a change to the export, the poses, the fit or a breed; `npm run deploy` always does.
 
 `npm run walk` needs the browsers once: `npx playwright install chromium webkit`. It serves `dist/` with
 `vite preview` and runs `tests/walk/` in four projects: Chromium and WebKit, each at 1280×800 and at 390×844 as a
 touch phone. The stage walk presses every key of every shipped stage and counts its checks against
 `tests/stage-walk.count.json`; if you add or remove a stage or key, the count changes and you update that file
 in the same commit. `tests/walk/editor.spec.ts` is the editor end to end: fit, pose, a real export of a standing
-dog and of a sitting one (the rebuild, and the only test that loads the Manifold WASM in a browser), the
-download, save, reload and open.
+dog and of a sitting one (the rebuild, and the only test that loads the Manifold WASM in a browser), of a dog
+with swapped ears and tail, the download, save, reload and open.
 
 `npm run guard` ends with `commits-check`, which builds every commit not yet on `origin/main` in a scratch
 worktree: slow before a push of many commits, instant after it.
@@ -67,7 +69,7 @@ current stage id and every `data-ui` name on screen.
 | --- | --- | --- |
 | `boot` | stage | waits; moves on to `breed` |
 | `breed` | stage | picks a breed |
-| `fit` | stage | sets proportions, shapes, shoulder height |
+| `fit` | stage | sets proportions, ears and tail ("Breed's own" or a catalogue part), shoulder height |
 | `coat` | stage | coat settings; exists only for a breed with a procedural coat |
 | `colour` / `colour.paint` | stage / mode | colours and markings / "Paint patches" |
 | `collar` | stage | collar and tag |
@@ -95,11 +97,12 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | `src/engine/pose/` | `composePose` (pose document → bone turns), `solveSkeleton` (turns → joint matrices), `rigControls` (the four sliders) | `solveSkeleton.ts` (the frame a turn is written in) |
 | `src/engine/fit/` | `applyFit` (slider list from shape keys, values → morph weights), `measureShoulderHeight` | `applyFit.ts` |
 | `src/engine/colour/` | `mixCoatColour` (base colour, lightness, lighter belly → vertex colours) | `mixCoatColour.ts` |
+| `src/engine/parts/` | the swapped ear and tail parts (D-PARTS-2): `fitPart` (a part onto a breed, and its pose), `cutOwnSkin` (the breed's own ear or tail off its skin), `joinParts` (both, for one dog) | `joinParts.ts` |
 | `src/engine/export/` | scale, STL and 3MF writers, the solid checks, the rebuild of a folded dog as one solid, the label, and `runExportPipeline` that runs them in order | `README.md`, then `runExportPipeline.ts` |
 | `src/contracts/` | the types that cross a boundary: `MeshData`, `ExportSnapshot`, the worker protocol (spec §08A) | `exportProtocol.ts` |
 | `src/assets/` | `loadBreedPackage` (index, manifest and files, each hash-checked), `readBreedMesh` (GLB → `MeshData`), schema checks | `loadBreedPackage.ts` |
 | `src/catalogue/` | loading content; `shippedCatalogue.ts` is the catalogue bundled with the build | `loadCatalogue.ts` |
-| `src/state/` | stores and what runs on them: `projectStore` (the dog, changed only by its commands), `breedStore`, `sessionStore`, `exportJob`, `projectFile`, `autosave`, `startApp` | `projectStore.ts` |
+| `src/state/` | stores and what runs on them: `projectStore` (the dog, changed only by its commands), `breedStore`, `sessionStore`, `exportJob`, `projectFile`, `autosave`, `startApp`, `chosenParts` (the solids of the parts a project wears) | `projectStore.ts` |
 | `src/worker/` | `exportWorker.ts`: one export job off the page's thread | `exportWorker.ts` |
 | `src/stages/` | stages, moves, the shell | `README.md`, then `registry.ts` |
 | `src/render/` | the Babylon side: the 3D viewport, and `syncDog.ts` that keeps it the same as the project | `README.md`, then `renderScene.ts` |
@@ -119,6 +122,8 @@ Not there yet: `goldens/`, and the `check` and `release` commands of `tools/k9/`
 `applyPreset`, `setControl`, `setBaseColour`, `setExportSettings`). `src/render/syncDog.ts` hears the store,
 calls `resolveDogState` on the preview mesh and hands the result to the scene. Export freezes the same project
 into an `ExportSnapshot`; the worker calls `resolveDogState` on the detail mesh. One function, two meshes (R17).
+Swapped parts take the same road: `prepareParts` and `poseParts` (`src/engine/parts/joinParts.ts`) run on the
+preview mesh for the screen and on the detail mesh for the file.
 
 ## Glossary
 
@@ -145,6 +150,8 @@ One word per thing, the same on screen, in code and in docs. Engine words never 
 | rebuilt (at 0.32 mm) | `resolveSelfIntersection`, `rebuiltVoxelMm` | the dog folded into itself, so the export made one solid of it on a grid; detail finer than the grid is gone |
 | voxel | `voxelMm`, `SDF_MAX_VOXELS_*` | the spacing of that grid: a share of the dog's size set by the device's budget, not a fixed size |
 | warning | `ValidationReport.warnings` | a profile minimum not met; shown beside the label, never changes it |
+| part | an `ear` or `tail` catalogue item; `Project.parts`, `setPart` | a swappable ear or tail: a closed solid that replaces the breed's own |
+| Breed's own | no entry for that kind in `Project.parts` | the ear or tail sculpted on the breed, not swapped |
 | item, kind | `CatalogueItem`, `CatalogueKind` | one piece of content (a pose, a colour…) and which sort it is |
 | breed package | `breeds/<id>/<rev12>/` | one built, immutable breed |
 | compatible revision | `checkCompatibleRevision` | a new build of a breed that may replace the live one: same triangles, nothing removed, landmarks where they were |
@@ -171,8 +178,9 @@ ownership"; add a row here when a store is built.
 | current stage, open dialog | `sessionStore`, written only by `goTo` | no | page load |
 | move log | `sessionStore` | no | page load; keeps the last `MOVE_LOG_MAX` |
 | open gates | `sessionStore` | no | page load (nothing opens `proceduralCoat` yet: no breed has such a coat) |
-| breed and its revisions, fit, colour, pose, export settings | `projectStore`, written only by its commands | the project file (Save); autosave in `localStorage` (`mixok9-autosave-v1`) after every change | New, Open |
+| breed and its revisions, fit, parts, colour, pose, export settings | `projectStore`, written only by its commands | the project file (Save); autosave in `localStorage` (`mixok9-autosave-v1`) after every change | New, Open |
 | the breed list, the loaded package, its preview mesh | `breedStore` | no (the browser's HTTP cache keeps the files) | page load; replaced when another breed loads |
+| the solids of the parts a project wears | `chosenParts` (a cache by `id@version`) | no | page load |
 | export job: phase, progress, the last result and its file | `exportJob` | no | the next export; Cancel drops the job and keeps the last result |
 | "autosave failed" notice | `sessionStore.autosaveFailed` | no | the next autosave that succeeds |
 | camera view, the dog on show | the `Viewport` of `src/render/renderScene.ts`, outside React | no | page load; not by a stage move |
@@ -218,7 +226,9 @@ For the test breed: edit `breeds/_fixture/<rev12>/manifest.json`, then rename th
 characters of the file's sha256 (`tests/unit/catalogue-extension.test.ts` prints the mismatch).
 
 **Add a catalogue item:** one file, `catalogue/<kind folder>/<id>/<version>.json` (`catalogue/README.md`). A
-pose or a coat colour appears in its step with no code change; `npm test` evaluates every pose on every breed.
+pose, a coat colour, an ear or a tail part appears in its step with no code change; `npm test` evaluates every
+pose on every breed, and `npm run test:slow` exports every part on every breed. A part is written by
+`blender/parts/make_parts.py`, not by hand (`catalogue/README.md`).
 
 **Add a fit slider:** nothing in `src/`. Package a breed whose GLB has the shape keys `fit.<name>.min` and
 `fit.<name>.max` (`listFitControls` finds the pair); add its word to `src/ui/locale.ts` as
@@ -312,6 +322,33 @@ The first wiring of Gate B. Each is a choice to confirm or change, or a piece no
     field. **The default print size is a body height of 80 mm**, standing in for O-SIZE's "80 mm shoulder height".
 15. **On a phone the dog is drawn in the part of the view the sheet leaves free** (`setCoveredBottom`); the
     canvas itself still fills everything under the header.
+
+## Ear and tail parts: assumptions and debt
+
+How a part is put on a dog is DECISIONS D-PARTS-2; the code is `src/engine/parts/`. Each is a choice to confirm
+or change, or a piece not built, with its next step.
+
+1. **The breed's own ear or tail is found by skin weights**, not by the `region.ear-own.*` and
+   `region.tail-own` masks a part's `hides` names: no package ships them (`regions` is empty, a GLB carries no
+   vertex group but the bones'). Next step: when a package carries the masks, read them in `findOwnSkin`.
+2. **A dog with a part is always rebuilt**, standing too: 5 to 7 s on the phone budget and about 20 s on the
+   desktop's for the draft Labrador, and it loses detail finer than the voxel like any rebuilt dog (item 1 of
+   the editor's list). Next step: an exact union for a dog that does not otherwise fold, if the wait matters.
+3. **The cut is capped with a flat fan**, whether or not the part's collar covers it. A part smaller than the
+   hole would leave the cap showing as a flat patch. Nothing measures the cover; look at each new part on each
+   new breed.
+4. **A part is sized by chain length joint to joint**, without the last bone's own length (a GLB has no bone
+   tails), so `lengthReferenceM` is not read. On the first draft Labrador an ear came out about a tenth larger
+   than in `blender/parts/renders/`.
+5. **Fit moves a part but does not resize it**: it is carried by the average shift of the skin it replaces
+   (the fitted joints do not exist yet, item 5 of the editor's list). `npm run test:slow` exports a dog with
+   parts at the default fit and with every slider at each end, not at each slider's end alone.
+6. **The print scale ignores the parts** (D-SCALE-1): an 80 mm dog with erect ears is about 92 mm tall.
+7. **A part is one colour on screen**, the coat's at the skin it replaces; it has no belly or markings.
+8. **The parts' `zh-Hant` and `ja` names live in the catalogue files and were added by hand**;
+   `make_parts.py` writes only `en`, so its next export drops them (`catalogue/README.md`).
+9. **The Pose sliders' ends with a part are not exported by any test** (Tail at 1 with a curled tail can
+   push the tail into the back; the rebuild unions that too, but no test says so).
 
 ## Export engine: assumptions and debt
 

@@ -12,7 +12,8 @@
 - Code never names an item: the `catalogue-ids` guard fails on an id in `src/`.
 
 Shipped so far: four body poses (`stand`, `sit`, `lie`, `play-bow`), five coat colours (`coat-*`), five ear
-parts (`ear-*`) and five tail parts (`tail-*`). The parts are files only: no screen lists them yet.
+parts (`ear-*`) and five tail parts (`tail-*`). The Fit step lists the parts a breed has the bones for, as
+its Ears and Tail rows (`src/stages/FitPanel.tsx`); a new part appears there with no code change.
 
 **Writing a pose.** `pose.overrides.<bone>.fkDelta` is that bone's turn from rest as a quaternion `[x, y, z, w]`
 **in the model's axes at rest** (+X across to the dog's left, +Y up, +Z forward), not in the bone's own axes,
@@ -37,6 +38,15 @@ ear and the right one is its mirror in X. `lengthReferenceM` is the master chain
 breed scales it by its own fitted chain length over that. `hides` names the breed's own sculpted ear or tail skin
 the part replaces. `needs.bones` is what lists it for a breed today; `needs.chains` says the same in the rig's
 words for when breeds declare chains.
+
+What the app reads of a part today (`src/engine/parts/`, DECISIONS D-PARTS-2): the GLB (its mesh, its joints'
+names and rest places, its weights), `sides`, `solid`, `thumbnail`, `needs.bones` and `name`. Not yet read:
+`hides` (no package ships the `*-own` masks, so the breed's own ear or tail is found by its skin weights) and
+`lengthReferenceM` (it counts the last bone to its tip, which a GLB does not carry; both chains are measured
+joint to joint instead). `name` has `zh-Hant` and `ja` beside `en`.
+
+Trap: the `zh-Hant` and `ja` names were added to the files by hand. `make_parts.py` writes `name.en` only, so
+its next export drops them until its part table carries all three.
 
 Trap: an id is checked against every string in `src/` (the `catalogue-ids` guard), so a part called `button` or
 `drop` would fail the build on the first `"button"` in a component. That is why parts are `ear-*` and `tail-*`.
