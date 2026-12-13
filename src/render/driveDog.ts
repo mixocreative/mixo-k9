@@ -47,3 +47,12 @@ export function paintDog(dog: LoadedBreed, rgb: Float32Array): void {
   for (let vertex = 0; vertex < rgb.length / 3; vertex++) rgba.set(rgb.subarray(vertex * 3, vertex * 3 + 3), vertex * 4);
   dog.body.setVerticesData(VertexBuffer.ColorKind, rgba, true, 4);
 }
+
+/**
+ * Input: the triangles the body is drawn with, as vertex numbers in the GLB's vertex order: the mesh's own, or
+ * those left when a swapped part hides the breed's own ear or tail (src/engine/parts/cutOwnSkin.ts).
+ * Side effect: replaces the body's index buffer. The vertices, their skin and their morphs are untouched.
+ */
+export function cutBody(dog: LoadedBreed, indices: Uint32Array): void {
+  dog.body?.setIndices(indices, null);
+}

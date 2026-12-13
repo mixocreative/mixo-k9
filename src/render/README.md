@@ -10,7 +10,8 @@ Start here: `renderScene.ts` (`startViewport(canvas)`: the one way in), then `fr
 | createOrbitCamera.ts | the orbit camera and its pointer rules (spec §04A) |
 | frameCamera.ts | pure: framing distance, zoom and pan limits, the pixel-ratio cap. Unit-tested |
 | loadBreedGlb.ts | loads a GLB (URL or bytes) at real size; hands back the joints and morph targets by name, the body, the bounds; zeroes every morph weight |
-| driveDog.ts | puts an evaluated dog on the loaded one: morph weights, joint rotations, the floor lift; paints the vertex colours |
+| driveDog.ts | puts an evaluated dog on the loaded one: morph weights, joint rotations, the floor lift; paints the vertex colours; `cutBody` swaps the body's triangles when a part hides its own ear or tail |
+| showParts.ts | draws the swapped ear and tail parts, already posed by the engine, as one plain mesh in the coat's material |
 | syncDog.ts | hears the breed and project stores and keeps the scene the same as the project; the only file here that reads a store |
 | roleColors.ts | reads a palette role (CSS variable) for the scene; the only door for a colour |
 | probeWebgl.ts | `?probe=webgl`: one Babylon frame, for the walk and for a person on a new device |
@@ -18,12 +19,14 @@ Start here: `renderScene.ts` (`startViewport(canvas)`: the one way in), then `fr
 **How it hangs together.** `Shell.tsx` draws `<ViewportCanvas />` inside `main.viewport`, which stays the same
 element for every stage, so the scene is made once and a move never rebuilds it. `ViewportCanvas` imports
 `renderScene.ts` dynamically (its own chunk, after the first paint) and calls `startViewport(canvas)`, which
-returns a `Viewport`: `loadBreedGlb(source)`, `driveDog(drive)`, `paintDog(rgb)`, `setCoveredBottom(share)`,
+returns a `Viewport`: `loadBreedGlb(source)`, `driveDog(drive)`, `paintDog(rgb)`, `cutBody(indices)`,
+`showParts(shape, rgb)`, `setCoveredBottom(share)`,
 `frameDog()`, `dispose()`.
 
 **Who poses the dog.** Not Babylon. `syncDog.ts` calls the engine's `resolveDogState` (the function the export
 worker also calls) on the preview mesh, and `driveDog` copies its answer onto the loaded GLB: a weight per morph
-target, a rotation per joint, one lift for the root. Babylon then skins on the GPU. The numbers on screen and
+target, a rotation per joint, one lift for the root. Babylon then skins on the GPU. Swapped ear and tail parts are the exception: the engine poses them on the CPU
+(`src/engine/parts/`, a part turns about its own joints, not the breed's) and `showParts` only draws the result. The numbers on screen and
 in the file come from one place (R17); nothing in this folder decides a pose.
 
 **Pointer rules** (spec §04A): one finger or a left drag orbits; a pinch or the wheel zooms; two fingers pan.

@@ -6,9 +6,10 @@ import { Viewport as CameraViewport } from '@babylonjs/core/Maths/math.viewport'
 import { Scene } from '@babylonjs/core/scene';
 import { buildStudio } from './buildStudio';
 import { createOrbitCamera } from './createOrbitCamera';
-import { driveDog, paintDog, type DogDrive } from './driveDog';
+import { cutBody, driveDog, paintDog, type DogDrive } from './driveDog';
 import { capPixelRatio, DRAW_AFTER_CHANGE_MS } from './frameCamera';
 import { loadBreedGlb, type LoadedBreed } from './loadBreedGlb';
+import { showParts, type PartsOnShow, type PartsShape } from './showParts';
 
 export interface Viewport {
   /** Replaces the dog on show with this GLB (a URL or its bytes), at real size, and frames it. Rejects if it cannot load. */
@@ -17,6 +18,13 @@ export interface Viewport {
   driveDog(drive: DogDrive): void;
   /** Colours the dog on show: r, g, b per vertex, linear light. Does nothing with no dog. */
   paintDog(rgb: Float32Array): void;
+  /** Draws the body with these triangles (its own, or those left once a swapped part hides its own ear or tail). */
+  cutBody(indices: Uint32Array): void;
+  /**
+   * Shows the swapped ear and tail parts, already posed by the engine (metres, in the dog's space), in one
+   * colour (r, g, b, linear light); null takes them away. Does nothing with no dog.
+   */
+  showParts(shape: PartsShape | null, rgb: readonly number[]): void;
   /**
    * Says how much of the canvas, from the bottom up (0…1), is under the controls sheet. The dog is then drawn
    * and framed in the part that is left, while the canvas itself still fills the whole view.
@@ -41,6 +49,7 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
   const studio = buildStudio(scene);
   const orbit = createOrbitCamera(scene);
   let dog: LoadedBreed | null = null;
+  let parts: PartsOnShow | null = null;
 
   let wake = () => {}; // set below, with the render loop; fitCanvas runs once before it exists
   const fitCanvas = () => {
@@ -73,6 +82,7 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
     async loadBreedGlb(source) {
       const loaded = await loadBreedGlb(scene, source);
       dog?.dispose();
+      parts = showParts(scene, parts, null, null, []); // the parts were fitted to the dog that just left
       dog = loaded;
       studio.placeShadow(loaded.boundsM);
       orbit.frame(loaded.boundsM, true);
@@ -85,6 +95,14 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
     },
     paintDog(rgb) {
       if (dog) paintDog(dog, rgb);
+      wake();
+    },
+    cutBody(indices) {
+      if (dog) cutBody(dog, indices);
+      wake();
+    },
+    showParts(shape, rgb) {
+      parts = showParts(scene, parts, dog?.body ?? null, shape, rgb);
       wake();
     },
     setCoveredBottom(share) {
