@@ -11,7 +11,7 @@ repo root that breaks the rule; `guards.test.ts` runs the guard on it and expect
 | import-scan | `src/engine/` imports no React or Babylon; `src/stages/` imports no Babylon | §11 |
 | colour-literals | no colour literal or inline style in `src/ui/`, `src/stages/`, `src/render/` | §04A |
 | skill-pins | files copied from the skills hash-match `vendor/skill-pins.json` | §04A |
-| schema-check | schemas compile; every fixture in `tests/fixtures/<name>/` validates; every schema has a fixture | §08 |
+| schema-check | schemas compile; every fixture in `tests/fixtures/<name>/` validates; every schema has a fixture; every `breeds/**/manifest.json` and `breeds/breeds.json` validates | §08 |
 | one-primary | the primary class lives in one component, drawn in one place | §04A |
 | palette-roles | `palette.css` sets every colour role | §04A |
 | catalogue-ids | no catalogue item id or breed id as a string in `src/` outside tests | §01 |
