@@ -55,13 +55,14 @@ async function buildExportSnapshot(): Promise<ExportSnapshot> {
   const weights = resolveMorphWeights(names, project.fit);
   return {
     appVersion: APP_VERSION,
-    breed: { id: loaded.breed.id, assetRevision: loaded.breed.assetRevision },
+    breed: { id: loaded.breed.id, assetRevision: loaded.breed.assetRevision, topologyRevision: loaded.breed.manifest.topologyRevision },
     // structuredClone: the snapshot must not share objects with the store, or it would not be a snapshot.
     fit: structuredClone(project.fit),
     morphWeights: Object.fromEntries(names.map((name, i) => [name, weights[i]])),
     parts: (await loadChosenParts(project.parts)).map(({ ref, sides, glb }) => ({ ref, sides, glb })),
     pose: structuredClone(project.pose),
-    colour: structuredClone(project.colour),
+    // The paint layer is never changed in place (a stroke commits a new one), so it is shared, not copied.
+    colour: { ...project.colour },
     export: structuredClone(project.export),
     detailGlb: await fetchPackageFile(loaded.breed, DETAIL_FILE),
   };

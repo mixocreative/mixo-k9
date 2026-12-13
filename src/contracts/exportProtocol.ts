@@ -7,8 +7,8 @@ import type { ExportSnapshot } from './exportSnapshot';
 /** Bump when a message changes shape. Page and worker ship in one build, so a mismatch is a stale cached chunk. */
 export const EXPORT_PROTOCOL_VERSION = 3;
 
-/** The steps the person sees named while they wait, in order. `rebuild` happens only for a dog that folds into itself. */
-export type ExportPhase = 'read' | 'shape' | 'write' | 'check' | 'rebuild';
+/** The steps the person sees named while they wait, in order. `rebuild` happens only for a dog that folds into itself, `colour` only for a full-colour file. */
+export type ExportPhase = 'read' | 'shape' | 'write' | 'check' | 'rebuild' | 'colour';
 
 export interface ExportFile { path: string; mediaType: string; sha256: string; bytes: ArrayBuffer }
 
@@ -25,6 +25,8 @@ export interface ExportReport {
    * one solid on a grid of this spacing (spec §07 "Posed self-intersection"): detail finer than this is gone.
    */
   rebuiltVoxelMm: number | null;
+  /** The file carries the coat's colours (Full colour, as 3MF or GLB). False for a shape-only file. */
+  coloured: boolean;
 }
 
 interface Envelope { protocolVersion: number; jobId: number }

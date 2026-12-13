@@ -2,6 +2,8 @@
 // Autosave stores the same text, so there is one format to migrate.
 import { validateSchema } from '../assets/validateSchema';
 import type { ExportFormat, PrintProfile } from '../contracts/exportSnapshot';
+import type { CoatPattern } from '../engine/colour/composeCoat';
+import { decodePaint, encodePaint, type SavedPaint } from '../engine/colour/paintLayer';
 import { DEFAULT_TARGET_HEIGHT_MM, PROJECT_MAX_BYTES } from '../engine/limits';
 import type { PoseDocument } from '../engine/pose/composePose';
 import { makeProject, type Project, type ProjectBreed } from './projectStore';
@@ -21,7 +23,7 @@ interface ProjectFile {
   appVersion: string;
   breed: ProjectBreed;
   fit?: { proportions?: Record<string, number>; parts?: Record<string, string> };
-  colour?: { baseHex?: string | null; base?: string | null; lightness?: number; lighterBelly?: boolean };
+  colour?: { baseHex?: string | null; base?: string | null; lightness?: number; lighterBelly?: boolean; pattern?: CoatPattern | null; paint?: SavedPaint | null };
   pose?: PoseDocument;
   export?: { printProfile?: PrintProfile; format?: ExportFormat; ratio?: number; targetHeightMm?: number };
 }
@@ -39,7 +41,8 @@ export function writeProjectFile(project: Project & { breed: ProjectBreed }, app
     appVersion,
     breed: project.breed,
     fit: { proportions: project.fit, parts: project.parts },
-    colour: project.colour,
+    // The paint is packed (colour/paintLayer.ts: `k9-paint-1`); a file without `pattern` or `paint` is a dog without them.
+    colour: { ...project.colour, paint: project.colour.paint && encodePaint(project.colour.paint) },
     ...(project.pose && { pose: project.pose }),
     export: {
       ...(project.export.printProfile && { printProfile: project.export.printProfile }),
@@ -51,6 +54,15 @@ export function writeProjectFile(project: Project & { breed: ProjectBreed }, app
 }
 
 const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isHex = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/.test(value);
+
+/** A saved pattern, checked like a catalogue item's (its stencil reaches the engine), or null if it does not fit. */
+function readPattern(raw: unknown): CoatPattern | null {
+  const pattern = raw as Partial<CoatPattern> | null | undefined;
+  if (!pattern || typeof pattern.ref !== 'string' || validateSchema('catalogue-pattern.schema.json#/$defs/stencil', pattern.stencil)) return null;
+  const colours = Object.entries(pattern.colours ?? {}).filter((entry): entry is [string, string] => isHex(entry[1]));
+  return { ref: pattern.ref, stencil: pattern.stencil!, colours: Object.fromEntries(colours), seed: isNumber(pattern.seed) ? Math.trunc(pattern.seed) : 0 };
+}
 
 /**
  * Input: the text of a project file (untrusted). Output: the project, or the code of why not.
@@ -82,15 +94,17 @@ export function readProjectFile(text: string): { project: Project & { breed: Pro
       fit: Object.fromEntries(proportions),
       parts: Object.fromEntries(parts),
       colour: {
-        baseHex: typeof colour?.baseHex === 'string' && /^#[0-9a-f]{6}$/.test(colour.baseHex) ? colour.baseHex : null,
+        baseHex: isHex(colour?.baseHex) ? colour.baseHex : null,
         base: typeof colour?.base === 'string' ? colour.base : null,
         lightness: isNumber(colour?.lightness) ? colour.lightness : 0,
         lighterBelly: typeof colour?.lighterBelly === 'boolean' ? colour.lighterBelly : defaults.colour.lighterBelly,
+        pattern: readPattern(colour?.pattern),
+        paint: decodePaint(colour?.paint),
       },
       pose: file.pose ?? null,
       export: {
         printProfile: (['resin', 'fdm', 'fullColour'] as const).find((profile) => profile === saved?.printProfile) ?? null,
-        format: saved?.format === '3mf' ? '3mf' : 'stl',
+        format: (['3mf', 'glb'] as const).find((format) => format === saved?.format) ?? 'stl',
         size,
       },
     },

@@ -5,6 +5,7 @@
 import type { ExportPhase, ExportReport } from '../../contracts/exportProtocol';
 import type { ExportSnapshot } from '../../contracts/exportSnapshot';
 import type { MeshData } from '../../contracts/meshData';
+import { composeCoat } from '../colour/composeCoat';
 import { RESOLVE_ATTEMPTS, RESOLVE_RETRY_BUDGET, SDF_MAX_VOXELS_DESKTOP } from '../limits';
 import { poseParts, prepareParts, type ChosenPart } from '../parts/joinParts';
 import { resolveDogState } from '../resolveDogState';
@@ -12,14 +13,16 @@ import { decideExportLabel } from './decideExportLabel';
 import { readStl } from './readStl';
 import { resolveSelfIntersection } from './resolveSelfIntersection';
 import { resolvePrintScale, scaleToPrintMm } from './scale';
+import { transferColours } from './transferColour';
 import { joinMeshes, measureBounds, type TriangleMesh } from './triangleMesh';
 import { validateGeometry, type ValidationReport } from './validateGeometry';
+import { writeGlb } from './writeGlb';
 import { writeStl } from './writeStl';
 import { writeThreeMf } from './writeThreeMf';
 
 export interface ExportOutput {
   bytes: ArrayBuffer;
-  extension: 'stl' | '3mf';
+  extension: 'stl' | '3mf' | 'glb';
   mediaType: string;
   report: ExportReport;
 }
@@ -62,9 +65,11 @@ function needsRebuild(report: ValidationReport): boolean {
  * exactly what needsRebuild looks for; the rebuild's union is what makes them one solid (D-PARTS-2).
  * Trap: the scale is still fixed from the body alone, own ears and tail included (D-SCALE-1), so the same dog
  * is the same size whichever parts it wears; an erect ear then stands above the target height.
- * Not here yet, each a later step of §07: coat, collar and base (4, 5), the union (7), colour transfer (8),
- * profile warnings, the memory estimate before the rebuild. The print profile therefore changes nothing in
- * the file yet, and a rebuilt full-colour dog would be shape only (its vertices are new).
+ * Colour (step 8): with the Full colour profile, a 3MF or GLB carries the coat (base, pattern, paint), composed
+ * on the detail mesh by the function the viewport shows (composeCoat) and carried onto the vertices that are
+ * written by nearest surface point (transferColour.ts), rebuilt or not. STL is always shape only.
+ * Not here yet, each a later step of §07: coat geometry, collar and base (4, 5), the union (7), profile
+ * warnings, the memory estimate before the rebuild. Resin and FDM therefore differ in nothing in the file yet.
  */
 export async function runExportPipeline(
   mesh: MeshData,
@@ -107,11 +112,22 @@ export async function runExportPipeline(
   const { label, failing, warnings } = decideExportLabel(report);
   const { min, max } = report.bounds;
 
-  const asThreeMf = snapshot.export.format === '3mf';
+  const { format } = snapshot.export;
+  const coloured = snapshot.export.printProfile === 'fullColour' && format !== 'stl';
+  let rgb: Float32Array | null = null;
+  if (coloured) {
+    onPhase('colour');
+    // From the WHOLE body as posed, its own ears and tail included, before any rebuild: those are the vertices
+    // the coat was composed on. A swapped ear or tail has no coat of its own yet, so it takes the colour of the
+    // body nearest it, which at its root is the skin it grows from and further out is the ear or tail it replaced.
+    const bodyMm = scaleToPrintMm({ positions: state.positions, indices: mesh.indices }, scale);
+    rgb = transferColours(bodyMm, composeCoat(mesh, snapshot.colour, snapshot.breed.topologyRevision), reimported.positions);
+  }
+  const bytes = format === '3mf' ? writeThreeMf(reimported, rgb).buffer : format === 'glb' ? ((await writeGlb(reimported, rgb)).buffer as ArrayBuffer) : checked.stl;
   return {
-    bytes: asThreeMf ? writeThreeMf(reimported).buffer : checked.stl,
-    extension: asThreeMf ? '3mf' : 'stl',
-    mediaType: asThreeMf ? 'model/3mf' : 'model/stl',
-    report: { label, failing, warnings, sizeMm: [max[0] - min[0], max[1] - min[1], max[2] - min[2]], triangleCount: report.triangleCount, rebuiltVoxelMm },
+    bytes,
+    extension: format,
+    mediaType: { stl: 'model/stl', '3mf': 'model/3mf', glb: 'model/gltf-binary' }[format],
+    report: { label, failing, warnings, sizeMm: [max[0] - min[0], max[1] - min[1], max[2] - min[2]], triangleCount: report.triangleCount, rebuiltVoxelMm, coloured },
   };
 }

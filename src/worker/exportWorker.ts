@@ -8,7 +8,7 @@ import { setManifoldWasmUrl } from '../engine/export/loadManifold';
 import { runExportPipeline } from '../engine/export/runExportPipeline';
 import { SDF_MAX_VOXELS_DESKTOP, SDF_MAX_VOXELS_PHONE } from '../engine/limits';
 
-const PHASES: ExportPhase[] = ['read', 'shape', 'write', 'check', 'rebuild'];
+const PHASES: ExportPhase[] = ['read', 'shape', 'write', 'check', 'rebuild', 'colour'];
 
 // Trap: without this the Manifold loader asks for manifold.wasm beside this worker's chunk, where the build
 // never puts it; the rebuild of a sitting dog would fail in the browser and pass in every Node test.

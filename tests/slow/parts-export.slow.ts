@@ -44,11 +44,11 @@ describe.each(breeds)('%s', (id, entry) => {
     const started = performance.now();
     const { report } = await runExportPipeline(await detail, {
       appVersion: '0.0.0',
-      breed: { id, assetRevision: entry.live },
+      breed: { id, assetRevision: entry.live, topologyRevision: manifest.topologyRevision },
       fit,
       morphWeights: Object.fromEntries(shapeKeys.map((key, i) => [key, weights[i]])),
       pose,
-      colour: { baseHex: null, lightness: 0, lighterBelly: true },
+      colour: { baseHex: null, lightness: 0, lighterBelly: true, pattern: null, paint: null },
       export: { printProfile: 'resin', format: 'stl', size: { kind: 'target', dimension: 'height', mm: DEFAULT_TARGET_HEIGHT_MM } },
     }, undefined, maxVoxels, await Promise.all(parts.map(readPart)));
     console.log(`${name} | ${report.label} ${report.failing.join(' ')} | ${((performance.now() - started) / 1000).toFixed(1)} s | ${report.rebuiltVoxelMm?.toFixed(2)} mm | ${report.triangleCount} triangles | ${report.sizeMm.map((mm) => mm.toFixed(1)).join(' × ')} mm`);

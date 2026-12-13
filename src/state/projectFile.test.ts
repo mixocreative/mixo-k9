@@ -11,7 +11,7 @@ test('a saved project reads back as the same project', () => {
   const saved = project({
     fit: { 'fit.build': -0.4, 'fit.leg-length': 1 },
     parts: { ear: 'an-ear@1', tail: 'a-tail@2' },
-    colour: { baseHex: '#5a3a26', base: 'a-colour@1', lightness: 0.3, lighterBelly: false },
+    colour: { baseHex: '#5a3a26', base: 'a-colour@1', lightness: 0.3, lighterBelly: false, pattern: null, paint: null },
     pose: { schemaVersion: '0.1.0', rigVersion: '0.1.0', layers: ['a-pose@1'], controls: { headTurn: 0.5 }, overrides: { head: { fkDelta: [0, 0.087, 0, 0.996] } } },
     export: { printProfile: 'fdm', format: '3mf', size: { kind: 'ratio', oneTo: 12 } },
   });

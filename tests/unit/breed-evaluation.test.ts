@@ -55,11 +55,11 @@ describe.each(breeds)('%s', (id, entry) => {
     const mesh = await readGlb(`${dir}/detail.glb`);
     const { report } = await runExportPipeline(mesh, {
       appVersion: '0.0.0',
-      breed: { id, assetRevision: entry.live },
+      breed: { id, assetRevision: entry.live, topologyRevision: manifest.topologyRevision },
       fit: {},
       morphWeights: {},
       pose: null,
-      colour: { baseHex: null, lightness: 0, lighterBelly: true },
+      colour: { baseHex: null, lightness: 0, lighterBelly: true, pattern: null, paint: null },
       export: { printProfile: 'resin', format: 'stl', size: { kind: 'target', dimension: 'height', mm: DEFAULT_TARGET_HEIGHT_MM } },
     });
     expect(report.failing).toEqual([]);

@@ -37,11 +37,11 @@ describe.each(breeds)('%s', (id, entry) => {
     const started = performance.now();
     const { report } = await runExportPipeline(await detail, {
       appVersion: '0.0.0',
-      breed: { id, assetRevision: entry.live },
+      breed: { id, assetRevision: entry.live, topologyRevision: manifest.topologyRevision },
       fit,
       morphWeights: Object.fromEntries(shapeKeys.map((name, i) => [name, weights[i]])),
       pose,
-      colour: { baseHex: null, lightness: 0, lighterBelly: true },
+      colour: { baseHex: null, lightness: 0, lighterBelly: true, pattern: null, paint: null },
       export: { printProfile: 'resin', format: 'stl', size: { kind: 'target', dimension: 'height', mm: DEFAULT_TARGET_HEIGHT_MM } },
     }, undefined, maxVoxels);
     return { report, seconds: (performance.now() - started) / 1000 };

@@ -5,14 +5,15 @@
 // `commit` when it ships.
 import { create } from 'zustand';
 import type { ExportSettings } from '../contracts/exportSnapshot';
-import type { CoatColour } from '../engine/colour/mixCoatColour';
+import type { Coat, CoatPattern } from '../engine/colour/composeCoat';
+import type { PaintLayer } from '../engine/colour/paintLayer';
 import { DEFAULT_TARGET_HEIGHT_MM } from '../engine/limits';
 import type { PoseDocument } from '../engine/pose/composePose';
 
 /** The breed a project is on, with the revisions it was last saved against (spec §08 "Saved project"). */
 export interface ProjectBreed { id: string; assetRevision: string; topologyRevision: string; rigVersion: string; lookVersion: string }
 
-export interface ProjectColour extends CoatColour {
+export interface ProjectColour extends Coat {
   /** The catalogue swatch `baseHex` came from, as `id@version`, or null. The hex is what counts (spec §01 rule 5). */
   base: string | null;
 }
@@ -40,7 +41,7 @@ export function makeProject(): Project {
     breed: null,
     fit: {},
     parts: {},
-    colour: { baseHex: null, base: null, lightness: 0, lighterBelly: true },
+    colour: { baseHex: null, base: null, lightness: 0, lighterBelly: true, pattern: null, paint: null },
     pose: null,
     export: { printProfile: null, format: 'stl', size: { kind: 'target', dimension: 'height', mm: DEFAULT_TARGET_HEIGHT_MM } },
   };
@@ -74,6 +75,19 @@ export function setBaseColour(change: Partial<ProjectColour>): void {
   commit({ colour: { ...useProject.getState().colour, ...change } });
 }
 
+/** Puts a pattern on the coat (its stencil copied in, so a later edit of the catalogue never changes this dog), changes its colours or seed, or takes it off (null). The paint stays. */
+export function setPattern(pattern: CoatPattern | null): void {
+  setBaseColour({ pattern });
+}
+
+/**
+ * One finished stroke, undo or redo: the whole paint layer after it, or null for a bare coat (spec §08A
+ * `paintStroke`). The steps themselves are kept by src/state/paintStore.ts, not here: they are not saved.
+ */
+export function setPaint(paint: PaintLayer | null): void {
+  setBaseColour({ paint });
+}
+
 /**
  * Applies a body preset: its bone turns replace the pose's, and the sliders it sets take its values. Sliders
  * it does not set keep the person's (channel masks, spec §04: a layer overrides only what it owns).
@@ -101,5 +115,5 @@ export function openProject(project: Project): void {
 /** New: every choice back to its default, on the same breed. */
 export function newProject(): void {
   const { breed, colour } = useProject.getState();
-  useProject.setState({ ...makeProject(), breed, colour: { ...makeProject().colour, lighterBelly: colour.lighterBelly } }, true);
+  useProject.setState({ ...makeProject(), breed, colour: { ...makeProject().colour, lighterBelly: colour.lighterBelly } }, true); // pattern and paint go too
 }

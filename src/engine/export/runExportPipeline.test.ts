@@ -10,11 +10,11 @@ import { makeFoldedTube } from './testMeshes';
 type Snapshot = Omit<ExportSnapshot, 'detailGlb' | 'parts'>;
 const snapshot = (size: PrintSize, change: Partial<Snapshot> = {}): Snapshot => ({
   appVersion: '0.0.0',
-  breed: { id: 'test-rig', assetRevision: 'a'.repeat(64) },
+  breed: { id: 'test-rig', assetRevision: 'a'.repeat(64), topologyRevision: 'b'.repeat(64) },
   fit: {},
   morphWeights: {},
   pose: null,
-  colour: { baseHex: null, lightness: 0, lighterBelly: true },
+  colour: { baseHex: null, lightness: 0, lighterBelly: true, pattern: null, paint: null },
   export: { printProfile: 'resin', format: 'stl', size },
   ...change,
 });

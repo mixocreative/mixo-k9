@@ -32,6 +32,12 @@ export function ExportResultPanel() {
           <span className="value">{report.sizeMm.map((mm) => mm.toFixed(1)).join(' × ')} {t('unit.mm')}</span>
         </p>
       )}
+      {report && (
+        <p className="readout" data-ui="export.result.coloured" data-coloured={report.coloured}>
+          <span className="label">{t('result.coloured')}</span>
+          <span className="value">{t(report.coloured ? 'result.colouredYes' : 'result.colouredNo')}</span>
+        </p>
+      )}
       {report?.rebuiltVoxelMm != null && (
         <>
           <p className="readout" data-ui="export.result.rebuilt">

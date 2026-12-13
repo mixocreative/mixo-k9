@@ -6,8 +6,9 @@ import { setExportSettings, useProject } from '../state/projectStore';
 import { Key } from '../ui/Key';
 import { t, type StringKey } from '../ui/locale';
 
+// Choosing Full colour moves the file kind off STL, which cannot hold colour (below); the person can still choose STL after, for the shape alone.
 const PROFILES: [PrintProfile, StringKey][] = [['resin', 'profile.resin'], ['fdm', 'profile.fdm'], ['fullColour', 'profile.fullColour']];
-const FORMATS: [ExportFormat, StringKey][] = [['stl', 'format.stl'], ['3mf', 'format.3mf']];
+const FORMATS: [ExportFormat, StringKey][] = [['stl', 'format.stl'], ['3mf', 'format.3mf'], ['glb', 'format.glb']];
 /** The scale a person is offered first when they switch from a height to a ratio. */
 const DEFAULT_RATIO = 10;
 
@@ -23,7 +24,7 @@ export function ExportSetupPanel() {
       <p className="row-label">{t('export.printWith')}</p>
       <div className="choices">
         {PROFILES.map(([profile, label]) => (
-          <Key key={profile} ui={`export.setup.profile.${profile}`} className="choice-key" icon={settings.printProfile === profile ? 'done' : 'go'} label={t(label)} pressed={settings.printProfile === profile} onPress={() => setExportSettings({ printProfile: profile })} />
+          <Key key={profile} ui={`export.setup.profile.${profile}`} className="choice-key" icon={settings.printProfile === profile ? 'done' : 'go'} label={t(label)} pressed={settings.printProfile === profile} onPress={() => setExportSettings(profile === 'fullColour' && settings.format === 'stl' ? { printProfile: profile, format: '3mf' } : { printProfile: profile })} />
         ))}
       </div>
       {settings.printProfile === 'fullColour' && <p className="note">{t('export.fullColourNote')}</p>}
