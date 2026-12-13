@@ -73,6 +73,16 @@ Debt, written down:
 detail mesh, and the export makes its file from that same mesh, so a painted vertex on screen is the vertex in
 the file. Until the detail mesh arrives the dog wears its base colour only and cannot be painted.
 
+**One active tool** (`pointerTool.ts`). The viewport has ONE owner of the pointer at a time, set with
+`Viewport.setPointerTool(tool | null)`: null is Look (Babylon's own orbit), the brush is Paint, and any other
+tool that acts on the dog (Pose: joint handles, a paw drag) is a third `PointerTool`, not a second set of
+pointer listeners on the canvas. A tool gets rays, not events: `begin` returns true if the press landed on
+something of its own (then `move` and `end` are its), false to let the press turn the view; `cancel` when a
+second finger turns the press into a two-finger orbit; `probe` says where a zoom should close. Whoever owns
+the mode sets it and clears it: `syncCoat.ts` `giveBrush` does that for `colour.paint`, from the stage and
+`paintStore.look`. Trap: two callers setting tools would take the pointer from each other; a new mode needs
+its own stage (or mode) id so only one of them is ever active.
+
 **The brush** (`syncCoat.ts`, DECISIONS D-COLOUR-2). The ray under the pointer is Babylon's; everything after is
 the engine's, on the engine's own posed positions: `castRay` finds the triangle, the hit is carried to the REST
 mesh by its barycentric weights, `collectDab` walks the surface from there (never through the air to a nearby
