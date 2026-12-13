@@ -52,6 +52,10 @@ Adult male, mid-range of the breed standard (FCI standard unless noted; AKC wher
 
 These figures are recalled from the standards, not re-fetched during the run; check any value that matters before using it as a measurement.
 
+## Mesh stats
+
+All 22 cleaned meshes: 300,000 triangles (decimated from 350k-630k), one shell, 0 boundary and 0 non-manifold edges (watertight), about 7.2 MB each, withers at the table height, paws at Z=0, nose toward -Y. Per-generation numbers are in `raw/INDEX.md`. No breed failed; Yorkshire Terrier is the weakest (see its verdict).
+
 ## Known problems (all meshes)
 
 - Single side image: the far side, chest width and top view are guesses; bodies tend to be a little narrow and the tail sometimes curves sideways in the top view.

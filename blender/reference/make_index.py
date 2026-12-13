@@ -2,9 +2,9 @@
 Last row per file wins. Run after each batch: python make_index.py"""
 import json, os
 H = os.path.dirname(os.path.abspath(__file__))
-v = json.load(open(f"{H}/verdicts.json")) if os.path.exists(f"{H}/verdicts.json") else {}
+v = json.load(open(f"{H}/verdicts.json", encoding="utf-8")) if os.path.exists(f"{H}/verdicts.json") else {}
 rows = {}
-for line in open(f"{H}/raw/INDEX.rows"):
+for line in open(f"{H}/raw/INDEX.rows", encoding="utf-8"):
     cells = [c.strip() for c in line.strip().strip("|").split("|")]
     rows[cells[0]] = cells
 out = ["# Raw Hunyuan3D outputs", "",

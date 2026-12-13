@@ -10,3 +10,7 @@ Appended as breeds land. Format: breed - status - note.
 - dachshund, chihuahua, toy-poodle - done
 - pomeranian, shih-tzu - done, coat noisy (silhouette only)
 - beagle, corgi - done
+- border-collie, cocker-spaniel, boxer, great-dane - done
+- yorkshire-terrier - done but weak (the source image is tailless with a blunt face; the mesh follows it)
+- miniature-schnauzer, shiba-inu, bernese, maltese, greyhound - done
+- All 22 breeds: no FAILED. Renders re-made after a camera-crop fix (tall dogs).

@@ -10,5 +10,15 @@
  "hy2.0-pomeranian-seed1234.glb": "usable: fluff body, four short legs; coat is noisy lumps and the first renders crop the paws (camera bug, fixed); silhouette only. CHOSEN",
  "hy2.0-shih-tzu-seed1234.glb": "usable: four legs, face ok; the curled tail is a hollow loop and the coat is lumpy. CHOSEN",
  "hy2.0-beagle-seed1234.glb": "good: hound head, drop ears, tail up, four legs. CHOSEN",
- "hy2.0-corgi-seed1234.glb": "good: erect ears, long body, short legs, no tail (docked image). CHOSEN"
+ "hy2.0-corgi-seed1234.glb": "good: erect ears, long body, short legs, no tail (docked image). CHOSEN",
+ "hy2.0-border-collie-seed1234.glb": "good: semi-prick ears, feathered tail, four legs. CHOSEN",
+ "hy2.0-cocker-spaniel-seed1234.glb": "good: long ears, feathered legs, four legs. CHOSEN",
+ "hy2.0-boxer-seed1234.glb": "good: boxer muzzle, drop ears (image has natural ears), long tail (image). CHOSEN",
+ "hy2.0-great-dane-seed1234.glb": "good: tall, deep chest, four legs; front legs close together in the front view. CHOSEN",
+ "hy2.0-yorkshire-terrier-seed1234.glb": "weak but faithful to the image: the Codex image has no tail and a blunt face, so the mesh has no tail, a bulldog-like muzzle and a spiky topknot; needs a better image to improve. CHOSEN (no better try made)",
+ "hy2.0-miniature-schnauzer-seed1234.glb": "usable: four legs (thick, close together), folded ears are flat flaps, docked tail. CHOSEN",
+ "hy2.0-shiba-inu-seed1234.glb": "good: curled tail, erect ears, four legs; tail fur is lumpy. CHOSEN",
+ "hy2.0-bernese-seed1234.glb": "good: four legs, plume tail; coat lumpy. CHOSEN",
+ "hy2.0-maltese-seed1234.glb": "usable: four legs; tail is a hollow loop and the coat is lumpy. CHOSEN",
+ "hy2.0-greyhound-seed1234.glb": "good: narrow head, deep chest, tucked waist, four legs. CHOSEN"
 }

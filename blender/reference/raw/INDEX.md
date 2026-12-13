@@ -18,3 +18,13 @@ Size rule: the raw GLBs total well over 150 MB, so only the Labrador raw GLB is 
 | hy2.0-shih-tzu-seed1234.glb | 2.0 | shih-tzu.png | 1234 | 384 | 59.4 s | 726,532 | 13 MB | usable: four legs, face ok; the curled tail is a hollow loop and the coat is lumpy. CHOSEN |
 | hy2.0-beagle-seed1234.glb | 2.0 | beagle.png | 1234 | 384 | 62.0 s | 498,340 | 9 MB | good: hound head, drop ears, tail up, four legs. CHOSEN |
 | hy2.0-corgi-seed1234.glb | 2.0 | corgi.png | 1234 | 384 | 58.4 s | 519,948 | 9 MB | good: erect ears, long body, short legs, no tail (docked image). CHOSEN |
+| hy2.0-border-collie-seed1234.glb | 2.0 | border-collie.png | 1234 | 384 | 58.7 s | 435,226 | 8 MB | good: semi-prick ears, feathered tail, four legs. CHOSEN |
+| hy2.0-cocker-spaniel-seed1234.glb | 2.0 | cocker-spaniel.png | 1234 | 384 | 59.5 s | 432,016 | 8 MB | good: long ears, feathered legs, four legs. CHOSEN |
+| hy2.0-boxer-seed1234.glb | 2.0 | boxer.png | 1234 | 384 | 210.1 s | 347,136 | 6 MB | good: boxer muzzle, drop ears (image has natural ears), long tail (image). CHOSEN |
+| hy2.0-great-dane-seed1234.glb | 2.0 | great-dane.png | 1234 | 384 | 77.5 s | 424,152 | 8 MB | good: tall, deep chest, four legs; front legs close together in the front view. CHOSEN |
+| hy2.0-yorkshire-terrier-seed1234.glb | 2.0 | yorkshire-terrier.png | 1234 | 384 | 59.8 s | 504,780 | 9 MB | weak but faithful to the image: the Codex image has no tail and a blunt face, so the mesh has no tail, a bulldog-like muzzle and a spiky topknot; needs a better image to improve. CHOSEN (no better try made) |
+| hy2.0-miniature-schnauzer-seed1234.glb | 2.0 | miniature-schnauzer.png | 1234 | 384 | 60.3 s | 496,588 | 9 MB | usable: four legs (thick, close together), folded ears are flat flaps, docked tail. CHOSEN |
+| hy2.0-shiba-inu-seed1234.glb | 2.0 | shiba-inu.png | 1234 | 384 | 72.1 s | 632,284 | 11 MB | good: curled tail, erect ears, four legs; tail fur is lumpy. CHOSEN |
+| hy2.0-bernese-seed1234.glb | 2.0 | bernese.png | 1234 | 384 | 59.8 s | 489,296 | 9 MB | good: four legs, plume tail; coat lumpy. CHOSEN |
+| hy2.0-maltese-seed1234.glb | 2.0 | maltese.png | 1234 | 384 | 59.9 s | 696,878 | 13 MB | usable: four legs; tail is a hollow loop and the coat is lumpy. CHOSEN |
+| hy2.0-greyhound-seed1234.glb | 2.0 | greyhound.png | 1234 | 384 | 63.3 s | 346,868 | 6 MB | good: narrow head, deep chest, tucked waist, four legs. CHOSEN |
