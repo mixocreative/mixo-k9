@@ -2,7 +2,7 @@
 
 Gates in build order, each with what it delivers and how it is passed. Requirements and contracts are in [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md) (cited as §NN); decisions in [DECISIONS.md](DECISIONS.md). A gate's thresholds are written here **before** it runs; a result never moves its own threshold. Gates marked *measurement* set a number from their own result instead of passing against one, and say so.
 
-**Order:** 0 → A → A2 → B → C → D → **launch** → after-launch gates. Gate 0 and Gate A may run in parallel (A needs nothing from 0 except the repo). Every gate's results go into `calibration/gate-<x>-report.md` (fixture, tool versions, measured values, pass/fail, who checked the physical items), and every O-TOOLS claim it settles is marked verified or refuted in DECISIONS with its source.
+**Order:** 0 → A → A2 → B → C → D → E → F → G → H → I → **launch**. Everything ships at launch (D-SCOPE-2); the gates only order the work. Gate 0 and Gate A may run in parallel (A needs nothing from 0 except the repo). Every gate's results go into `calibration/gate-<x>-report.md` (fixture, tool versions, measured values, pass/fail, who checked the physical items), and every O-TOOLS claim it settles is marked verified or refuted in DECISIONS with its source.
 
 Every gate uses one template: **Delivers · Entry · Tests · Pass.**
 
@@ -67,7 +67,7 @@ Tasks, in order (each commit builds alone):
 4. Industrial-minimal look (D-UI-1): copied `tokens.css`, `base.css`; k9 `palette.css`, `industrial.css`, `touch.css`; bundled fonts; wordmark from `python S:/ai/skills/mixo-app-style/wordmark/make_wordmark.py` into `public/wordmark.svg` with a generated-file header.
 5. `src/stages/registry.ts` with the §11 table and transitions, `goTo`, the move log, `?where=1`; stages show placeholders; wide and narrow layouts.
 6. `src/ui/locale.ts` over the copied `locale-base.ts`; English strings only.
-7. Stub schemas in `schemas/` (project, pose, manifest, breeds-index, rig, look): structural only, `0.1.0`.
+7. Stub schemas in `schemas/` (project, pose, manifest, breeds-index, rig, look, and one per catalogue kind): structural only, `0.1.0`. `catalogue/` with one fixture pose and one fixture colour; the generated index; `loadCatalogue`; the guard that fails on a catalogue id literal in `src/`; the T14 extension test against `breeds/_fixture/` (adding a second fixture item changes no other file and no golden).
 8. Stage walk (Playwright) at 1280×800 and 390×844, counted against `tests/stage-walk.count.json`.
 9. WebGL probe: a Playwright test that creates a Babylon engine and renders one frame on the CI runner. If it fails, START-HERE lists the local pre-push checks.
 10. START-HERE.md (glossary, state map, recipes, exact tool versions); `SIZE-DEBT.md` (records the spec).
@@ -100,14 +100,14 @@ Tasks, in order (each commit builds alone):
 
 1. Labrador sculpt into the asset repo (Git LFS; `blender/`, `pins.json`).
 2. Rig it: try Rigify's quadruped metarig, then Auto-Rig Pro's dog preset (O-RIG); record which worked and the hours.
-3. Author the three fit controls (min and max morph each, with joint offsets), one ear and one tail shape, standing, sitting and lying.
+3. Author the **full rig** (D-RIG-2): spine, limbs, paws, tail and ear chains, jaw, tongue chain, eyes and eyelids, with the mouth interior, teeth and tongue as closed solids. Check it against every feature that will use it (presets, Rotate joints, Drag paws, face presets, coat attachment); this is the rig frozen as 1.0.0 at Gate B entry. Then the three fit controls (min and max morph each, with joint offsets), one ear and one tail shape, and standing, sitting, lying and a mouth-open pose.
 4. Self-intersection trials for sit and lie (O-SELF): (a) corrective rest shapes, (b) Manifold `levelSet` narrow band at three voxel sizes, (c) overlapping limb and torso shells. Record detail loss, time and peak memory for each.
 5. Export the chosen result as STL; slice; print on resin at the default size; inspect.
 6. Export two package candidates (O-MESH): (a) full detail with all morphs, meshopt-compressed; (b) mid-resolution mesh plus displacement map. Record size, and load and export memory in the Gate A harness on the named phones (or the nearest available device).
 7. Record hours for every step (O-AUTHOR).
 
 **Entry:** Gate A P0 passed; Environment rows for A2.
-**Pass:** a sitting Labrador prints from Blender without slicer repair; O-MESH, O-SELF, O-AUTHOR and the byte budget are decided in DECISIONS from the recorded numbers; O-BREEDS is confirmed or cut.
+**Pass:** a sitting Labrador prints from Blender as a watertight manifold solid without slicer repair; the full rig is reviewed against every feature; O-MESH, O-RIG, O-SELF, O-AUTHOR and the byte budget are decided in DECISIONS from the recorded numbers; O-BREEDS is confirmed or cut.
 
 ## Gate B: first usable editor (Labrador)
 
@@ -117,8 +117,8 @@ Tasks, in order (each commit builds alone):
 
 | Test | Fixture and measurement | Pass condition |
 | --- | --- | --- |
-| P1: resin print | Labrador, closed mouth, standing and sitting, default colours, browser export on desktop | Self-intersection path as O-SELF decided; no slicer repair, one component, Printable; the print passes visual and dimensional inspection. |
-| P1f: FDM print | Labrador standing; FDM coupons (feature, gap, connection) | Slices without repair; coupons set the FDM values in `limits.ts`; warning fixtures prove each FDM refusal fires. |
+| P1: resin print | Labrador, closed mouth, standing and sitting, default colours, browser export on desktop | Self-intersection path as O-SELF decided; Printable (watertight manifold); no slicer repair; the print passes visual and dimensional inspection. |
+| P1f: FDM print | Labrador standing; FDM coupons (feature, gap, connection) | Slices without repair; coupons set the FDM values in `limits.ts`; warning fixtures prove each FDM warning fires. |
 | P2: desktop budgets | smooth Labrador at two print sizes on the named desktop | *Measurement:* frame rate, peak memory, export time, cancel latency, output size; sets the desktop budgets. |
 | P5: phones | the same export on the named Android phone and iPhone | Edit, export and download complete with no tab crash, or the memory guard stops with "Too detailed for this device" before the limit; *measurement:* sets the phone budgets and `SDF_MAX_VOXELS`. |
 
@@ -126,17 +126,17 @@ Tasks, in order (each commit builds alone):
 
 ## Gate C: breeds, markings and collars
 
-**Delivers** the breed list with filters and breed switching; Dachshund, Pug (closed mouth) and every further breed as its package passes; markings presets, patterns and region colours; collars none, flat and rolled with a Latin-text tag; the Collar step; all three languages.
+**Delivers** the breed list with filters and breed switching; Dachshund, Pug and every further breed as its package passes; markings presets, patterns and region colours as catalogue items; collars none, flat and rolled with a tag (Latin and CJK text); the Collar step; 3MF output; all three languages.
 
 **Entry:** Gate B passed; each breed's sculpt and licence; ASSET-PIPELINE's colour requirements in force for every package.
 
 | Test | Fixture and measurement | Pass condition |
 | --- | --- | --- |
 | P3: portable pose | each launch preset on Labrador, Dachshund and Pug | switching keeps scale and pose intent (T01); contacts within `CONTACT_TOL_MM`. |
-| P1c: collar and tag print | flat and rolled collar with a tag, resin and FDM; text coupons per profile | prints connected; coupons set text minimums; too-small text fails with fixes. |
+| P1c: collar and tag print | flat and rolled collar with a tag (Latin and CJK text), resin and FDM; text coupons per profile | Printable and prints connected; coupons set text minimums; too-small text is warned with fixes. |
 | Usability | five people who have not seen the app, each on their own phone, re-create their dog uncoached | every stuck point fixed or logged before launch. |
 
-**Pass:** P3, P1c, T01, T09 (three languages), T11 colour half, T12 on the breeds released so far.
+**Pass:** P3, P1c, T01, T09 (three languages), T11 colour half, T12 and T14 on the breeds and items released so far.
 
 ## Gate D: full colour
 
@@ -150,22 +150,47 @@ Tasks, in order (each commit builds alone):
 
 **Pass:** P4 and T10.
 
+## Gate E: face
+
+**Delivers** the Face step: neutral, alert and panting presets, open mouth, teeth and tongue, brachycephalic correctives for Pug. No new bones: the jaw, tongue and eye bones are already in every package (D-RIG-2).
+
+| Test | Fixture and measurement | Pass condition |
+| --- | --- | --- |
+| P6: tongue print | Labrador and Pug, tongue out, resin | Printable; tongue connected to the mouth floor; thickness warning fires below the coupon minimum. |
+
+**Pass:** P6, T13.
+
+## Gate F: manual posing
+
+**Delivers** Rotate joints and Drag paws (`pose.rotate`, `pose.drag`), FK/IK ownership from the rig file, mirror, reset channels, saved user poses that move between breeds.
+
+**Pass:** T02 including manual edits; P3 rerun with one manually posed, saved pose on three breeds; a manually posed sitting dog exports Printable.
+
+## Gate G: paint
+
+**Delivers** `colour.paint` with region-masked dabs (§04B), per-breed paint kept across breed switches.
+
+**Pass:** paint survives save, reopen, breed switch and back, and a topology change (re-rasterised with a notice); no dab colours a neighbouring region; P4 rerun with a painted patch.
+
+## Gate H: coats, short and medium
+
+**Delivers** procedural short relief and medium clumps (O-COAT), each breed with a coat as a new package id (D-COATSHAPE-2); the Coat step.
+
+| Test | Fixture and measurement | Pass condition |
+| --- | --- | --- |
+| P2c: coat budgets | a short and a medium coat on the named desktop, Android phone and iPhone, at two print sizes | Printable; export within the device budgets set in P2 and P5 (or the memory guard stops cleanly); coupon and print per category (T04). |
+
+## Gate I: coats, long, curly and corded
+
+**Delivers** long locks, curls and cords per O-COAT. Before it starts, its budget table is written here from Gate H's measurements.
+
+| Test | Fixture and measurement | Pass condition |
+| --- | --- | --- |
+| P2l: dense coat budgets | a long, a curly and a corded fixture (Komondor fixture) on the three device classes, two print sizes | Printable within the budgets written before the gate; coupon and print per category. |
+
 ## Launch
 
-All eight breeds (or the O-BREEDS list as confirmed) released through the asset pipeline, each passing T11 and T12; O-HOST decided; the full T11 matrix green.
-
-## After launch
-
-Each is its own gate with the template above, in the owner's order:
-
-| Gate | Delivers | Pass |
-| --- | --- | --- |
-| Face | open mouth, teeth, tongue presets; brachycephalic correctives | T13; a tongue-out resin print passes |
-| Manual posing | Rotate joints, Drag paws, FK/IK ownership in the rig file | T02 extended; a manually posed print passes |
-| Paint | `colour.paint` with region-masked dabs | paint survives save, reopen and breed switch; P4 rerun |
-| Coat: short and medium | procedural relief and clumps as new package ids (D-COATSHAPE-2) | P2 rerun with coat fixtures on every device class; coupon and print per category (T04) |
-| Coat: long, curly, corded | per O-COAT | its own P2 numbers and prints, written before it starts |
-| More output | 3MF; CJK tag text with a subset font | named slicers import it; CJK coupons pass |
+All eight breeds (or the O-BREEDS list as confirmed) released through the asset pipeline with every feature switched on; each passes T11, T12, T13 and T14; O-HOST decided; the full T11 matrix green.
 
 ## Breed matrix
 
@@ -176,4 +201,4 @@ Each is its own gate with the template above, in the owner's order:
 | Pug | short muzzle, curled tail, brachycephalic correctives | C |
 | Chihuahua, Shiba Inu | small and medium smooth breeds | C, as their packages pass |
 | Golden Retriever, Toy Poodle, Pomeranian | sculpted long and curly silhouettes | C, as their packages pass |
-| Komondor | corded coat fixture only | coat gate (not a launch breed) |
+| Komondor | corded coat fixture only | Gate I (not a launch breed) |

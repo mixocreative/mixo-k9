@@ -22,6 +22,7 @@ How breeds are authored in Blender and how a change reaches the live site. This 
 
 The editor's fit, colour and collar steps (spec §04B) work on every breed only if every package ships:
 
+- **The full rig** (D-RIG-2): every bone in `rig-1.0.0.json`, including jaw, tongue chain, eyes and eyelids, and the mouth interior, teeth and tongue as closed solids, even before the features that use them are switched on.
 - **Fit controls** from `look-<ver>.json`: a min and a max morph per proportion control, each with its fitted rest-joint offsets. The validator checks each fitted joint against its landmark on the morphed mesh at every fit corner.
 - **Ear and tail shapes** the breed supports, authored the same way on the same mesh. A bob tail is an authored stub; the validator rejects degenerate or too-thin geometry under every shape.
 - **Shoulder height** default and range, and **traits** (size class, ear type, coat length).
@@ -51,7 +52,7 @@ An agent can run these scripts only with Blender execution access on the owner's
 
 **Approval lives outside the package.** The release commit that points `breeds.json` at a revision is the approval (spec §08). Trap: approval in the manifest would change `assetRevision`, the hash of the manifest.
 
-Not built until something needs it: file locking (one writer today), hand-edit tracking (no regeneration script yet), coat-attachment regeneration (after-launch coat gates).
+Not built until something needs it: file locking (one writer today), hand-edit tracking (no regeneration script yet), coat-attachment regeneration (Gate H).
 
 ## Asset iteration workflow
 
@@ -65,4 +66,4 @@ The same loop serves a weight fix, a new morph and a new breed. Goal: a minute o
 6. **Approve:** the owner reviews it in the browser, on a phone too.
 7. **Release:** `k9 release <breed>` copies the package to `breeds/<id>/<rev12>/` (one commit), then sets `live` and `previous` in `breeds.json` with `approvedBy` and `approvedOn` (a second commit: the approval record). CI re-hashes, re-runs schema and golden checks, and enforces the size budget.
 8. **Rollback:** revert the `breeds.json` commit; the previous revision is still deployed.
-9. **New breed:** the same steps, plus its landmarks, goldens for every launch preset and a P3 run before it is listed.
+9. **New breed or variant:** the same steps, plus its landmarks, goldens for every preset and a P3 run before it is listed. A variant (another coat, a cut) is its own package id with `variantOf`; it never changes the breed it varies (spec §01 Extension points). Adding a breed touches no code and no other breed.
