@@ -294,7 +294,7 @@ def export_item(part, wall_mm):
     assert triangles == part["cageQuads"] * 2 * 4 ** SUBDIVISION, (triangles, "the GLB is not the subdivided cage")
     item = {
         "schemaVersion": "0.1.0", "kind": part["kind"], "id": part["id"], "version": 1,
-        "name": {"en": spec["title"]},
+        "name": {"en": spec["title"], **spec["names"]},  # all three live in part_shapes.py, or the next export drops two
         "needs": {"chains": [kind["needs"]],
                   "bones": [side_of(b, s) for s in (["L", "R"] if part["kind"] == "ear" else [""]) for b in kind["chain"]]},
         "solid": "1.glb", "thumbnail": "1.png",

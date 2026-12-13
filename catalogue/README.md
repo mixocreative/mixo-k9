@@ -14,7 +14,8 @@
 Shipped so far: twenty body poses (standing, moving, sitting, lying and others; `blender/poses/README.md`),
 fifteen coats (`coat-*`), thirteen coat patterns (`pattern-*`), five ear parts (`ear-*`) and five tail parts
 (`tail-*`). The Fit step lists the parts a breed has the bones for, as
-its Ears and Tail rows (`src/stages/FitPanel.tsx`); a new part appears there with no code change.
+its Ears and Tail rows (`src/stages/FitPanel.tsx`); a new part appears there with no code change. A part's names (en, zh-Hant, ja) live in `blender/parts/part_shapes.py` and
+`make_parts.py` writes all three; the Pose step shows each pose as a tile with its thumbnail and a note when `groundContact.freeStanding` is false.
 
 **Writing a pose.** `pose.overrides.<bone>.fkDelta` is that bone's turn from rest as a quaternion `[x, y, z, w]`
 **in the model's axes at rest** (+X across to the dog's left, +Y up, +Z forward), not in the bone's own axes,

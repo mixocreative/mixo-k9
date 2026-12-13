@@ -120,7 +120,7 @@ _IN = (-1, 0, 0)                  # a hanging ear's inner side lies against the 
 
 EARS = {
     "ear-erect": dict(
-        title="Erect ears", like="German Shepherd, Husky", length=1.0,
+        title="Erect ears", names={"zh-Hant": "立耳", "ja": "立ち耳"}, like="German Shepherd, Husky", length=1.0,
         keys=[K((-0.012, -0.004, -0.024), 0.036, 0.016, _FRONT, 0.10),
               K((0.000, 0.000, 0.000), 0.038, 0.014, _FRONT, 0.30),
               K((0.004, -0.003, 0.030), 0.036, 0.009, _FRONT, 0.50),
@@ -131,7 +131,7 @@ EARS = {
     # the union has a clear step to cut and no paper-thin gap behind the leather. Trap: an ear whose
     # outer side is level with the skin gives a ragged, near-coplanar union.
     "ear-drop": dict(
-        title="Drop ears", like="Labrador, hounds", length=1.0,
+        title="Drop ears", names={"zh-Hant": "垂耳", "ja": "垂れ耳"}, like="Labrador, hounds", length=1.0,
         keys=[K((-0.016, 0.002, 0.004), 0.024, 0.012, (0.3, 0, -1)),
               K((0.000, 0.000, 0.000), 0.027, 0.010, (-0.2, 0, -1)),
               K((0.012, -0.002, -0.005), 0.033, 0.008, (-0.6, 0, -0.8), 0.05),   # the fold over the top
@@ -141,7 +141,7 @@ EARS = {
               K((0.020, -0.022, -0.102), 0.017, 0.0065, _IN, 0.04),
               K((0.019, -0.024, -0.113), 0.008, 0.0065, _IN)]),
     "ear-rose": dict(
-        title="Rose ears", like="Greyhound, Whippet, Pit Bull", length=0.85,
+        title="Rose ears", names={"zh-Hant": "玫瑰耳", "ja": "ローズ耳"}, like="Greyhound, Whippet, Pit Bull", length=0.85,
         keys=[K((-0.008, 0.000, -0.018), 0.022, 0.013, (0.6, -0.8, 0)),
               K((0.000, 0.000, 0.000), 0.023, 0.011, (0.6, -0.8, 0), 0.30),
               K((0.006, 0.005, 0.015), 0.024, 0.008, (0.7, -0.7, 0.1), 0.45),
@@ -150,7 +150,7 @@ EARS = {
               K((0.020, 0.058, 0.000), 0.015, 0.0065, (0.9, -0.15, 0.35), 0.30),
               K((0.021, 0.072, -0.016), 0.007, 0.0065, (0.9, -0.1, 0.35), 0.10)]),
     "ear-button": dict(
-        title="Button ears", like="Jack Russell, Fox Terrier, Pug", length=0.85,
+        title="Button ears", names={"zh-Hant": "鈕扣耳", "ja": "ボタン耳"}, like="Jack Russell, Fox Terrier, Pug", length=0.85,
         keys=[K((-0.008, 0.006, -0.022), 0.024, 0.014, (0.4, -0.9, 0)),
               K((0.000, 0.000, 0.000), 0.024, 0.012, (0.4, -0.9, 0), 0.20),
               K((0.004, -0.003, 0.020), 0.025, 0.009, (0.4, -0.9, -0.1), 0.25),
@@ -160,7 +160,7 @@ EARS = {
               K((0.019, -0.055, 0.011), 0.015, 0.0065, (-0.15, 0.75, -0.65), 0.05),
               K((0.021, -0.064, -0.004), 0.007, 0.0065, (-0.15, 0.8, -0.6))]),
     "ear-pendant": dict(
-        title="Long pendant ears", like="Cocker Spaniel, Beagle, Basset", length=1.55, loops=16,
+        title="Long pendant ears", names={"zh-Hant": "長垂耳", "ja": "長い垂れ耳"}, like="Cocker Spaniel, Beagle, Basset", length=1.55, loops=16,
         keys=[K((-0.016, 0.002, 0.008), 0.024, 0.012, (0.3, 0, -1)),
               K((0.000, 0.000, 0.000), 0.027, 0.010, (-0.3, 0, -1)),
               K((0.011, 0.000, -0.008), 0.033, 0.008, (-0.7, 0, -0.7), 0.05),
@@ -194,12 +194,12 @@ def _curl():
 
 TAILS = {
     "tail-otter": dict(
-        title="Otter tail", like="Labrador", length=1.0, n=2.0,
+        title="Otter tail", names={"zh-Hant": "水獺尾", "ja": "オッターテール"}, like="Labrador", length=1.0, n=2.0,
         keys=[K(_COLLAR, 0.064, 0.064), K((0, 0.00, 0.00), 0.060, 0.060), K((0, 0.07, -0.010), 0.056, 0.056),
               K((0, 0.14, -0.030), 0.050, 0.050), K((0, 0.21, -0.050), 0.041, 0.041),
               K((0, 0.28, -0.070), 0.029, 0.029), K((0, 0.34, -0.090), 0.015, 0.015)]),
     "tail-saber": dict(
-        title="Saber tail", like="German Shepherd", length=1.3, n=2.0, loops=16,
+        title="Saber tail", names={"zh-Hant": "軍刀尾", "ja": "サーベル尾"}, like="German Shepherd", length=1.3, n=2.0, loops=16,
         keys=[K(_COLLAR, 0.050, 0.050), K((0, 0.000, 0.000), 0.046, 0.044, (0, 0.45, 0.9), under=0.048),
               K((0, 0.050, -0.025), 0.045, 0.042, (0, 0.7, 0.7), under=0.056),
               K((0, 0.090, -0.090), 0.045, 0.040, (0, 1, 0.3), under=0.068),
@@ -207,9 +207,9 @@ TAILS = {
               K((0, 0.120, -0.260), 0.038, 0.032, (0, 1, 0.1), under=0.062),
               K((0, 0.145, -0.330), 0.028, 0.024, (0, 1, 0.4), under=0.042),
               K((0, 0.185, -0.385), 0.014, 0.012, (0, 0.8, 0.7), under=0.016)]),
-    "tail-curled": dict(title="Curled tail", like="Spitz, Shiba, Pug", length=None, n=2.0, loops=22, keys=_curl()),
+    "tail-curled": dict(title="Curled tail", names={"zh-Hant": "捲尾", "ja": "巻き尾"}, like="Spitz, Shiba, Pug", length=None, n=2.0, loops=22, keys=_curl()),
     "tail-plume": dict(
-        title="Plume tail", like="Golden Retriever, Australian Shepherd", length=1.15, n=2.0,
+        title="Plume tail", names={"zh-Hant": "羽狀尾", "ja": "飾り尾"}, like="Golden Retriever, Australian Shepherd", length=1.15, n=2.0,
         loops=16, ring=12,
         keys=[K(_COLLAR, 0.050, 0.050, under=0.050, blade=BLADE),
               K((0, 0.000, 0.000), 0.044, 0.044, under=0.052, blade=BLADE),
@@ -220,11 +220,12 @@ TAILS = {
               K((0, 0.340, 0.074), 0.010, 0.010, under=0.040, blade=BLADE),
               K((0, 0.368, 0.090), 0.0075, 0.0075, under=0.012, blade=BLADE)]),
     "tail-bob": dict(
-        title="Bob tail", like="Corgi, French Bulldog", length=None, n=2.0, loops=13,
+        title="Bob tail", names={"zh-Hant": "短尾", "ja": "ボブテール"}, like="Corgi, French Bulldog", length=None, n=2.0, loops=13,
         keys=[K(_COLLAR, 0.056, 0.056), K((0, 0.000, 0.000), 0.050, 0.050), K((0, 0.040, 0.008), 0.045, 0.045),
               K((0, 0.072, 0.020), 0.036, 0.036), K((0, 0.094, 0.032), 0.023, 0.023)]),
 }
 
+# `names` carries zh-Hant and ja; the English name is `title`. make_parts.py writes all three into the item.
 PARTS = {**{i: {"kind": "ear", **p} for i, p in EARS.items()}, **{i: {"kind": "tail", **p} for i, p in TAILS.items()}}
 _SWEEP_ARGS = ("length", "loops", "ring", "n")
 
