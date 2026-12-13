@@ -381,8 +381,16 @@ The summary reports final bounds including collar and base, and the base separat
 Sitting and lying drive the skin into itself (thigh into belly, elbow into chest). A union of separate solids cannot repair one self-intersecting surface, so (D-SELF-1):
 
 1. **Prevent:** joint limits and breed correctives keep presets from intersecting where anatomy allows.
-2. **Detect:** test the evaluated mesh and record the regions involved.
-3. **Resolve** by the method DECISIONS O-SELF settles at Gate A2: corrective rest shapes, a narrow-band Manifold `levelSet` remesh of only the intersecting regions under a hard voxel ceiling (`SDF_MAX_VOXELS`, derived from phone memory), or overlapping limb and torso shells unioned.
+2. **Detect:** the solid checks of step 9, run on the re-imported posed and scaled body. A surface that is whole (no holes, no flipped faces) but has self-intersecting triangle pairs, or more closed parts than intended, goes to the resolve. A body with neither is never touched: it is exported vertex for vertex.
+3. **Resolve** (DECISIONS O-SELF, decided: "remesh when needed"): rebuild the whole posed body as one solid, the union of everything its surface encloses.
+   - **Sample.** A regular grid over the body's bounds. A node is inside where the signed count of surface crossings along its column is not zero: a face seen from behind adds one, a face seen from the front takes one away. Trap: never parity. Where the thigh is pushed into the belly the count is 2, and parity would hollow the overlap out. Every node within two voxels of the surface also carries its exact distance to it, so the surface is placed between nodes, not on them.
+   - **Extract.** Manifold `levelSet` draws one manifold surface round that field. Sealed air pockets (between thigh and belly, behind a bent knee) are filled; loose crumbs under `RESOLVE_CRUMB_FRACTION` of the body are dropped; sheets that meet at a point are pulled apart by `RESOLVE_NUDGE_VOXELS`.
+   - **Voxel.** The finest grid that stays within the device's node budget, `SDF_MAX_VOXELS_DESKTOP` or `SDF_MAX_VOXELS_PHONE` (`limits.ts`). So the voxel is a share of the dog, about 1/270 of its longest side on a desktop: 0.3 mm on an 80 mm sitting dog, twice that at twice the size. The export result reports it ("Rebuilt at 0.32 mm"); detail finer than the voxel is lost. Costs measured on a desktop: `calibration/resolve-report.md`; phones at BUILD-PLAN P5.
+   - **Check again.** The rebuilt body is written, re-imported and put through every solid check like any other file. The rebuild is never trusted to be a solid (D-LABEL-1).
+
+In code the detect is step 9's checks, so the order run is write, check, rebuild, write, check (`runExportPipeline.ts`). The rebuild is of the whole body, not a narrow band round the intersecting regions: one grid is simpler than stitching a patch into the untouched skin, and the measured cost allows it.
+
+A rebuilt body has new vertices, so it carries no UVs and no vertex colour. Until colour transfer exists, a rebuilt full-colour export is shape only.
 
 A pose the resolve cannot fix within the ceiling is not a watertight manifold, so it is Failed with fixes (a nearby preset, smaller detail, larger print).
 
@@ -569,7 +577,7 @@ One-time gates are in [BUILD-PLAN.md](BUILD-PLAN.md); this section holds the che
 | A phone runs out of memory during export | failure | memory estimate before each heavy step; per-device budgets from P5; lower-detail retry | open |
 | A new breed or item breaks existing ones | change | extension points and rules (§01), item × breed matrix in CI, saved values not references (T14) | mitigated by design |
 | Rig lacks a bone a later feature needs | delivery | full rig from the first breed (D-RIG-2), checked at Gate A2 against R02 and R09 | mitigated by design |
-| Sit and lie resolve is too heavy | failure | O-SELF trials in Blender at Gate A2; hard voxel ceiling | open |
+| Sit and lie resolve is too heavy | failure | Voxel ceiling per device class (`SDF_MAX_VOXELS_*`); desktop measured (`calibration/resolve-report.md`), phones at P5 | open on phones |
 | One person cannot author eight breeds | delivery | O-AUTHOR measured before O-BREEDS freezes; existing rigs (O-RIG) | open |
 | A Blender or exporter update re-splits vertices | tooling | Blender pinned (D-BLENDER-1); upgrades are their own reviewed change | mitigated |
 | A malicious or huge project file | security | schema validation before use; `PROJECT_MAX_BYTES`; strings never rendered as markup | mitigated by design |

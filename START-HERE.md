@@ -4,9 +4,11 @@
 Contracts are in [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md) (§NN), build order in
 [BUILD-PLAN.md](BUILD-PLAN.md), reasons in [DECISIONS.md](DECISIONS.md). The code is **part of the way into Gate B**:
 the first usable editor for one breed. A breed loads from `breeds/breeds.json`; Fit, Colour, Pose and Export
-work; Export runs in a worker and says Printable or Failed; a project saves, opens and autosaves. What Gate B
-still lacks is under "The editor: assumptions and debt" below; the largest is that **only a standing dog exports
-Printable** (DECISIONS O-SELF). Gate 0 results: [calibration/gate-0-report.md](calibration/gate-0-report.md). Large files and their next cut:
+work; Export runs in a worker and says Printable or Failed; a project saves, opens and autosaves. A dog whose
+pose folds it into itself (sit, lie, play bow) is rebuilt as one solid and exports Printable (DECISIONS
+D-SELF-2). What Gate B still lacks is under "The editor: assumptions and debt" below. Gate 0 results:
+[calibration/gate-0-report.md](calibration/gate-0-report.md); what the rebuild costs:
+[calibration/resolve-report.md](calibration/resolve-report.md). Large files and their next cut:
 [SIZE-DEBT.md](SIZE-DEBT.md).
 
 ## Run it
@@ -25,14 +27,19 @@ npm run build      # type-check, then the production build
 npm test           # unit tests (Vitest); also shows every guard failing on its .bad fixture
 npm run guard      # every guard on the repo (tests/guards/README.md lists them)
 npm run walk       # browser tests on the built site (run `npm run build` first)
+npm run test:slow  # every pose at every fit corner through the whole export; about five minutes
 ```
+
+`npm run test:slow` (`tests/slow/`) is not part of `npm test`: each row rebuilds a folded dog, which takes
+seconds. Run it after a change to the export, the poses, the fit or a breed; `npm run deploy` always does.
 
 `npm run walk` needs the browsers once: `npx playwright install chromium webkit`. It serves `dist/` with
 `vite preview` and runs `tests/walk/` in four projects: Chromium and WebKit, each at 1280×800 and at 390×844 as a
 touch phone. The stage walk presses every key of every shipped stage and counts its checks against
 `tests/stage-walk.count.json`; if you add or remove a stage or key, the count changes and you update that file
-in the same commit. `tests/walk/editor.spec.ts` is the editor end to end: fit, pose, a real export, the download,
-save, reload and open.
+in the same commit. `tests/walk/editor.spec.ts` is the editor end to end: fit, pose, a real export of a standing
+dog and of a sitting one (the rebuild, and the only test that loads the Manifold WASM in a browser), the
+download, save, reload and open.
 
 `npm run guard` ends with `commits-check`, which builds every commit not yet on `origin/main` in a scratch
 worktree: slow before a push of many commits, instant after it.
@@ -88,7 +95,7 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | `src/engine/pose/` | `composePose` (pose document → bone turns), `solveSkeleton` (turns → joint matrices), `rigControls` (the four sliders) | `solveSkeleton.ts` (the frame a turn is written in) |
 | `src/engine/fit/` | `applyFit` (slider list from shape keys, values → morph weights), `measureShoulderHeight` | `applyFit.ts` |
 | `src/engine/colour/` | `mixCoatColour` (base colour, lightness, lighter belly → vertex colours) | `mixCoatColour.ts` |
-| `src/engine/export/` | scale, STL and 3MF writers, the solid checks, the label, and `runExportPipeline` that runs them in order | `README.md`, then `runExportPipeline.ts` |
+| `src/engine/export/` | scale, STL and 3MF writers, the solid checks, the rebuild of a folded dog as one solid, the label, and `runExportPipeline` that runs them in order | `README.md`, then `runExportPipeline.ts` |
 | `src/contracts/` | the types that cross a boundary: `MeshData`, `ExportSnapshot`, the worker protocol (spec §08A) | `exportProtocol.ts` |
 | `src/assets/` | `loadBreedPackage` (index, manifest and files, each hash-checked), `readBreedMesh` (GLB → `MeshData`), schema checks | `loadBreedPackage.ts` |
 | `src/catalogue/` | loading content; `shippedCatalogue.ts` is the catalogue bundled with the build | `loadCatalogue.ts` |
@@ -101,6 +108,8 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | `catalogue/`, `breeds/` | content as data | their `README.md` |
 | `tests/guards/` | the rules that fail the build | `README.md` |
 | `tests/walk/` | browser tests | `stage-walk.spec.ts` |
+| `tests/slow/` | `npm run test:slow`: whole exports, too slow for `npm test` | `pose-export.slow.ts` |
+| `calibration/` | what was measured, and on what | `resolve-report.md` |
 | `tools/` | generators (catalogue index, wordmark), deploy, and `tools/k9/`, the breed packager | `README.md` |
 | `vendor/` | pinned copies from the skills | `README.md` |
 
@@ -133,6 +142,8 @@ One word per thing, the same on screen, in code and in docs. Engine words never 
 | Filament (FDM), Resin, Full colour | `printProfile` | how the dog will be printed |
 | Printable / Failed | `decideExportLabel`, `SOLID-*` codes | the export is a watertight solid, or not |
 | solid check | a field of `ValidationReport` | one of the eight things that decide the label (holes, winding, parts…) |
+| rebuilt (at 0.32 mm) | `resolveSelfIntersection`, `rebuiltVoxelMm` | the dog folded into itself, so the export made one solid of it on a grid; detail finer than the grid is gone |
+| voxel | `voxelMm`, `SDF_MAX_VOXELS_*` | the spacing of that grid: a share of the dog's size set by the device's budget, not a fixed size |
 | warning | `ValidationReport.warnings` | a profile minimum not met; shown beside the label, never changes it |
 | item, kind | `CatalogueItem`, `CatalogueKind` | one piece of content (a pose, a colour…) and which sort it is |
 | breed package | `breeds/<id>/<rev12>/` | one built, immutable breed |
@@ -243,14 +254,29 @@ pose or a coat colour appears in its step with no code change; `npm test` evalua
 
 The first wiring of Gate B. Each is a choice to confirm or change, or a piece not built, with its next step.
 
-1. **Only a standing dog exports Printable (DECISIONS O-SELF, open).** Sit, Lie down and Play bow fold the skin
-   into itself (thigh into belly, the knee, hock and elbow creases); the export detects it and says Failed with
-   the reason. Nothing resolves it: spec §07 step 6 is not built. `tests/walk/editor.spec.ts` pins the Failed
-   answer and must flip to Printable when the resolve ships (BUILD-PLAN P1's pass condition).
-2. **The draft Labrador's Build slider also fails the solid check** at −1 and from about +0.5 (the shape key
-   pushes skin through skin at rest), and Head turn can at its ends. That is the asset's to fix (spec §04B:
-   "ranges are authored so every fit corner passes"); no test covers fit corners yet. Leg, body and muzzle
-   length, Tail, Ears and Jaw pass across their range (measured on revision `3d90529271eb`).
+1. **A folded dog is rebuilt, and loses detail (DECISIONS D-SELF-2).** Sit, Lie down and Play bow fold the skin
+   into itself (thigh into belly, the knee, hock and elbow creases). The export detects it and rebuilds the
+   whole body as one solid on a voxel grid (`src/engine/export/resolveSelfIntersection.ts`); the result says
+   "Rebuilt at 0.32 mm". Measured on this desktop, sitting: 14.6 s and 784 MB peak at 100 mm (voxel 0.40 mm,
+   444 000 triangles, a 22 MB STL), 16.0 s at 200 mm (voxel 0.80 mm); standing 0.8 s and exact
+   (`calibration/resolve-report.md`). Open, each with its next step:
+   - The voxel is a share of the dog (about 1/270 of its longest side), so a larger print is not a finer one.
+     Next step: raise `SDF_MAX_VOXELS_DESKTOP` when a print shows the detail is short, and pay in memory.
+   - The phone budget (`SDF_MAX_VOXELS_PHONE`) is a guess and a phone is told by its user agent
+     (`src/worker/exportWorker.ts`). Not run on a phone. Next step: BUILD-PLAN P5.
+   - No memory estimate before the rebuild (spec §07 "Failure handling"): a device that cannot hold it crashes
+     the worker and the result says the export stopped on an error.
+   - The rebuilt file is four times the triangles of the detail mesh. Welding them down pushed sheets through
+     each other (the report says how); a safe decimation is not built.
+   - The height can come out under the target by part of a voxel (lie: 99.6 mm for 100) because the scale is
+     not fixed again after the rebuild.
+   - A rebuilt dog has new vertices: no UVs, no vertex colour. Full colour is shape only either way (item 8).
+   - Nobody has looked at a rebuilt dog in a slicer or printed one (BUILD-PLAN P1).
+2. **The draft Labrador's Build slider passes through itself at rest** at −1 and from about +0.5, and Head turn
+   can at its ends. Those exports are now rebuilt and Printable like a folded pose, at the same loss of detail.
+   It is still the asset's to fix (spec §04B: "ranges are authored so every fit corner passes"). Every pose at
+   every fit corner is exported by `npm run test:slow`; the pose sliders' ends are not in that grid. Leg, body
+   and muzzle length pass untouched across their range (measured on revision `3d90529271eb`).
 3. **A bone turn is written in model axes at rest** (`solveSkeleton.ts`), so one preset means the same on every
    breed whatever roll its bones have. The spec says "rest-relative quaternion delta" without naming the frame.
    Presets are bone turns, not the spec's portable intent (contacts, IK): a short-legged breed sits with the
@@ -269,8 +295,9 @@ The first wiring of Gate B. Each is a choice to confirm or change, or a piece no
    exists, FDM detail is not reduced, and Full colour exports the shape only (the Export step says so).
    No coat, collar, base, hollowing or union: one body, one solid.
 9. **3MF is not re-imported**: it is written from the welded mesh the STL check passed (no 3MF reader).
-   Manifold is not used by the export (`checkManifoldStatus.ts` stays a Node-only second opinion), so there is
-   no WASM path to set in the browser yet.
+   Manifold runs in the export worker only for the rebuild (item 1); the worker tells it where Vite serves
+   `manifold.wasm` (600 kB, fetched on the first folded export). `checkManifoldStatus.ts` stays a second
+   opinion for the tests.
 10. **Autosave is `localStorage`, one slot, restored without asking** (spec §08: IndexedDB by project id, a
     Restore or Discard dialog). "Start a new dog" in the Open dialog is the discard. `decideProjectLoad` is not
     built: an opened project goes onto the breed's live revision with no notice, and only a missing breed id is
@@ -302,7 +329,8 @@ Built ahead of Gate A's fixtures (`src/engine/export/`). Each is a choice to con
    sphere of 300 000 triangles validates in about 3 s on this machine; the draft Labrador (112 000 triangles)
    evaluates and validates in about 1 s in Node.
 5. **Manifold is a second opinion, not the label** (`checkManifoldStatus.ts`): it is async and says nothing
-   about self-intersection or part count. It runs in Node only; the export worker does not call it.
+   about self-intersection or part count. Only the tests call it. The rebuild of a folded dog uses Manifold's
+   `levelSet` and is checked like any other file afterwards: Manifold's word is never the label.
 6. **Not checked outside the tests:** no STL or 3MF from this code has been opened in a slicer (that is P0's
    other half), and there is no 3MF reader, so only STL is re-imported.
 7. **A malformed mesh throws** (`RangeError`: an index past the last vertex, a cut STL) rather than Failing:
@@ -357,7 +385,7 @@ The site is built for the subpath `/mixo-k9/` (Vite `base`), for `https://mixocr
 
 - **Live.** The repo is public and Pages serves the `gh-pages` branch (owner, 2026-12-14). No GitHub Actions
   (D-CI-1). To publish: commit, then `npm run deploy` (`tools/deploy.mjs`), which refuses a dirty tree, runs
-  build, test, guard and walk, and force-pushes `dist/` to `gh-pages`. A failing check means nothing is pushed.
+  build, test, test:slow, guard and walk, and force-pushes `dist/` to `gh-pages`. A failing check means nothing is pushed.
   `gh-pages` keeps no history; the deploy commit names the `main` commit it was built from.
 - Check the subpath build locally before pushing: `npm run build && npm run preview`, open
   `http://localhost:4173/mixo-k9/`.
@@ -377,7 +405,7 @@ The lockfile is the truth; this table is the copy BUILD-PLAN "Toolchain" asks fo
 | ajv | 8.20.0 | JSON Schema 2020-12 |
 | zustand | 5.1.0 | stores |
 | Babylon.js (`@babylonjs/core`, `@babylonjs/loaders`) | 9.39.0 | viewport |
-| manifold-3d | 4.0.0 | pinned now, first used at Gate A |
+| manifold-3d | 4.0.0 | `levelSet`: the rebuild of a folded dog, in the export worker |
 | glTF-Transform (`@gltf-transform/core`) | 4.5.1 | `k9 package`: reading the GLB |
 | gltfpack | 1.3.0 | `k9 package`: the preview LOD |
 | Fonts (`@fontsource/atkinson-hyperlegible-next`, `@fontsource/roboto-mono`) | 5.3.1 | bundled faces |
