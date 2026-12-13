@@ -41,6 +41,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "pomeranian": {
+    "title": "Pomeranian (draft)",
+    "live": "22ae5eed0f705e90f80e0e123e8397ad6ca01700d1f8c82b047930a0fb333029",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "pug": {
     "title": "Pug (draft)",
     "live": "4f3a009ee5e30cdf29066b6ea1018408ae9c1d4633d797b23b8ee443454b4732",
