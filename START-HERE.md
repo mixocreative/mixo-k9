@@ -123,5 +123,8 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
     the "Print with" readout; view keys; dragging the narrow sheet to full height; `restore` and `capability`
     moves. `export.running` has two stand-in keys for "export finishes" and "export fails" until a worker
     exists.
-14. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
+14. **English only, and no language detection yet.** `src/ui/locale.ts` has the three-language structure
+    (`t(key, locale)` falls back to English) and re-exports the skill's rule, but nothing calls `loadLocale`
+    until the language menu and the zh-Hant and ja catalogs ship: `<html lang>` stays `en`.
+15. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
    `schemas/<name>.schema.json`.

@@ -1,5 +1,16 @@
 // k9's words: every string the app shows, by key. Views call t(key); no view holds a sentence of its own.
 // Engine words never reach the screen (spec §04A): START-HERE's glossary maps screen words to code words.
+//
+// The language rule itself (detect, any Chinese is Traditional, save only a pick) is the skill's module, copied
+// unchanged as locale-base.ts and re-exported here so the app imports one file.
+// Trap: the app shows English only until the language menu ships with the zh-Hant and ja catalogs. Do not call
+// loadLocale() to set <html lang> before then: a screen reader would read English words as Japanese.
+import type { Locale } from './locale-base';
+
+export { LOCALES, loadLocale, localeKey, pickLocale, resolveLocale, saveLocale, type Locale } from './locale-base';
+
+/** The `<app>` part of every localStorage key: `mixok9-locale-v1` (spec §11 "State ownership"). */
+export const STORAGE_APP = 'mixok9';
 
 const en = {
   'title.boot': 'Starting',
@@ -40,5 +51,10 @@ const en = {
 
 export type StringKey = keyof typeof en;
 
-/** The string for a key. */
-export const t = (key: StringKey): string => en[key];
+/** One catalog per language. Add a language's strings here; a missing one falls back to English. */
+const CATALOGS: Record<Locale, Partial<Record<StringKey, string>>> = { en, 'zh-Hant': {}, ja: {} };
+
+/** The string for a key in a language. A string the catalog lacks is shown in English, never as its key. */
+export function t(key: StringKey, locale: Locale = 'en'): string {
+  return CATALOGS[locale][key] ?? en[key];
+}
