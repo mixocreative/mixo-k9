@@ -58,8 +58,12 @@ Not built until something needs it: file locking (one writer today), hand-edit t
 
 The same loop serves a weight fix, a new morph and a new breed. Goal: a minute or two from saving a `.blend` to seeing it locally.
 
-1. **Edit** the breed `.blend` (never the sculpt).
-2. **Build:** `k9 build <breed>` runs `blender -b <file> --python blender/build.py` with the pinned Blender; writes `detail.glb` and textures to `out/<breed>/`, and runs the Blender-side validator (Unit Scale, version, normalised weights, closed solids, required bones, morphs and shapes).
+**One `.blend` holds every dog** (owner, 2026-12-14): one collection per breed, each with its own mesh and its own copy of the master armature from the starter file. Each collection still exports as its own package, so breeds stay independent in the app. Export-all first writes a dated backup copy of the file, because one bad save would otherwise touch every dog.
+
+**The K9 panel is one script, never an installed add-on** (owner, 2026-12-14): `blender/k9_panel.py`, a single text file the owner pastes into Blender's Text Editor and runs. It adds the K9 panel to the 3D view sidebar (Fit rig, Check, Export selected, Export all). Running it again unregisters its own classes first and loads fresh; restarting Blender removes it, since nothing is installed or saved in preferences, so other projects never see it. It changes the scene only when a button is pressed. Batch export runs the same file headless (`blender -b dogs.blend --python blender/k9_panel.py -- --export-all`), so the button and the command cannot disagree.
+
+1. **Edit** the breed's collection in the `.blend` (never the sculpt).
+2. **Build:** press Export in the K9 panel, or `k9 build <breed>`, which runs `blender -b <file> --python blender/k9_panel.py -- --export <breed>` with the pinned Blender; writes `detail.glb` and textures to `out/<breed>/`, and runs the Blender-side validator (Unit Scale, version, normalised weights, closed solids, required bones, morphs and shapes).
 3. **Package:** `k9 package out/<breed>` (site repo, TypeScript) builds the LOD, writes the manifest with every file's sha256 and `topologyRevision`, hashes the manifest into `assetRevision`, renames the folder to `<rev12>`, and checks rest bounds against `landmarks.json` and the byte budget.
 4. **Preview:** the dev server reads `out/` through `K9_PACKAGE_ROOT` and reloads the breed in place; a package that fails to load leaves the last good one on screen with the error.
 5. **Check:** `k9 check <breed>` runs its goldens (spec §09).
