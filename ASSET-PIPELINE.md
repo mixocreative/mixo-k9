@@ -27,7 +27,7 @@ The editor's fit, colour and collar steps (spec §04B) work on every breed only 
 - **Ear and tail shapes** the breed supports, authored the same way on the same mesh. A bob tail is an authored stub; the validator rejects degenerate or too-thin geometry under every shape.
 - **Shoulder height** default and range, and **traits** (size class, ear type, coat length).
 - **UVs** for print-resolution colour.
-- **Region masks** (from Gate C) for the regions the breed has, soft 8-bit; missing regions fall back as `look-<ver>.json` says.
+- **Region masks** for the regions the breed has (the `belly` mask from Gate B, the rest from Gate C), soft 8-bit; missing regions fall back as `look-<ver>.json` says.
 - **Rest-position map** (from Gate C): authored-rest position per texel, 16-bit float.
 - **Fixed-features texture:** eyes, nose, pads, claws, mouth.
 - **Coat colours** and the lighter-belly default.
@@ -64,6 +64,6 @@ The same loop serves a weight fix, a new morph and a new breed. Goal: a minute o
 4. **Preview:** the dev server reads `out/` through `K9_PACKAGE_ROOT` and reloads the breed in place; a package that fails to load leaves the last good one on screen with the error.
 5. **Check:** `k9 check <breed>` runs its goldens (spec §09).
 6. **Approve:** the owner reviews it in the browser, on a phone too.
-7. **Release:** `k9 release <breed>` copies the package to `breeds/<id>/<rev12>/` (one commit), then sets `live` and `previous` in `breeds.json` with `approvedBy` and `approvedOn` (a second commit: the approval record). CI re-hashes, re-runs schema and golden checks, and enforces the size budget.
+7. **Release:** `k9 release <breed>` copies the package to `breeds/<id>/<rev12>/` (one commit), then sets `live` and `previous` in `breeds.json` with `approvedBy` and `approvedOn` (a second commit: the approval record). `k9 release` refuses a revision that breaks the compatible-revision rule (spec §08). CI re-hashes, re-runs schema and golden checks, and enforces the size budget.
 8. **Rollback:** revert the `breeds.json` commit; the previous revision is still deployed.
-9. **New breed or variant:** the same steps, plus its landmarks, goldens for every preset and a P3 run before it is listed. A variant (another coat, a cut) is its own package id with `variantOf`; it never changes the breed it varies (spec §01 Extension points). Adding a breed touches no code and no other breed.
+9. **New breed or variant:** the same steps, plus its landmarks, goldens for every preset and a P3 run before it is listed. A variant (another coat, a cut) is its own package id with `variantOf`; it never changes the breed it varies (spec §01 Extension points). An **incompatible change** to a released breed (retopology, new UVs, a removed shape, a new silhouette) is released as a new id (`pug-2`); the old id is marked `retired` in `breeds.json` and its last package stays deployed for saved projects. Adding a breed touches no code and no other breed.

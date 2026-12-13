@@ -22,6 +22,7 @@ Each row blocks the gate in its "Needed by" column until filled.
 | Named iPhone (oldest supported model) | | B |
 | CI runner and whether headless software WebGL works | settled in Gate 0 | 0 |
 | Labrador sculpt and licence | | A2 |
+| Pug and Dachshund blockouts (rough sculpts) | | A2 |
 | Sculpts and licences for the other seven breeds | | C (per breed) |
 
 ## Toolchain (pinned in Gate 0)
@@ -49,11 +50,12 @@ In `src/engine/limits.ts` (test tolerances kept apart from runtime limits), writ
 | Name | Starting value | Used by |
 | --- | --- | --- |
 | `VERTEX_PARITY_TOL_M` | 1e-6 | P0, goldens |
-| `BOUNDS_TOL_MM` | max(0.1 %, 0.02 mm) | P0, §07 step 8 |
+| `BOUNDS_TOL_MM` | max(0.1 %, 0.02 mm) | P0, §07 step 9 |
 | `GOLDEN_DRIFT_TOL_M` | 1e-5 | goldens |
 | `FIT_JOINT_TOL_M` | 1e-3 | fitted goldens |
 | `LOD_LANDMARK_TOL_M` | 2e-3 | T07 |
 | `CONTACT_TOL_MM` | 0.5 at print size | T01 |
+| `REVISION_DRIFT_TOL_M` | 1e-3 | `k9 release` compatible-revision rule |
 
 ## Gate 0: walking skeleton
 
@@ -100,14 +102,15 @@ Tasks, in order (each commit builds alone):
 
 1. Labrador sculpt into the asset repo (Git LFS; `blender/`, `pins.json`).
 2. Rig it: try Rigify's quadruped metarig, then Auto-Rig Pro's dog preset (O-RIG); record which worked and the hours.
-3. Author the **full rig** (D-RIG-2): spine, limbs, paws, tail and ear chains, jaw, tongue chain, eyes and eyelids, with the mouth interior, teeth and tongue as closed solids. Check it against every feature that will use it (presets, Rotate joints, Drag paws, face presets, coat attachment); this is the rig frozen as 1.0.0 at Gate B entry. Then the three fit controls (min and max morph each, with joint offsets), one ear and one tail shape, and standing, sitting, lying and a mouth-open pose.
+3. Author the **full rig** (D-RIG-2): spine, limbs, paws, tail and ear chains, jaw, tongue chain, eyes and eyelids, with the mouth interior, teeth and tongue as closed solids. Check it against every feature that will use it (presets, Rotate joints, Drag paws, face presets, coat attachment); this is the rig frozen as 1.0.0 at Gate B entry. Then the three fit controls (min and max morph each, with joint offsets), one ear and one tail shape, the `belly` region mask, and standing, sitting, lying and a mouth-open pose.
+3b. **Prove the rig on contrasting anatomy before freezing it:** fit the same full rig to the Pug and Dachshund blockouts and check jaw open, tongue out and sit on each. Record the hours. Any bone or chain it lacks is added now, before 1.0.0.
 4. Self-intersection trials for sit and lie (O-SELF): (a) corrective rest shapes, (b) Manifold `levelSet` narrow band at three voxel sizes, (c) overlapping limb and torso shells. Record detail loss, time and peak memory for each.
 5. Export the chosen result as STL; slice; print on resin at the default size; inspect.
 6. Export two package candidates (O-MESH): (a) full detail with all morphs, meshopt-compressed; (b) mid-resolution mesh plus displacement map. Record size, and load and export memory in the Gate A harness on the named phones (or the nearest available device).
 7. Record hours for every step (O-AUTHOR).
 
 **Entry:** Gate A P0 passed; Environment rows for A2.
-**Pass:** a sitting Labrador prints from Blender as a watertight manifold solid without slicer repair; the full rig is reviewed against every feature; O-MESH, O-RIG, O-SELF, O-AUTHOR and the byte budget are decided in DECISIONS from the recorded numbers; O-BREEDS is confirmed or cut.
+**Pass:** a sitting Labrador prints from Blender as a watertight manifold solid without slicer repair; the full rig has been fitted to Labrador, Pug and Dachshund (step 3b) and reviewed against every feature; O-MESH, O-RIG, O-SELF, O-AUTHOR and the byte budget are decided in DECISIONS from the recorded numbers; O-BREEDS is confirmed or cut.
 
 ## Gate B: first usable editor (Labrador)
 
@@ -120,7 +123,7 @@ Tasks, in order (each commit builds alone):
 | P1: resin print | Labrador, closed mouth, standing and sitting, default colours, browser export on desktop | Self-intersection path as O-SELF decided; Printable (watertight manifold); no slicer repair; the print passes visual and dimensional inspection. |
 | P1f: FDM print | Labrador standing; FDM coupons (feature, gap, connection) | Slices without repair; coupons set the FDM values in `limits.ts`; warning fixtures prove each FDM warning fires. |
 | P2: desktop budgets | smooth Labrador at two print sizes on the named desktop | *Measurement:* frame rate, peak memory, export time, cancel latency, output size; sets the desktop budgets. |
-| P5: phones | the same export on the named Android phone and iPhone | Edit, export and download complete with no tab crash, or the memory guard stops with "Too detailed for this device" before the limit; *measurement:* sets the phone budgets and `SDF_MAX_VOXELS`. |
+| P5: phones | the same export on the named Android phone and iPhone | Edit, export and download of the default Labrador at O-SIZE default detail **complete** on both phones with no tab crash. Separately, an oversized workload makes the memory guard stop with "Too detailed for this device" before the limit. *Measurement:* sets the phone budgets and `SDF_MAX_VOXELS`. |
 
 **Pass:** P1, P1f, P2, P5; T02, T05, T06, T07, T08; goldens for every launch preset; O-SIZE recorded from the prints. From this deploy schemas are 1.0.0 (D-MIGRATE-1).
 
@@ -178,7 +181,7 @@ Tasks, in order (each commit builds alone):
 
 | Test | Fixture and measurement | Pass condition |
 | --- | --- | --- |
-| P2c: coat budgets | a short and a medium coat on the named desktop, Android phone and iPhone, at two print sizes | Printable; export within the device budgets set in P2 and P5 (or the memory guard stops cleanly); coupon and print per category (T04). |
+| P2c: coat budgets | a short and a medium coat on the named desktop, Android phone and iPhone, at two print sizes | Printable; the default coated dog at O-SIZE completes export and download on every device class within the budgets set in P2 and P5; the memory guard is tested separately at an oversized coat; coupon and print per category (T04). |
 
 ## Gate I: coats, long, curly and corded
 
