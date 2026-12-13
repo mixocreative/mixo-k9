@@ -11,6 +11,9 @@ The order the export worker (Gate B) will call them in:
 | `triangleMesh.ts` | the mesh shape every step passes on (`positions`, `indices`), its bounds, three vector helpers |
 | `scale.ts` | `resolvePrintScale`: ratio 1:N or a target height, length or width on the posed body; `scaleToPrintMm`: metres to the millimetre export copy |
 | `testMeshes.ts` | boxes for the tests, and the Gate A P0 cube at print size; imported only by tests |
+| `validateGeometry.ts` | measures a mesh against the solid checks (finite, degenerate, holes, edges, winding, volume, parts, self-intersection); profile warnings are a stub until coupons set minimums |
+| `countSelfIntersections.ts` | counts triangle pairs that cut through each other; touching does not count |
+| `decideExportLabel.ts` | Printable or Failed from that report, with the failing `SOLID-*` codes; the only place a label is assigned |
 
 Units: metres until `scaleToPrintMm`, millimetres after. Parameter names say which (`meshM`, `meshMm`).
 Every tolerance is in `../limits.ts`.
