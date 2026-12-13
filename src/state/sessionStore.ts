@@ -23,6 +23,8 @@ export interface SessionState {
   /** Which gated stages exist. `proceduralCoat` opens when a breed with such a coat is loaded (Gate B on). */
   openGates: readonly Gate[];
   moves: readonly MoveLine[];
+  /** The last autosave could not be written (quota, private mode): the status chip says so until one succeeds. */
+  autosaveFailed: boolean;
 }
 
 export const useSession = create<SessionState>(() => ({
@@ -30,4 +32,5 @@ export const useSession = create<SessionState>(() => ({
   dialog: null,
   openGates: import.meta.env.DEV ? ['devBuild'] : [],
   moves: [],
+  autosaveFailed: false,
 }));

@@ -1,0 +1,92 @@
+// Turns a project into the saved file and back (spec §08 "Saved project", schemas/project.schema.json). Pure.
+// Autosave stores the same text, so there is one format to migrate.
+import { validateSchema } from '../assets/validateSchema';
+import type { ExportFormat, PrintProfile } from '../contracts/exportSnapshot';
+import { DEFAULT_TARGET_HEIGHT_MM, PROJECT_MAX_BYTES } from '../engine/limits';
+import type { PoseDocument } from '../engine/pose/composePose';
+import { makeProject, type Project, type ProjectBreed } from './projectStore';
+
+const SCHEMA_VERSION = '0.1.0';
+
+/** Why a file did not open. Stable codes; the screen has a sentence for each. */
+export type ProjectFileError = 'PROJECT-TOO-BIG' | 'PROJECT-NOT-JSON' | 'PROJECT-SCHEMA' | 'PROJECT-NO-BREED';
+
+/** The file's shape: project.schema.json fixes the outer fields, this fixes what Gate B puts in the open ones. */
+interface ProjectFile {
+  schemaVersion: string;
+  projectId: string;
+  appVersion: string;
+  breed: ProjectBreed;
+  fit?: { proportions?: Record<string, number> };
+  colour?: { baseHex?: string | null; base?: string | null; lightness?: number; lighterBelly?: boolean };
+  pose?: PoseDocument;
+  export?: { printProfile?: PrintProfile; format?: ExportFormat; ratio?: number; targetHeightMm?: number };
+}
+
+/**
+ * Input: a project that has a breed, and the app's version. Output: the file's text.
+ * Never saved (spec §08): evaluated geometry, resolved joint angles. Colours are saved as hex and the pose is
+ * embedded whole, so the file means the same dog whatever the catalogue becomes.
+ */
+export function writeProjectFile(project: Project & { breed: ProjectBreed }, appVersion: string): string {
+  const { size } = project.export;
+  const file: ProjectFile = {
+    schemaVersion: SCHEMA_VERSION,
+    projectId: project.projectId,
+    appVersion,
+    breed: project.breed,
+    fit: { proportions: project.fit },
+    colour: project.colour,
+    ...(project.pose && { pose: project.pose }),
+    export: {
+      ...(project.export.printProfile && { printProfile: project.export.printProfile }),
+      format: project.export.format,
+      ...(size.kind === 'ratio' ? { ratio: size.oneTo } : { targetHeightMm: size.mm }),
+    },
+  };
+  return `${JSON.stringify(file, null, 2)}\n`;
+}
+
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+
+/**
+ * Input: the text of a project file (untrusted). Output: the project, or the code of why not.
+ * The file is checked against its schema before any field is used, and refused above PROJECT_MAX_BYTES.
+ * Fields the schema leaves open are read one by one, so a wrong type falls back to the default instead of
+ * reaching the engine.
+ * shortcut: no decideProjectLoad yet (spec §08 "Reopening"): the breed's revision is not compared with the
+ * live one and no notice is shown; the caller only checks the breed id exists. Schema migrators start at 1.0.0.
+ */
+export function readProjectFile(text: string): { project: Project & { breed: ProjectBreed } } | { error: ProjectFileError } {
+  if (text.length > PROJECT_MAX_BYTES) return { error: 'PROJECT-TOO-BIG' };
+  let raw: unknown;
+  try { raw = JSON.parse(text); } catch { return { error: 'PROJECT-NOT-JSON' }; }
+  if (validateSchema('project.schema.json', raw)) return { error: 'PROJECT-SCHEMA' };
+  const file = raw as ProjectFile;
+  const defaults = makeProject();
+
+  const proportions = Object.entries(file.fit?.proportions ?? {}).filter((entry): entry is [string, number] => isNumber(entry[1]));
+  const { colour, export: saved } = file;
+  const size = isNumber(saved?.ratio) && saved.ratio > 0
+    ? { kind: 'ratio' as const, oneTo: saved.ratio }
+    : { kind: 'target' as const, dimension: 'height' as const, mm: isNumber(saved?.targetHeightMm) && saved.targetHeightMm > 0 ? saved.targetHeightMm : DEFAULT_TARGET_HEIGHT_MM };
+  return {
+    project: {
+      projectId: file.projectId,
+      breed: file.breed,
+      fit: Object.fromEntries(proportions),
+      colour: {
+        baseHex: typeof colour?.baseHex === 'string' && /^#[0-9a-f]{6}$/.test(colour.baseHex) ? colour.baseHex : null,
+        base: typeof colour?.base === 'string' ? colour.base : null,
+        lightness: isNumber(colour?.lightness) ? colour.lightness : 0,
+        lighterBelly: typeof colour?.lighterBelly === 'boolean' ? colour.lighterBelly : defaults.colour.lighterBelly,
+      },
+      pose: file.pose ?? null,
+      export: {
+        printProfile: (['resin', 'fdm', 'fullColour'] as const).find((profile) => profile === saved?.printProfile) ?? null,
+        format: saved?.format === '3mf' ? '3mf' : 'stl',
+        size,
+      },
+    },
+  };
+}
