@@ -15,3 +15,4 @@ Appended as breeds land. Format: breed - status - note.
 - miniature-schnauzer, shiba-inu, bernese, maltese, greyhound - done
 - All 22 breeds: no FAILED. Renders re-made after a camera-crop fix (tall dogs).
 - labrador: 2.1 compared with 2.0 on the same image and seed; 2.1 is better and is now labrador_hunyuan.glb (see README).
+yorkshire-terrier: Codex image v2 (v1 had no tail and a blunt face)
