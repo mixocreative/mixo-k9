@@ -1,0 +1,21 @@
+golden-retriever|Golden Retriever, golden coat kept tidy and close to the body, feathered tail carried level
+german-shepherd|German Shepherd Dog, black and tan saddle, erect ears, bushy saber tail hanging low
+french-bulldog|French Bulldog, fawn, bat ears erect, flat face, short screw tail
+pug|Pug, fawn with black mask, curled tail over the hip, flat face
+dachshund|smooth-haired standard Dachshund, red, long low body, short legs
+chihuahua|smooth-coat Chihuahua, fawn, apple head, large erect ears
+toy-poodle|Toy Poodle, apricot, short even sporting clip close to the body (not a show clip)
+pomeranian|Pomeranian, orange, coat trimmed tidy and rounded, tail curled over the back
+shih-tzu|Shih Tzu, gold and white, short puppy cut close to the body, tail curled over the back
+beagle|Beagle, tricolour, long drop ears, tail carried up
+corgi|Pembroke Welsh Corgi, red and white, erect ears, no tail (docked)
+border-collie|Border Collie, black and white smooth coat, semi-erect ears, tail low
+cocker-spaniel|English Cocker Spaniel, golden, coat tidy and trimmed close, long ears
+boxer|Boxer, fawn with white chest, natural drop ears, natural tail
+great-dane|Great Dane, fawn with black mask, natural drop ears, long tail hanging
+yorkshire-terrier|Yorkshire Terrier, blue and tan, short puppy trim close to the body, erect ears
+miniature-schnauzer|Miniature Schnauzer, salt and pepper, tidy trim with short beard, natural erect-folded ears
+shiba-inu|Shiba Inu, red with urajiro, erect ears, tail curled over the back
+bernese|Bernese Mountain Dog, tricolour, coat tidy and close, tail hanging low
+maltese|Maltese, white, short puppy cut close to the body, drop ears, tail curled over the back
+greyhound|Greyhound, brindle, deep chest, tucked belly, long thin tail hanging low
