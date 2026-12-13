@@ -1,0 +1,33 @@
+// Holds the session state that is never saved: the current stage, the dialog over it, and the move log
+// (spec §11 "State ownership"). Only goTo (src/stages/goTo.ts) writes the stage, the dialog and the log.
+import { create } from 'zustand';
+import type { Gate, MoveReason, StageId } from '../stages/registry';
+
+/** One line of the move log: where from, where to, why, and what happened to the person's work. */
+export interface MoveLine {
+  from: StageId;
+  to: StageId;
+  reason: MoveReason;
+  kept: string;
+  discarded: string;
+}
+
+/** The diagnostic bundle carries the last 50 moves (spec §01 "Support without a backend"). */
+export const MOVE_LOG_MAX = 50;
+
+export interface SessionState {
+  /** The stage, mode or job state the person is in. */
+  stage: StageId;
+  /** The dialog open over it, if any. */
+  dialog: StageId | null;
+  /** Which gated stages exist. `proceduralCoat` opens when a breed with such a coat is loaded (Gate B on). */
+  openGates: readonly Gate[];
+  moves: readonly MoveLine[];
+}
+
+export const useSession = create<SessionState>(() => ({
+  stage: 'boot',
+  dialog: null,
+  openGates: import.meta.env.DEV ? ['devBuild'] : [],
+  moves: [],
+}));
