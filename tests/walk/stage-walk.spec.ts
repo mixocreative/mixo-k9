@@ -148,6 +148,15 @@ test('the stage walk visits every shipped stage by every key', async ({ page }, 
   await check('breed root is shown', () => expect(ui(rootHandle('breed'))).toBeVisible());
   // The dog loads behind the first stage. An export started before it is there has nothing to export.
   await check('the dog is on show', () => expect(ui('viewport.canvas')).toHaveAttribute('data-state', 'dog', { timeout: 60_000 }));
+  // The walk is about the stages, and exports some fifteen times: it takes the Labrador, whose standing export
+  // is under a second. The first breed of the list is whichever sorts first; on 2026-12-14 that was a draft
+  // whose standing dog is rebuilt (16 s an export), which ran the walk past its timeout. Each breed's own
+  // export is checked in tests/unit/breed-evaluation.test.ts. Not a counted check: it is setup, not a move.
+  const labrador = ui('breed.choice.labrador-placeholder');
+  if ((await labrador.getAttribute('aria-pressed')) !== 'true') {
+    await (touch ? labrador.tap() : labrador.click());
+    await expect(labrador).toHaveAttribute('aria-pressed', 'true', { timeout: 60_000 });
+  }
 
   for (const move of SHIPPED_MOVES) {
     if (move.from !== 'boot' && keysForMove(move).length === 0) {
