@@ -7,6 +7,9 @@ import type { PoseDocument } from '../engine/pose/composePose';
 import { makeProject, type Project, type ProjectBreed } from './projectStore';
 
 const SCHEMA_VERSION = '0.1.0';
+/** The catalogue kinds a project can swap a part of, and the shape of the reference it stores (`id@version`). */
+const PART_KINDS = ['ear', 'tail'];
+const ITEM_REF = /^[a-z0-9][a-z0-9-]*@[1-9][0-9]*$/;
 
 /** Why a file did not open. Stable codes; the screen has a sentence for each. */
 export type ProjectFileError = 'PROJECT-TOO-BIG' | 'PROJECT-NOT-JSON' | 'PROJECT-SCHEMA' | 'PROJECT-NO-BREED';
@@ -17,7 +20,7 @@ interface ProjectFile {
   projectId: string;
   appVersion: string;
   breed: ProjectBreed;
-  fit?: { proportions?: Record<string, number> };
+  fit?: { proportions?: Record<string, number>; parts?: Record<string, string> };
   colour?: { baseHex?: string | null; base?: string | null; lightness?: number; lighterBelly?: boolean };
   pose?: PoseDocument;
   export?: { printProfile?: PrintProfile; format?: ExportFormat; ratio?: number; targetHeightMm?: number };
@@ -35,7 +38,7 @@ export function writeProjectFile(project: Project & { breed: ProjectBreed }, app
     projectId: project.projectId,
     appVersion,
     breed: project.breed,
-    fit: { proportions: project.fit },
+    fit: { proportions: project.fit, parts: project.parts },
     colour: project.colour,
     ...(project.pose && { pose: project.pose }),
     export: {
@@ -66,6 +69,8 @@ export function readProjectFile(text: string): { project: Project & { breed: Pro
   const defaults = makeProject();
 
   const proportions = Object.entries(file.fit?.proportions ?? {}).filter((entry): entry is [string, number] => isNumber(entry[1]));
+  // Added after the first saved files: a file without `fit.parts` is a dog that wears the breed's own.
+  const parts = Object.entries(file.fit?.parts ?? {}).filter((entry): entry is [string, string] => PART_KINDS.includes(entry[0]) && typeof entry[1] === 'string' && ITEM_REF.test(entry[1]));
   const { colour, export: saved } = file;
   const size = isNumber(saved?.ratio) && saved.ratio > 0
     ? { kind: 'ratio' as const, oneTo: saved.ratio }
@@ -75,6 +80,7 @@ export function readProjectFile(text: string): { project: Project & { breed: Pro
       projectId: file.projectId,
       breed: file.breed,
       fit: Object.fromEntries(proportions),
+      parts: Object.fromEntries(parts),
       colour: {
         baseHex: typeof colour?.baseHex === 'string' && /^#[0-9a-f]{6}$/.test(colour.baseHex) ? colour.baseHex : null,
         base: typeof colour?.base === 'string' ? colour.base : null,

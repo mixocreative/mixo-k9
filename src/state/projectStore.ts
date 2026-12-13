@@ -22,6 +22,11 @@ export interface Project {
   breed: ProjectBreed | null;
   /** Fit slider values by control id, each −1…1. A control not listed is 0. */
   fit: Record<string, number>;
+  /**
+   * The swapped ear and tail parts (D-PARTS-1): catalogue kind (`ear`, `tail`) to the part's `id@version`.
+   * A kind not listed wears the breed's own.
+   */
+  parts: Record<string, string>;
   colour: ProjectColour;
   /** null is the rest pose. */
   pose: PoseDocument | null;
@@ -34,6 +39,7 @@ export function makeProject(): Project {
     projectId: crypto.randomUUID(),
     breed: null,
     fit: {},
+    parts: {},
     colour: { baseHex: null, base: null, lightness: 0, lighterBelly: true },
     pose: null,
     export: { printProfile: null, format: 'stl', size: { kind: 'target', dimension: 'height', mm: DEFAULT_TARGET_HEIGHT_MM } },
@@ -46,7 +52,7 @@ const commit = (change: Partial<Project>) => useProject.setState(change);
 const POSE_VERSIONS = { schemaVersion: '0.1.0', rigVersion: '0.1.0' };
 
 /**
- * Puts the project on a breed. Fit values and colours carry over (spec §04B "Breed switch"); the new breed's
+ * Puts the project on a breed. Fit values, parts and colours carry over (spec §04B "Breed switch"); the new breed's
  * own belly default applies only to a project that has no breed yet.
  */
 export function switchBreed(breed: ProjectBreed, lighterBellyDefault: boolean): void {
@@ -56,6 +62,12 @@ export function switchBreed(breed: ProjectBreed, lighterBellyDefault: boolean): 
 
 export function setFit(controlId: string, value: number): void {
   commit({ fit: { ...useProject.getState().fit, [controlId]: value } });
+}
+
+/** Swaps the ear or the tail for a catalogue part (`id@version`), or back to the breed's own (null). */
+export function setPart(kind: string, ref: string | null): void {
+  const { [kind]: _before, ...others } = useProject.getState().parts;
+  commit({ parts: ref ? { ...others, [kind]: ref } : others });
 }
 
 export function setBaseColour(change: Partial<ProjectColour>): void {
