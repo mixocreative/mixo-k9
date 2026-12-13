@@ -1,4 +1,11 @@
 {
+  "dachshund": {
+    "title": "Dachshund (draft)",
+    "live": "b52333b630095a53d69766dd1ec1d541a393377a3f3d4bfbfb74c9bcf1e3504d",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "french-bulldog": {
     "title": "French Bulldog (draft)",
     "live": "633354c8c4ff4a4d0583558f125e73b30ce9b31a192af95352e5d272ab67d151",
