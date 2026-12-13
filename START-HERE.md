@@ -3,7 +3,8 @@
 **What this is:** mixoK9, a browser editor where a person makes their own dog and exports it for 3D printing.
 Contracts are in [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md) (§NN), build order in
 [BUILD-PLAN.md](BUILD-PLAN.md), reasons in [DECISIONS.md](DECISIONS.md). The code is at **Gate 0**: an empty app
-that passes its guards.
+that passes its guards. Results: [calibration/gate-0-report.md](calibration/gate-0-report.md). Large files and
+their next cut: [SIZE-DEBT.md](SIZE-DEBT.md).
 
 ## Run it
 
@@ -69,6 +70,128 @@ current stage id and every `data-ui` name on screen.
 | `dev.assetPreview` | stage | development builds only |
 
 At Gate 0 every stage is a placeholder drawn by `src/stages/Shell.tsx`.
+
+## Module map
+
+One job per module, said in its first line. Folders that exist at Gate 0 (the full plan is spec §11):
+
+| Folder | Holds | Read first |
+| --- | --- | --- |
+| `src/engine/` | pure code, no React, no Babylon | `limits.ts` (every tolerance and limit) |
+| `src/assets/` | hash and schema checks | `validateSchema.ts` |
+| `src/catalogue/` | loading content | `loadCatalogue.ts` |
+| `src/state/` | stores | `sessionStore.ts` |
+| `src/stages/` | stages, moves, the shell | `README.md`, then `registry.ts` |
+| `src/render/` | the Babylon side | `probeWebgl.ts` |
+| `src/ui/` | shared components, words, styles | `locale.ts`, `styles/index.css` |
+| `schemas/`, `tests/fixtures/` | JSON schemas and one valid fixture each | |
+| `catalogue/`, `breeds/` | content as data | their `README.md` |
+| `tests/guards/` | the rules that fail the build | `README.md` |
+| `tests/walk/` | browser tests | `stage-walk.spec.ts` |
+| `tools/` | generators: catalogue index, wordmark | |
+| `vendor/` | pinned copies from the skills | `README.md` |
+
+Not there yet: `src/contracts/`, `src/worker/`, `tools/k9/`, `goldens/` (Gates A to B).
+
+## Glossary
+
+One word per thing, the same on screen, in code and in docs. Engine words never reach the screen.
+
+| Screen or doc word | In code | Means |
+| --- | --- | --- |
+| step | a `stage` listed in `STEP_ORDER` | one stop of the guided flow: Breed, Fit, Coat, Colour, Collar, Pose, Face, Export |
+| stage / mode / dialog / job state | `StageKind` | a screen / a tool inside a stage with its own Done / a modal over a stage / a wait |
+| move | `Move`, `goTo` | going from one stage to another, with a reason |
+| move log | `sessionStore.moves`, `[stage]` lines | the last moves, one line each |
+| key | `<button>`, `Key` | anything a person presses |
+| primary | `PrimaryKey`, `decidePrimary` | the one main action of a view (red) |
+| handle | `data-ui` | the stable name of a part on screen |
+| gate (of a stage) | `Gate`, `openGates` | what must be true for a stage to exist. Not a build gate |
+| Gate 0, A, B… | BUILD-PLAN | a milestone of the build |
+| Rotate joints | `pose.rotate` (FK) | turning one joint by hand |
+| Drag paws | `pose.drag` (IK) | pulling a paw, the head or the pelvis to a place |
+| Paint patches | `colour.paint` | painting colour onto the coat |
+| model version | `assetRevision` | which build of a breed a project was saved with |
+| Filament (FDM), Resin, Full colour | `printProfile` | how the dog will be printed |
+| Printable / Failed | `decideExportLabel` (Gate B) | the export is a watertight solid, or not |
+| item, kind | `CatalogueItem`, `CatalogueKind` | one piece of content (a pose, a colour…) and which sort it is |
+| breed package | `breeds/<id>/<rev12>/` | one built, immutable breed |
+| role | CSS variables in `palette.css` | a colour by its meaning (`--primary`, `--signal`) |
+| module (on screen) | `.module` | a plate with the ink edge. A code module is a file |
+| guard, `.bad` fixture | `tests/guards/` | a rule that fails the build; the broken example that proves it can fail |
+
+## State map
+
+At Gate 0 one store exists. The full table of who owns what (project, history, preferences, camera, packages,
+export job) is spec §11 "State ownership"; add a row here when the store is built.
+
+| State | Owner | Persists | Resets |
+| --- | --- | --- | --- |
+| current stage, open dialog | `sessionStore`, written only by `goTo` | no | page load |
+| move log | `sessionStore` | no | page load; keeps the last `MOVE_LOG_MAX` |
+| open gates | `sessionStore` | no | page load (Gate B: on breed switch) |
+
+## Recipes
+
+Each names every file the change touches. Finish with the "Before every push" line.
+
+**Add a stage (or mode, dialog)**
+1. `src/stages/registry.ts`: the entry in `STAGES` (id in screen words, kind, title key, owner, gate), its place
+   in `STEP_ORDER` if it is a step, and its moves in `buildMoves`.
+2. `src/ui/locale.ts`: its title string (the registry does not compile without it).
+3. `src/stages/handles.ts`: `decidePrimary`, only if its main action is not Export or Done.
+4. Once it has code of its own: `src/stages/<id>/` with a README (what the person does, ways in, ways out and
+   what each does to their work), the `owner` in the registry pointing at it, and `Shell.tsx` drawing it.
+5. `src/stages/registry.test.ts`: the id list.
+6. `tests/stage-walk.count.json`: run `npm run walk`, read the new count from the failure, put it in.
+7. The stage table above.
+
+**Add a control**
+1. The stage's view: a `Key` (or a shared component from `src/ui/`) with `data-ui="<stageId>.<part>"`, a new
+   name that was never used before.
+2. `src/ui/locale.ts`: its word.
+3. If it moves to another stage, it is a move: `buildMoves` in `registry.ts`; `handles.ts` then names its key
+   and `Shell.tsx` draws it with no further change.
+4. If it changes the dog (Gate B on): a command in `src/state/` (spec §08A), never a direct store write.
+5. `tests/stage-walk.count.json` if the walk now presses one more key.
+
+**Add a string**
+1. `src/ui/locale.ts`: the key and the English text in `en` (and in the `zh-Hant` and `ja` catalogs once they
+   ship). Screen words only; add a new word to the glossary.
+2. The view: `t('the.key')`. No sentence in a view file.
+
+**Add a breed** (from Gate A2; ASSET-PIPELINE.md has the authoring side)
+1. `k9 release` writes `breeds/<id>/<rev12>/` and the breed's entry in `breeds/breeds.json`. No code changes
+   and no other breed changes; if a code change seems needed, the content is naming itself in `src/`.
+2. Goldens for it in `goldens/<id>/`.
+3. The `breeds-budget` guard must still pass.
+For the test breed: edit `breeds/_fixture/<rev12>/manifest.json`, then rename the folder to the first 12 hex
+characters of the file's sha256 (`tests/unit/catalogue-extension.test.ts` prints the mismatch).
+
+**Add a catalogue item:** one file, `catalogue/<kind folder>/<id>/<version>.json` (`catalogue/README.md`).
+
+**Add a schema:** `schemas/<name>.schema.json` and one valid `tests/fixtures/<name>/ok.json`.
+
+**Add a guard:** `tests/guards/<name>.mjs`, its `tests/guards/<name>.bad/`, a line in `guards.mjs`, a row in
+`tests/guards/README.md`.
+
+**Change a tolerance or limit:** `src/engine/limits.ts` only, in a commit that says why.
+
+**Update a file copied from a skill:** `vendor/README.md`.
+
+## Known rough edges
+
+- `vendor/human-code/commits-check.mjs`, run bare on Windows, empties `node_modules` (`tests/guards/README.md`
+  has the cause and the wrapper that prevents it). The fix belongs in the human-code skill; then re-pin.
+- `validateSchema.ts` uses ajv's runtime compile, which a strict Content-Security-Policy blocks. Next step:
+  ajv standalone validators, when the site first sets a CSP.
+- The narrow layout's sheet is a fixed half height; it should drag to full (spec §04A). Next step: with the
+  first stage whose controls do not fit, at Gate B.
+- The wordmark's aspect ratio is written twice (the SVG's viewBox and `shell.css`). Nothing checks they match.
+- Fonts ship as woff2 with a woff fallback that no target browser needs. Next step: drop the woff copies if the
+  size ever matters.
+- The stage walk takes about half a minute per browser and grows with the square of the step count.
+  Next step if it passes two minutes: walk each step-to-step move once instead of from every step.
 
 ## The look
 
@@ -160,7 +283,7 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
 20. **The narrow size runs as a touch phone** (`hasTouch`, `isMobile`), so `(pointer: coarse)` matches and the
     44 px check runs; the wide size has a fine pointer and hovers each key before measuring contrast.
 21. **The WebGL probe is a mode of the app page** (`?probe=webgl` draws one Babylon frame instead of the app),
-    not a second HTML entry. Babylon loads only then, as its own chunk (about 0.6 MB; Vite's size warning at
-    build is that chunk).
+    not a second HTML entry. Babylon loads only then, as its own chunk; Vite's "larger than 500 kB" warning
+    at build is that chunk.
 22. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
    `schemas/<name>.schema.json`.
