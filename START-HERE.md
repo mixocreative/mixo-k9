@@ -89,10 +89,11 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | `catalogue/`, `breeds/` | content as data | their `README.md` |
 | `tests/guards/` | the rules that fail the build | `README.md` |
 | `tests/walk/` | browser tests | `stage-walk.spec.ts` |
-| `tools/` | generators: catalogue index, wordmark | |
+| `tools/` | generators (catalogue index, wordmark), deploy, and `tools/k9/`, the breed packager | `README.md` |
 | `vendor/` | pinned copies from the skills | `README.md` |
 
-Not there yet: `src/contracts/`, `src/worker/`, `tools/k9/`, `goldens/` (Gates A to B).
+Not there yet: `src/contracts/`, `src/worker/`, `goldens/`, and the `check` and `release` commands of `tools/k9/`
+(Gates A to B).
 
 ## Glossary
 
@@ -119,6 +120,8 @@ One word per thing, the same on screen, in code and in docs. Engine words never 
 | warning | `ValidationReport.warnings` | a profile minimum not met; shown beside the label, never changes it |
 | item, kind | `CatalogueItem`, `CatalogueKind` | one piece of content (a pose, a colour…) and which sort it is |
 | breed package | `breeds/<id>/<rev12>/` | one built, immutable breed |
+| compatible revision | `checkCompatibleRevision` | a new build of a breed that may replace the live one: same triangles, nothing removed, landmarks where they were |
+| shape key | `shapeKeys` in the manifest | a morph target of the detail mesh, by its Blender name |
 | role | CSS variables in `palette.css` | a colour by its meaning (`--primary`, `--signal`) |
 | module (on screen) | `.module` | a plate with the ink edge. A code module is a file |
 | guard, `.bad` fixture | `tests/guards/` | a rule that fails the build; the broken example that proves it can fail |
@@ -164,10 +167,12 @@ Each names every file the change touches. Finish with the "Before every push" li
 2. The view: `t('the.key')`. No sentence in a view file.
 
 **Add a breed** (from Gate A2; ASSET-PIPELINE.md has the authoring side)
-1. `k9 release` writes `breeds/<id>/<rev12>/` and the breed's entry in `breeds/breeds.json`. No code changes
-   and no other breed changes; if a code change seems needed, the content is naming itself in `src/`.
-2. Goldens for it in `goldens/<id>/`.
-3. The `breeds-budget` guard must still pass.
+1. `npm run package:breed -- <export folder> --id <id> --title <name>` writes `breeds/<id>/<rev12>/` and the
+   breed's entry in `breeds/breeds.json` (`tools/README.md`). No code changes and no other breed changes; if a
+   code change seems needed, the content is naming itself in `src/`.
+2. Goldens for it in `goldens/<id>/` (from Gate A).
+3. `npm test` and `npm run guard` must still pass: they re-hash the package, check it against the schemas and
+   keep `breeds/` under the budget.
 For the test breed: edit `breeds/_fixture/<rev12>/manifest.json`, then rename the folder to the first 12 hex
 characters of the file's sha256 (`tests/unit/catalogue-extension.test.ts` prints the mismatch).
 
@@ -218,6 +223,42 @@ choice to confirm or change.
 7. **A malformed mesh throws** (`RangeError`: an index past the last vertex, a cut STL) rather than Failing:
    it is a bug in the pipeline, not a property of the dog.
 
+## k9 package: assumptions and debt
+
+`tools/k9/` (`tools/README.md`). Each is a choice to confirm or change.
+
+1. **`k9 package` writes straight into `breeds/` and sets `live`**, where ASSET-PIPELINE has it write to `out/`
+   and leave `breeds/` to `k9 release`. So it also runs the compatible-revision rule. `k9 release`, with the
+   approval fields, is not built; `breeds-index.schema.json` no longer requires `minAppVersion`, `approvedBy`
+   and `approvedOn`.
+2. **The tool is TypeScript run by Node's type stripping** (spec §08 says TypeScript; the other tools are
+   `.mjs`). It needs `REVISION_DRIFT_TOL_M` and the budget from `src/engine/limits.ts`, so Node has to read a
+   `.ts` file whichever way the tool is written. `tsconfig.json` allows `.ts` import extensions for this.
+3. **Manifest fields added to the 0.1.0 stub, all optional:** `boneCount`, `shapeKeys`, `files[].bytes`, and
+   `landmarks` typed as id to `[x, y, z]`. The index gained `title` and `variantOf`.
+4. **`boneMap` is the identity** (rig id to the same node name): the K9 panel names bones by rig id.
+5. **`regions` come from files named `region-<id>.<ext>`**; nothing reads a mask inside the GLB yet. Fit
+   controls, shapes, traits and colours come only from an optional `breed.json` beside the GLB, which the K9
+   panel does not write yet.
+6. **`landmarks.json` is `{"<id>": [x, y, z]}`, metres, in the GLB's frame (Y up)**, and the rest-bounds check
+   is "every landmark inside the mesh's bounding box, within `FIT_JOINT_TOL_M`". The spec names the file but
+   not its shape.
+7. **The compatible-revision rule compares manifest landmarks**, standing in for golden landmarks until goldens
+   exist, and also refuses a removed shape key, which the spec's list (controls, shapes, regions) does not name.
+8. **`rigVersion` and `lookVersion` are the newest `schemas/rig-*.json` and `look-*.json`**; the default
+   licence is "All rights reserved" unless `--licence` or `breed.json` says otherwise.
+
+Debt:
+- The preview LOD is built with `-noq` (plain float positions, no meshopt compression), because
+  `@gltf-transform/core` alone cannot read gltfpack's quantised output back to check it. Next step: add
+  `@gltf-transform/extensions`, drop `-noq`, add `-cc`; measure at Gate A2 (O-MESH).
+- That the LOD's vertices are a subset of the detail mesh's (D-STACK-6) is not checked, only that joints and
+  shape keys survive and (in the test) that triangles drop. `PREVIEW_TRIANGLE_RATIO` (0.25) is a guess.
+- `K9_PACKAGE_ROOT`, `k9 check`, `k9 release` and deleting the revision before `previous` are not built.
+- The Blender version of a build is not checked (`pins.json` does not exist in this repo).
+- ajv is loaded three ways: `src/assets/validateSchema.ts` (Vite glob), `tests/guards/schema-check.mjs` and
+  `tools/k9/package.ts` (both read `schemas/`). Next step: one Node loader, when a third Node consumer appears.
+
 ## The look
 
 Industrial, minimal, light only (D-UI-1), from the mixo-app-style skill. `src/ui/styles/index.css` is the one
@@ -252,8 +293,8 @@ The lockfile is the truth; this table is the copy BUILD-PLAN "Toolchain" asks fo
 | zustand | 5.1.0 | stores |
 | Babylon.js (`@babylonjs/core`, `@babylonjs/loaders`) | 9.39.0 | viewport |
 | manifold-3d | 4.0.0 | pinned now, first used at Gate A |
-| glTF-Transform (`@gltf-transform/core`) | 4.5.1 | pinned now, first used at Gate A |
-| gltfpack | 1.3.0 | pinned now, first used at Gate A |
+| glTF-Transform (`@gltf-transform/core`) | 4.5.1 | `k9 package`: reading the GLB |
+| gltfpack | 1.3.0 | `k9 package`: the preview LOD |
 | Fonts (`@fontsource/atkinson-hyperlegible-next`, `@fontsource/roboto-mono`) | 5.3.1 | bundled faces |
 
 ## Gate 0 assumptions

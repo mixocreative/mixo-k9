@@ -15,6 +15,7 @@
     "check:schemas": "node tests/guards/schema-check.mjs",
     "gen:wordmark": "node tools/make-wordmark.mjs",
     "gen:catalogue": "node tools/build-catalogue-index.mjs",
+    "package:breed": "node tools/k9/package.ts",
     "predev": "npm run gen:catalogue",
     "prebuild": "npm run gen:catalogue",
     "pretest": "npm run gen:catalogue",
