@@ -10,7 +10,7 @@
   "restBoundsM": [
     0.13165978342294693,
     0.35312100336159347,
-    0.40355706214904785
+    0.403556764125824
   ],
   "boneMap": {
     "root": "root",
@@ -102,12 +102,12 @@
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "420b4f48928969b381168b5fa998f9fe29ba9a196ab7f00bbcb36ce6ccabe0fa",
-      "bytes": 6817720
+      "sha256": "1edf8582fa7ba897666012ff10acb8bd723bcab06d8cfbe84239e58cd0df8ee8",
+      "bytes": 8283152
     },
     {
       "path": "preview.glb",
-      "sha256": "319c03aae95737946233b711848965f81e3afedb5a0c7a84c1d6a20ac8c40299",
+      "sha256": "a6094a287df91a252ff1de4e726fc381cb2a6a9adc8da001ba4d7f70b5c92b02",
       "bytes": 3150396
     }
   ],
