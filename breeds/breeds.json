@@ -1,4 +1,11 @@
 {
+  "beagle": {
+    "title": "Beagle (draft)",
+    "live": "bf69bb2641188a999e9e6ae1a1538de502c955f8c5230c92166740205a9e4a50",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "chihuahua": {
     "title": "Chihuahua (draft)",
     "live": "704f47e9cd22e0842d1260549d82c6a4d5419ac2f39e15349a21b86148042f03",
