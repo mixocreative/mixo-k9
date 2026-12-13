@@ -20,6 +20,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "cocker-spaniel": {
+    "title": "Cocker Spaniel (draft)",
+    "live": "9113fe42f83959ba5ec264ae5f2bda435b489e65398d2e537bf9e198d6751b61",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "corgi": {
     "title": "Corgi (draft)",
     "live": "bf4480d458d433724b9a8360e50c6ce8867dc2085ef9da4bb230685814f1db1b",
