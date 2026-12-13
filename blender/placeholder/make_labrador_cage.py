@@ -64,7 +64,7 @@ LEG_N = 12             # round a leg; index 0 is dead front, turning outward
 SUBDIV = 2
 FIT_REACH = 0.33       # fit_surface: how far a cage vertex may move, as a share of its shortest edge
 X, Y, Z = np.eye(3)
-TAIL_OWN, EAR_OWN, EYE_DARK, EYE_RIM, NOSE_DARK, LIP = 1, 2, 3, 4, 5, 6   # vertex tags the regions and colours read
+TAIL_OWN, EAR_OWN, EYE_DARK, EYE_RIM, NOSE_DARK, LIP, TOE = 1, 2, 3, 4, 5, 6, 7   # vertex tags the regions and colours read
 
 # Trunk rings, rump to nose: (y of the ring's top, y of its bottom). Equal = an upright ring; the
 # neck rings lean so they fan from the withers round to the forechest instead of shearing.
@@ -355,7 +355,7 @@ def build_cage():
             inner, _ = grow(bm, ring, sole.mean(axis=0) + (sole - sole.mean(axis=0)) * .6 - Z * .003)
             cap_grid(bm, inner, 4, 2, corner=LEG_N - 2)
             for i, (splay, reach) in zip((LEG_N - 2, LEG_N - 1, 0, 1), ((-.4, .013), (-.1, .018), (.1, .018), (.4, .013))):
-                add_toe(bm, band[i], Vector((splay * side, -1, 0)).normalized(), reach)   # two long middle toes, two shorter outer
+                add_toe(bm, band[i], Vector((splay * side, -1, 0)).normalized(), reach, tag)   # two long middle toes, two shorter outer
 
         # -- ear: a flap of two sheets out of three faces on the corner of the skull
         rings = [mir(ear_ring(*r), side) for r in ear_rings()]
@@ -388,15 +388,15 @@ def build_cage():
     return bm, eyeball
 
 
-def add_toe(bm, face, forward, reach):
+def add_toe(bm, face, forward, reach, tag):
     """A toe out of one face of the paw's front: a knuckle ring, a lower, smaller tip ring, a cap."""
     centre = np.array(face.calc_center_median())
     ring = open_hole(bm, [face], forward.cross(Vector(Z)), Z)
     rim = np.array([v.co for v in ring])
     f = np.array(forward)
-    ring, _ = grow(bm, ring, centre + (rim - centre) * [.97, .97, .96] + f * reach * .25 + Z * .001)
-    ring, _ = grow(bm, ring, centre + (rim - centre) * [.95, .95, .92] + f * reach * .6 + Z * .002)
-    ring, _ = grow(bm, ring, centre + (rim - centre) * [.75, .75, .5] + f * reach - Z * .008)
+    ring, _ = grow(bm, ring, centre + (rim - centre) * [.97, .97, .96] + f * reach * .25 + Z * .001, tag, TOE)
+    ring, _ = grow(bm, ring, centre + (rim - centre) * [.95, .95, .92] + f * reach * .6 + Z * .002, tag, TOE)
+    ring, _ = grow(bm, ring, centre + (rim - centre) * [.75, .75, .5] + f * reach - Z * .008, tag, TOE)
     bm.faces.new(ring)
 
 
@@ -618,10 +618,10 @@ def renders():
 REFERENCE = "Reference"   # hidden collection in dogs.blend holding the surface the cage was wrapped onto
 
 
-def load_reference(path):
-    """Import a reference .glb into the hidden 'Reference' collection (replacing what was there) so
-    the owner can switch it on beside the cage. Not a dog collection: Check and Export never see it."""
-    home = bpy.data.collections.get(REFERENCE) or bpy.data.collections.new(REFERENCE)
+def load_reference(path, name=REFERENCE):
+    """Import a reference .glb into the hidden collection `name` (replacing what was there) so the
+    owner can switch it on beside the cage. Not a dog collection: Check and Export never see it."""
+    home = bpy.data.collections.get(name) or bpy.data.collections.new(name)
     if home.name not in bpy.context.scene.collection.children:
         bpy.context.scene.collection.children.link(home)
     for obj in list(home.objects):
@@ -648,17 +648,18 @@ def load_reference(path):
     return meshes
 
 
-def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, NOSE_DARK)):
+def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, NOSE_DARK, EAR_OWN, TOE)):
     """Move the cage so its SUBDIVIDED surface lies on the reference mesh objects (metres, Z up, nose
     to -Y, paws on Z = 0). Each round every cage vertex moves by what its own point of the smooth
     surface is short of the nearest reference point, the moves evened out along the edges so loops
-    stay loops. Vertices tagged `keep` (lids, eyeballs, nostrils, nose pad) ride with their
-    neighbours instead of sticking to a reference that has no such holes. Shape keys move with the
-    basis. Returns the mean move in metres.
+    stay loops. Vertices tagged `keep` (lids, eyeballs, nostrils, nose pad, the ear leather, toes)
+    are carried by the skin round them and keep their own form: a generated reference has no lids
+    or nostrils, its ears are fused to the head and its toes are one lump, and nearest-point would
+    flatten the cage's onto that. Shape keys move with the basis. Returns the mean move in metres.
     Traps: nearest-point only works when the two dogs already stand in the same place and pose; a
-    reference further off than `reach` metres is ignored there. A reference whose ears lie fused to
-    the head, or whose toes are one lump, pulls the cage's separate ears and toes flat onto it: look
-    at those after. The rig is NOT refitted and the weights are not repainted."""
+    reference further off than `reach` metres is ignored there. The kept ears stay the master's
+    shape (an erect or rose ear is a swappable part's job, D-PARTS-1). The rig is NOT refitted and
+    the weights are not repainted."""
     bm = bmesh.new()
     for obj in reference:
         mesh = obj.data.copy()
@@ -682,6 +683,11 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
             np.add.at(total, edges[:, 0], move[edges[:, 1]])
             np.add.at(total, edges[:, 1], move[edges[:, 0]])
             move = np.where(free[:, None], 0.5 * move + 0.5 * total / count, total / count)
+        for _ in range(40):                                 # kept skin: carried whole by its surroundings
+            total = np.zeros_like(move)
+            np.add.at(total, edges[:, 0], move[edges[:, 1]])
+            np.add.at(total, edges[:, 1], move[edges[:, 0]])
+            move = np.where(free[:, None], move, total / count)
         return move
 
     for key in keys:                                        # the evaluated surface must be the basis, unposed
@@ -715,7 +721,7 @@ def render_comparison(body, rig, reference, folder):
     """For the owner: the raw reference, the cage and the finished dog from the same camera, side and
     three-quarter, each as its own PNG and joined left to right as compare_<view>.png."""
     views = ("side", "front34")
-    home = bpy.data.collections[REFERENCE]
+    home = reference[0].users_collection[0]
     clay = bpy.data.materials.new("k9_reference_clay")
     clay.diffuse_color = (.7, .7, .7, 1)
     for obj in reference:
