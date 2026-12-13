@@ -97,7 +97,7 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | `src/engine/` | pure code, no React, no Babylon: `resolveDogState.ts` (fit + pose → vertices, the one path preview and export share), `evaluateGeometry.ts` (morphs, skinning), `math3d.ts` | `resolveDogState.ts`, then `limits.ts` (every tolerance and limit) |
 | `src/engine/pose/` | `composePose` (pose document → bone turns), `solveSkeleton` (turns → joint matrices), `rigControls` (the four sliders) | `solveSkeleton.ts` (the frame a turn is written in) |
 | `src/engine/fit/` | `applyFit` (slider list from shape keys, values → morph weights), `measureShoulderHeight` | `applyFit.ts` |
-| `src/engine/colour/` | the coat, per vertex: `composeCoat` (base and belly → pattern → paint → features; the one function screen and file both call), `stencil` (patterns from catalogue data), `paintLayer` (the paint, its saved form, its move to a new model), `brush`, `castRay`, `pointGrid` | `composeCoat.ts` |
+| `src/engine/colour/` | the coat, per vertex: `composeCoat` (base and belly → pattern → paint → features; the one function screen and file both call), `stencil` (patterns from catalogue data), `paintLayer` (the paint, its saved form, its move to a new model), `brush`, `castRay`, `pointGrid`, `photoProjection` (the owner's photo: where it sits, a colour from it, the paint it gives the vertices the camera sees) | `composeCoat.ts` |
 | `src/engine/parts/` | the swapped ear and tail parts (D-PARTS-2): `fitPart` (a part onto a breed, and its pose), `cutOwnSkin` (the breed's own ear or tail off its skin), `joinParts` (both, for one dog) | `joinParts.ts` |
 | `src/engine/export/` | scale, STL and 3MF writers, the solid checks, the rebuild of a folded dog as one solid, the label, and `runExportPipeline` that runs them in order | `README.md`, then `runExportPipeline.ts` |
 | `src/contracts/` | the types that cross a boundary: `MeshData`, `ExportSnapshot`, the worker protocol (spec §08A) | `exportProtocol.ts` |
@@ -149,6 +149,7 @@ One word per thing, the same on screen, in code and in docs. Engine words never 
 | Drag paws | `pose.drag` (IK) | pulling a paw, the head or the pelvis to a place |
 | Paint by hand | `colour.paint` | painting the dog's own markings onto the coat with a brush |
 | coat, pattern | a `colour` item, a `pattern` item; `Coat`, `CoatPattern`, `Stencil` | the base colour to start from; where further colours go (tan points, merle patches), as data for the stencil generator |
+| photo | `ProjectPhoto` (`photos.<view>` in the project) | the owner's own picture of their dog from one side, kept in the project only, laid over the model to compare and to take colour from |
 | paint | `PaintLayer` (`colour.paint` in the project) | what the brush has put on the dog: a colour and a coverage per painted vertex of the detail mesh |
 | model version | `assetRevision` | which build of a breed a project was saved with |
 | Filament (FDM), Resin, Full colour | `printProfile` | how the dog will be printed |
@@ -185,8 +186,9 @@ ownership"; add a row here when a store is built.
 | current stage, open dialog | `sessionStore`, written only by `goTo` | no | page load |
 | move log | `sessionStore` | no | page load; keeps the last `MOVE_LOG_MAX` |
 | open gates | `sessionStore` | no | page load (nothing opens `proceduralCoat` yet: no breed has such a coat) |
-| breed and its revisions, fit, parts, colour, pose, export settings | `projectStore`, written only by its commands | the project file (Save); autosave in `localStorage` (`mixok9-autosave-v1`) after every change | New, Open |
+| breed and its revisions, fit, parts, colour, the owner's photos, pose, export settings | `projectStore`, written only by its commands | the project file (Save); autosave in `localStorage` (`mixok9-autosave-v1`) after every change | New, Open |
 | the breed list, the loaded package, its preview mesh and (a few seconds later) its detail mesh | `breedStore` | no (the browser's HTTP cache keeps the files) | page load; replaced when another breed loads |
+| which photo is laid over the dog, and whether the next press picks a colour or a neutral spot from it | `sessionStore` (`photoView`, `photoTool`) | no | page load; leaving the step |
 | how the brush is held (tool, colour, size, both sides), the recent colours, the Undo and Redo steps of strokes | `paintStore` | no | page load; the steps also when paint arrives from elsewhere (Open, New) |
 | the solids of the parts a project wears | `chosenParts` (a cache by `id@version`) | no | page load |
 | export job: phase, progress, the last result and its file | `exportJob` | no | the next export; Cancel drops the job and keeps the last result |

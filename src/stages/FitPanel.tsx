@@ -11,6 +11,7 @@ import { setFit, setPart, useProject } from '../state/projectStore';
 import { itemName, t, tOr, type StringKey } from '../ui/locale';
 import { PartTile } from '../ui/PartTile';
 import { Slider } from '../ui/Slider';
+import { PhotoRows } from './photos/PhotoRows';
 
 const CM_PER_M = 100;
 /** The part rows, in screen order: catalogue kind and the row's word. A new kind of part is one line here. */
@@ -69,6 +70,7 @@ export function FitPanel() {
           </div>
         );
       })}
+      <PhotoRows paint={false} />
     </div>
   );
 }

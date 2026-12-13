@@ -311,6 +311,19 @@ Layers compose in a fixed order, each optional except the first: **base colour �
 - *When the model changes* (D-REOPEN-2, a breed switch): the same `topologyRevision` and count keep the paint vertex for vertex. Otherwise each new vertex takes the paint of the nearest old painted point within `PAINT_TRANSFER_REACH_M` (12 mm), the Paint mode says the paint was moved, and the moved layer replaces the old one in the project. Paint is never discarded silently.
 - *Parts.* A swapped ear or tail has no paint of its own yet: each of its vertices shows, and exports, the colour of the body nearest it. Planned: a paint layer per part `id@version` and side.
 
+### Photos of the owner's dog
+
+The owner's goal is their own dog, as near as it can be made. Their photos are the reference (D-COLOUR-3). Built in the Fit step (compare shape) and the Paint by hand mode (compare and take colour): `src/stages/photos/`, `src/render/PhotoOverlay.tsx`, `src/engine/colour/photoProjection.ts`.
+
+**Privacy (a rule, not a default).** A photo never leaves the device. The file is read in the browser, scaled down on a canvas (longest side `PHOTO_MAX_SIDE_PX` 1024, JPEG), and kept only in the project: the project file the owner saves and the autosave in `localStorage`. No request carries it; the app has no server to send it to. The panel says so on screen (`photos.privacy`), and the walk (`tests/walk/photo.spec.ts`) fails if the page makes any request other than a same-site GET once a photo exists. Consequence the owner should know: a saved project file CONTAINS the photos, so sharing the file shares them. On open, a photo is kept only if it is a `data:image/jpeg;base64,` URL under `PHOTO_MAX_CHARS`; anything else in its place is dropped (a project file is untrusted).
+
+- *What is kept:* at most one photo per view (side, front, back, top): the picture, its width / height, its opacity, its place, its white balance. `photos` in the project file, additive: a file without it has none.
+- *Where it sits:* on the dog, not on the screen. Its place is in metres on the plane across that view through the dog's middle (`PhotoPlace`: across, up, height), so it lines up the same on a phone and a monitor and follows a zoom. The panel's sliders move and size it; a new photo starts 1.4 dog heights tall, centred.
+- *The view is held:* while a photo is shown the camera goes to that photo's view and may zoom but not turn; a photo only means something from its own side. Hiding it, another view key, or leaving the step frees the camera.
+- *Pick a colour:* a press on the photo gives the brush the mean of a 5 × 5 pixel square there. *White balance:* a press on a spot the owner says is white or grey sets a gain per channel that makes that spot neutral at the same brightness; it corrects the colours TAKEN from the photo (pick, project), not the picture shown.
+- *Project colours:* paints from the photo every vertex that is inside the photo on screen, faces the camera (none under about 78° off, full from 53°), and is the nearest surface there (a 512-cell depth grid of the posed dog: the far legs take nothing). Each takes the mean of 3 × 3 photo pixels at its place, faded over the photo's outer 4 %. It is paint like any stroke: one Undo step, saved in `colour.paint`, exported the same way. It paints whatever the photo shows there, the background too where the photo and the model do not line up; aligning is the owner's part, and the brush and eraser tidy the rest.
+- *Not built:* dragging the photo with the pointer (sliders only); rotating a photo; marking points on photo and model to align them; removing the photo's background; matching the model's pose to the photo.
+
 ### Collars and name tags
 
 - **Types at launch:** none, flat, rolled; each a catalogue item naming its recipe, width, thickness and profile.

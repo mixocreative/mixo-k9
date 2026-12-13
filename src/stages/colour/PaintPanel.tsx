@@ -6,11 +6,12 @@ import { BRUSH_MAX_CM, BRUSH_MIN_CM } from '../../engine/limits';
 import { useBreeds } from '../../state/breedStore';
 import { commitPaint, redoPaint, setBrush, undoPaint, usePaint, type PaintTool } from '../../state/paintStore';
 import { useProject } from '../../state/projectStore';
-import { askView, type ViewName } from '../../state/sessionStore';
+import { askView, showPhoto, type ViewName } from '../../state/sessionStore';
 import { ColourSwatch } from '../../ui/ColourSwatch';
 import { Key } from '../../ui/Key';
 import { t, type StringKey } from '../../ui/locale';
 import { Slider } from '../../ui/Slider';
+import { PhotoRows } from '../photos/PhotoRows';
 
 const TOOLS: [PaintTool, StringKey][] = [['brush', 'paint.brush'], ['eraser', 'paint.eraser'], ['pick', 'paint.pick']];
 const VIEWS: [ViewName, StringKey][] = [['front', 'view.front'], ['side', 'view.side'], ['back', 'view.back'], ['top', 'view.top']];
@@ -51,8 +52,9 @@ export function PaintPanel() {
       </label>
       <p className="row-label">{t('paint.view')}</p>
       <div className="choices one-row">
-        {VIEWS.map(([view, label]) => <Key key={view} ui={`colour.paint.view.${view}`} icon="go" label={t(label)} onPress={() => askView(view)} />)}
+        {VIEWS.map(([view, label]) => <Key key={view} ui={`colour.paint.view.${view}`} icon="go" label={t(label)} onPress={() => { showPhoto(null); askView(view); }} />)}
       </div>
+      <PhotoRows paint />
       <p className="controls-note">{t(touch ? 'paint.hintTouch' : 'paint.hintMouse')}</p>
     </div>
   );

@@ -31,8 +31,10 @@ const WHEEL_ZOOM = 0.001;
  * Input: the canvas, scene and camera, the tool, and the viewport's wake (draw on demand). Output: a function
  * that gives the pointer back to the camera. Side effects: pointer and wheel listeners on the canvas for as
  * long as the tool is attached; the camera's own control is detached meanwhile.
+ * `isTurnLocked`: while it says true the view may zoom but not turn (a photo is laid over the dog, and it only
+ * lines up from its own side).
  */
-export function attachPointerTool(canvas: HTMLCanvasElement, scene: Scene, orbit: OrbitCamera, tool: PointerTool, wake: () => void): () => void {
+export function attachPointerTool(canvas: HTMLCanvasElement, scene: Scene, orbit: OrbitCamera, tool: PointerTool, wake: () => void, isTurnLocked: () => boolean = () => false): () => void {
   const { camera } = orbit;
   camera.detachControl();
   const pointers = new Map<number, { x: number; y: number }>();
@@ -71,8 +73,10 @@ export function attachPointerTool(canvas: HTMLCanvasElement, scene: Scene, orbit
       // Through the camera's inertial offsets, like its own input: it then applies its limits and the scene's handedness.
       // Two fingers: each moves the view by half its own travel, so together they move it by their middle's.
       const share = pointers.size === 2 ? 0.5 : 1;
-      camera.inertialAlphaOffset -= dx * share * ORBIT_RAD_PER_PX;
-      camera.inertialBetaOffset -= dy * share * ORBIT_RAD_PER_PX;
+      if (!isTurnLocked()) {
+        camera.inertialAlphaOffset -= dx * share * ORBIT_RAD_PER_PX;
+        camera.inertialBetaOffset -= dy * share * ORBIT_RAD_PER_PX;
+      }
       if (before > 0) {
         const [a, b] = [...pointers.values()];
         orbit.zoomAt(before / Math.max(1, spread()), tool.probe(...rayAt({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 })));

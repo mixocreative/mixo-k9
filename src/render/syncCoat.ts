@@ -12,8 +12,10 @@ import { composeUnderPaint, layPaint } from '../engine/colour/composeCoat';
 import { hexToLinear, linearToHex, mixCoatColours, readCoatMasks, type CoatMasks } from '../engine/colour/mixCoatColour';
 import { packPaint, unpackPaint, type PaintLayer } from '../engine/colour/paintLayer';
 import { buildPointGrid, findNearest, type PointGrid } from '../engine/colour/pointGrid';
+import { applyPhotoPaint, placePhoto, projectPhoto } from '../engine/colour/photoProjection';
 import { makeStencilMesh, type StencilMesh } from '../engine/colour/stencil';
 import { commitPaint, notePainted, setBrush, usePaint } from '../state/paintStore';
+import { loadPhoto } from '../state/photoPixels';
 import { setPaint, useProject } from '../state/projectStore';
 import { useSession } from '../state/sessionStore';
 import type { PointerTool } from './pointerTool';
@@ -171,6 +173,25 @@ export function startCoatSync(viewport: Viewport, onRecoloured: () => void): Coa
     },
   };
 
+  /**
+   * "Project colours": paints the dog from the owner's photo on show, as the camera sees both now. One Undo
+   * step, like a stroke. Only the vertices the photo covers, that face the camera and are not hidden take
+   * colour (engine/colour/photoProjection.ts); the owner fixes the rest by brush.
+   */
+  const projectFromPhoto = async () => {
+    const view = useSession.getState().photoView;
+    const photo = view && useProject.getState().photos[view];
+    if (!view || !photo || !coat || !posed) return;
+    const { pixels } = await loadPhoto(photo.dataUrl);
+    const [onto, shape] = [coat, posed];
+    if (onto !== coat || !shape) return; // another mesh came on show while the photo was read
+    const { camera, middleM } = viewport.getView();
+    const changed = applyPhotoPaint(onto.dense, projectPhoto(shape, camera, placePhoto(camera, view, middleM, photo.place, photo.aspect), pixels, photo.balance));
+    if (!changed.length) return;
+    onto.layer = packPaint(onto.dense, onto.mesh.positions, onto.topologyRevision);
+    commitPaint(onto.layer);
+  };
+
   // The brush has the pointer only in the Paint mode, with Paint (not Look) chosen, on a mesh that can hold paint.
   let brushOn = false;
   const giveBrush = () => {
@@ -187,7 +208,10 @@ export function startCoatSync(viewport: Viewport, onRecoloured: () => void): Coa
       if (!coat) return showPlain();
       recolour(now.baseHex !== was.baseHex || now.lightness !== was.lightness || now.lighterBelly !== was.lighterBelly || now.pattern !== was.pattern);
     }),
-    useSession.subscribe(giveBrush),
+    useSession.subscribe((session, before) => {
+      giveBrush();
+      if (session.projectAsk && session.projectAsk !== before.projectAsk) void projectFromPhoto();
+    }),
     usePaint.subscribe(giveBrush),
   ];
 

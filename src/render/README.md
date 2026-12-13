@@ -4,7 +4,7 @@ Start here: `renderScene.ts` (`startViewport(canvas)`: the one way in), then `fr
 
 | File | Job |
 | --- | --- |
-| ViewportCanvas.tsx | the canvas and the one line of words over it; starts the scene and the dog sync; measures how much of the view the phone's sheet covers. The only React file here |
+| ViewportCanvas.tsx | the canvas and the one line of words over it; starts the scene and the dog sync; measures how much of the view the phone's sheet covers. React, like PhotoOverlay.tsx; nothing else here is |
 | renderScene.ts | runs the viewport on a canvas: engine, scene, resize, pixel ratio, the current dog, dispose |
 | buildStudio.ts | the lights and the contact shadow; clears to transparent so the page's backdrop shows |
 | createOrbitCamera.ts | the orbit camera and its pointer rules (spec §04A); `zoomAt` closes on a place on the dog, for the brush |
@@ -15,6 +15,7 @@ Start here: `renderScene.ts` (`startViewport(canvas)`: the one way in), then `fr
 | syncDog.ts | hears the breed and project stores and keeps the scene's shape the same as the project: which mesh is on show (preview, then detail), fit, pose, parts |
 | syncCoat.ts | keeps the dog's colours the same as the project's coat (base, pattern, paint), and is the brush while the Paint mode is on: a press on the dog becomes dabs on the paint layer. Reads stores, like syncDog |
 | pointerTool.ts | hands the pointer to a tool (the brush): a press on the dog goes to the tool, beside it or with two fingers to the view; zoom at the pointer |
+| PhotoOverlay.tsx | React: draws the owner's photo of their dog over the view where the project places it, and takes the press that picks a colour or a neutral spot from it. Redrawn after every frame, from `Viewport.getView()` |
 | roleColors.ts | reads a palette role (CSS variable) for the scene; the only door for a colour |
 | probeWebgl.ts | `?probe=webgl`: one Babylon frame, for the walk and for a person on a new device |
 

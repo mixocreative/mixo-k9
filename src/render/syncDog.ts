@@ -96,6 +96,10 @@ export function startDogSync(viewport: Viewport, onShown: (ok: boolean) => void)
     if (project.fit !== before.fit || project.pose !== before.pose) drive();
     if (project.parts !== before.parts) fitParts();
   });
-  const stopView = useSession.subscribe((session, before) => { if (session.viewAsk && session.viewAsk !== before.viewAsk) viewport.setView(session.viewAsk.view); });
+  const stopView = useSession.subscribe((session, before) => {
+    if (session.viewAsk && session.viewAsk !== before.viewAsk) viewport.setView(session.viewAsk.view);
+    // The owner's photo lines up with the dog from its own side only: the camera is held there while it shows.
+    if (session.photoView !== before.photoView) viewport.lockView(session.photoView);
+  });
   return () => { stopBreeds(); stopProject(); stopView(); coat.stop(); };
 }

@@ -1,10 +1,12 @@
 // Draws the viewport's canvas and the one line of words over it (no dog yet, no WebGL, a failed load), starts
-// the scene on that canvas and ties it to the project (syncDog.ts). The only React file in src/render/: the scene itself lives outside React.
+// the scene on that canvas and ties it to the project (syncDog.ts), and lays the owner's photo over it
+// (PhotoOverlay.tsx). These two are the only React files in src/render/: the scene itself lives outside React.
 // Trap: never import Babylon or renderScene.ts statically here. Shell.tsx imports this file, so a static import
 // would put the whole engine in the first load; the dynamic import below keeps it in its own chunk.
 import { useEffect, useRef, useState } from 'react';
 import { t, type StringKey } from '../ui/locale';
 import { useBreeds } from '../state/breedStore';
+import { PhotoOverlay } from './PhotoOverlay';
 import type { Viewport } from './renderScene';
 
 type ViewState = 'empty' | 'dog' | 'noWebgl' | 'failed';
@@ -18,6 +20,8 @@ const NOTE: Record<Exclude<ViewState, 'dog'>, StringKey> = {
 export function ViewportCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<ViewState>('empty');
+  // The running scene, for the photo overlay, which reads the camera from it.
+  const [running, setRunning] = useState<Viewport | null>(null);
   // The breed itself could not be fetched or checked: the scene is fine, there is just no dog to show.
   const noBreed = useBreeds((breeds) => breeds.status === 'failed' && !breeds.loaded);
 
@@ -40,6 +44,7 @@ export function ViewportCanvas() {
           return;
         }
         stopSync = startDogSync(viewport, (ok) => show(ok ? 'dog' : 'failed'));
+        setRunning(viewport);
         watchCover(viewport);
       })
       .catch((error: unknown) => {
@@ -70,6 +75,7 @@ export function ViewportCanvas() {
 
     return () => {
       gone = true;
+      setRunning(null);
       coverWatch.disconnect();
       stopSync?.();
       viewport?.dispose();
@@ -79,6 +85,7 @@ export function ViewportCanvas() {
   return (
     <>
       <canvas ref={canvasRef} className="viewport-canvas" data-ui="viewport.canvas" data-state={state} role="img" aria-label={t('viewport.label')} />
+      <PhotoOverlay viewport={running} />
       {state !== 'dog' && <p className="viewport-note">{t(noBreed && state === 'empty' ? 'viewport.noBreed' : NOTE[state])}</p>}
     </>
   );

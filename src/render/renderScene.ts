@@ -7,11 +7,11 @@ import { Scene } from '@babylonjs/core/scene';
 import { buildStudio } from './buildStudio';
 import { createOrbitCamera } from './createOrbitCamera';
 import { cutBody, driveDog, paintDog, type DogDrive } from './driveDog';
-import { capPixelRatio, DRAW_AFTER_CHANGE_MS, LOWER_BETA_RAD } from './frameCamera';
+import { capPixelRatio, DRAW_AFTER_CHANGE_MS, LOWER_BETA_RAD, UPPER_BETA_RAD } from './frameCamera';
 import { loadBreedGlb, type LoadedBreed } from './loadBreedGlb';
 import { attachPointerTool, type PointerTool } from './pointerTool';
 import { showParts, type PartsOnShow, type PartsShape } from './showParts';
-import type { ViewName } from '../state/sessionStore';
+import type { CameraView, ViewName } from '../engine/colour/photoProjection';
 
 // Where the camera sits for each, as the orbit's angles: the dog faces +Z, its left is +X (spec §03).
 const VIEW_ALPHA_RAD: Record<ViewName, number> = { front: Math.PI / 2, side: 0, back: -Math.PI / 2, top: Math.PI / 2 };
@@ -30,6 +30,15 @@ export interface Viewport {
   setPointerTool(tool: PointerTool | null): void;
   /** Turns the camera to a named view, keeping its distance and what it looks at. */
   setView(view: ViewName): void;
+  /**
+   * Holds the camera on a named view (it may still zoom, not turn), or lets it go (null). For the owner's
+   * photo, which lines up with the dog from its own side only.
+   */
+  lockView(view: ViewName | null): void;
+  /** The camera as the last frame was drawn with it, in numbers the engine's projection reads, and the middle of the dog on show (metres). */
+  getView(): { camera: CameraView; middleM: [number, number, number] };
+  /** Calls back after every frame that is drawn. Output: a function that stops it. */
+  onFrame(callback: () => void): () => void;
   /** Draws the body with these triangles (its own, or those left once a swapped part hides its own ear or tail). */
   cutBody(indices: Uint32Array): void;
   /**
@@ -63,6 +72,23 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
   let dog: LoadedBreed | null = null;
   let parts: PartsOnShow | null = null;
   let detachTool: (() => void) | null = null;
+  // The pointer has an owner other than Babylon's own orbit while a tool is set OR the view is locked: a
+  // locked view with no tool gets a tool that does nothing, so the same zoom rules apply and nothing turns.
+  let tool: PointerTool | null = null;
+  let lockedView: ViewName | null = null;
+  const IDLE_TOOL: PointerTool = { begin: () => false, move() {}, end() {}, cancel() {}, probe: () => null };
+  const givePointer = () => {
+    detachTool?.();
+    const owner = tool ?? (lockedView ? IDLE_TOOL : null);
+    detachTool = owner && attachPointerTool(canvas, scene, orbit, owner, wake, () => lockedView !== null);
+  };
+  const turnTo = (view: ViewName) => {
+    orbit.camera.alpha = VIEW_ALPHA_RAD[view];
+    // From above is as steep as the orbit allows (frameCamera.ts: never quite straight down); the rest are as
+    // level as it allows, which is how a person photographs a dog from the side.
+    orbit.camera.beta = view === 'top' ? LOWER_BETA_RAD : UPPER_BETA_RAD;
+    wake();
+  };
 
   let wake = () => {}; // set below, with the render loop; fitCanvas runs once before it exists
   const fitCanvas = () => {
@@ -110,15 +136,32 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
       if (dog) paintDog(dog, rgb, vertices);
       wake();
     },
-    setPointerTool(tool) {
-      detachTool?.();
-      detachTool = tool && attachPointerTool(canvas, scene, orbit, tool, wake);
+    setPointerTool(next) {
+      tool = next;
+      givePointer();
     },
-    setView(view) {
-      orbit.camera.alpha = VIEW_ALPHA_RAD[view];
-      // From above is as steep as the orbit allows (frameCamera.ts: never quite straight down); the rest are level.
-      orbit.camera.beta = view === 'top' ? LOWER_BETA_RAD : Math.PI / 2 - 0.12;
-      wake();
+    setView: turnTo,
+    lockView(view) {
+      const wasLocked = lockedView !== null;
+      lockedView = view;
+      if (view) turnTo(view);
+      if (wasLocked !== (view !== null)) givePointer();
+    },
+    getView() {
+      const box = canvas.getBoundingClientRect();
+      const part = orbit.camera.viewport; // measured from the bottom-left corner, as shares of the canvas
+      return {
+        camera: {
+          viewProjection: scene.getTransformMatrix().asArray(),
+          rect: { x: part.x * box.width, y: (1 - part.y - part.height) * box.height, width: part.width * box.width, height: part.height * box.height },
+          eye: orbit.camera.position.asArray() as [number, number, number],
+        },
+        middleM: dog ? (dog.boundsM.min.map((min, axis) => (min + dog!.boundsM.max[axis]) / 2) as [number, number, number]) : [0, 0, 0],
+      };
+    },
+    onFrame(callback) {
+      const observer = scene.onAfterRenderObservable.add(callback);
+      return () => { scene.onAfterRenderObservable.remove(observer); };
     },
     cutBody(indices) {
       if (dog) cutBody(dog, indices);

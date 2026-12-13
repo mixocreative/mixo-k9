@@ -4,6 +4,8 @@ What the person does here: gives the dog its coat. Colour (`colour`) is the quic
 picked from the catalogue; Paint by hand (`colour.paint`) is where the dog becomes THEIR dog, because every
 dog's markings are its own (DECISIONS D-COLOUR-1). Nothing here is lost by moving on: coat, pattern and paint
 are in the project, so they are autosaved and in the saved file.
+The Paint mode also shows the owner's photo rows (`../photos/`): lay a photo of the real dog over the model,
+pick a colour from it, project its colours onto the dog.
 
 | File | Job |
 | --- | --- |
