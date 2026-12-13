@@ -1,0 +1,67 @@
+/* k9's Industrial look, kept minimal (D-UI-1). The skill ships no industrial.css; this is k9's own, written from
+ * the skill's "The Industrial look" table. Loaded after base.css and scoped to the attribute, as the skill directs.
+ *
+ * In: 1.5px ink edges, 10px modules, 6px keys, the key's bottom lip, an icon beside every key's word, LED status
+ * dots with a word, number-face readouts, the dialog as a module.
+ * Deliberately out (owner, D-UI-1): registration crosshairs, tick dials, segmented block bars, the dot-grid hero.
+ * Progress is base.css's plain bar. Do not add ornament here without the owner.
+ *
+ * Trap (the skill's state rule): a rule that changes a key's fill also sets its words in the same rule. Icons are
+ * drawn in currentColor, so they follow the words.
+ */
+:root[data-ui-style='industrial'] {
+  --radius: 10px;
+  --radius-key: 6px;
+  --edge: 1.5px;
+}
+
+/* ---- Keys: one treatment. The lip is a hard edge, not a blur: this look's one exception to "no shadows". ---- */
+:root[data-ui-style='industrial'] button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border: var(--edge) solid var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
+}
+:root[data-ui-style='industrial'] button svg { flex: none; width: 14px; height: 14px; fill: currentColor; }
+:root[data-ui-style='industrial'] button:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 var(--ink); }
+/* Hover is one surface step. The :not()s keep it off the filled keys, whose words are not ink. */
+:root[data-ui-style='industrial'] button:hover:not(:disabled):not(.primary):not([aria-pressed='true']) {
+  background: var(--sunken); border-color: var(--ink); color: var(--ink);
+}
+:root[data-ui-style='industrial'] .primary { border-color: var(--ink); }
+:root[data-ui-style='industrial'] .primary:hover:not(:disabled) {
+  background: var(--primary-hover); border-color: var(--ink); color: var(--primary-ink);
+}
+
+/* ---- Modules: the plate is told from the page by its ink edge, not by a shade. ---- */
+:root[data-ui-style='industrial'] .module {
+  background: var(--surface);
+  border: var(--edge) solid var(--ink);
+  border-radius: var(--radius);
+}
+:root[data-ui-style='industrial'] header { border-bottom: var(--edge) solid var(--ink); }
+
+/* ---- Status: an LED dot, always beside a word that carries the meaning. ---- */
+:root[data-ui-style='industrial'] .led {
+  flex: none; width: 8px; height: 8px;
+  border: 1px solid var(--ink); border-radius: 999px;
+  background: var(--line-strong);
+}
+:root[data-ui-style='industrial'] .led[data-state='ready'] { background: var(--success); }
+:root[data-ui-style='industrial'] .led[data-state='pending'] { background: var(--warning); }
+
+/* ---- Readouts: small number-face lines, label muted, value ink, in the screen's language. ---- */
+:root[data-ui-style='industrial'] .readout {
+  display: inline-flex; gap: 8px;
+  font-family: var(--font-number); font-size: var(--small-size); font-variant-numeric: tabular-nums;
+}
+:root[data-ui-style='industrial'] .readout .label { color: var(--muted); }
+:root[data-ui-style='industrial'] .readout .value { color: var(--ink); }
+
+/* ---- Dialog: a detachable module with a title bar and a 3px lip under it. ---- */
+:root[data-ui-style='industrial'] dialog.module { padding: 0; color: var(--ink); overflow: hidden; }
+:root[data-ui-style='industrial'] dialog.module::backdrop { background: color-mix(in srgb, var(--ink) 40%, transparent); }
+:root[data-ui-style='industrial'] .dialog-title {
+  padding: 6px var(--pad);
+  background: var(--sunken); color: var(--ink);
+  border-bottom: 3px solid var(--ink);
+}

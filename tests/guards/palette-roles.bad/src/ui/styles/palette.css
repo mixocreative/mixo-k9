@@ -1,0 +1,5 @@
+/* Bad on purpose: a palette that leaves every role but two unset. */
+:root {
+  --paper: #fbfaf8;
+  --ink: #1a1a1a;
+}

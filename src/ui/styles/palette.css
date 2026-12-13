@@ -1,0 +1,40 @@
+/* k9's palette: the ONE file where colour roles get values (spec §04A; the colour-literals guard allows no other).
+ *
+ * Light scheme only (D-UI-1): one block, and `color-scheme: light` says so, overriding the `light dark` that the
+ * copied tokens.css declares. Trap: adding a dark block here is an owner decision, not a tidy-up; the owner
+ * rejected a dark Industrial look.
+ *
+ * Page, plate, slot, ink and the signal red are the Industrial values the mixo-app-style skill names. The rest
+ * are k9's own picks, kept to one blue for "engaged" beside the one red for "act". Every role must stay filled:
+ * the palette-roles guard fails otherwise.
+ */
+:root {
+  color-scheme: light;
+
+  --paper: #fbfaf8;
+  --surface: #ffffff;
+  --sunken: #f3f2ee;
+  --line: #d9d6cf;
+  --line-strong: #a8a49b;
+  --ink: #1a1a1a;
+  --muted: #66635c;
+
+  --primary: #d92b2b;
+  --primary-hover: color-mix(in srgb, var(--primary) 85%, var(--ink));
+  --primary-ink: #ffffff;
+
+  --accent: #2b5fd9;
+  --accent-strong: #1f47a8;
+  --accent-soft: #a9bdf0;
+  --selected: var(--accent-strong);
+  --note: #f1ead2;
+  --signal: #d92b2b;
+  --brand: #d92b2b;
+  --warning: #b97a00;
+  --success: #2e8b4e;
+  --info: var(--accent);
+
+  /* k9's scene roles (spec §04A "Viewport colours"): a highlighted region, a problem region. */
+  --k9-region: #1f8a8a;
+  --k9-problem: var(--signal);
+}

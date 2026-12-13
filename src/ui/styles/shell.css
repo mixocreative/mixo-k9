@@ -1,0 +1,13 @@
+/* k9's own layout: where the parts of the app sit. Roles only; the look is industrial.css. */
+
+/* ---- The wordmark. The generated SVG is drawn as a mask so it takes --brand from .app-logo (base.css): an
+   <img> would ignore currentColor and draw it black.
+   Trap: --wordmark-ratio repeats the viewBox of public/wordmark.svg (914 x 186). Regenerating the wordmark with
+   another product name changes the width; change this with it or the mark is squashed. ---- */
+.wordmark {
+  --wordmark-ratio: 914 / 186;
+  display: block; height: 22px; aspect-ratio: var(--wordmark-ratio);
+  background: currentColor;
+  -webkit-mask: url('/wordmark.svg') center / contain no-repeat;
+  mask: url('/wordmark.svg') center / contain no-repeat;
+}

@@ -1,0 +1,9 @@
+/* Touch sizes: k9's one override of the skill's dense sizes (spec §04A Layout). Loaded last.
+ * Under a coarse pointer every key is at least 44 CSS px each way; the stage walk measures it.
+ * Trap: base.css sizes keys from --row, so the row is what changes here, not each key.
+ */
+@media (pointer: coarse) {
+  :root { --row: 44px; --header-h: 52px; }
+  button { min-width: 44px; }
+  summary { min-height: 44px; }
+}

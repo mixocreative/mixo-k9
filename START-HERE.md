@@ -25,6 +25,13 @@ npm run guard      # every guard on the repo (tests/guards/README.md lists them)
 `npm run guard` ends with `commits-check`, which builds every commit not yet on `origin/main` in a scratch
 worktree: slow before a push of many commits, instant after it.
 
+## The look
+
+Industrial, minimal, light only (D-UI-1), from the mixo-app-style skill. `src/ui/styles/index.css` is the one
+entry and states the load order. `tokens.css` and `base.css` are pinned copies; `palette.css` is the only file
+with colour values; `industrial.css` is k9's own (the skill ships none) and says what is deliberately left out.
+`public/wordmark.svg` is generated: `npm run gen:wordmark` (owner's machine: Python, fonttools, the skill folder).
+
 ## Deploy
 
 The site is built for the subpath `/mixo-k9/` (Vite `base`), for `https://mixocreative.github.io/mixo-k9/`.
@@ -70,5 +77,14 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
 4. **The skill's `locale.ts` is copied as `src/ui/locale-base.ts`** (the name the spec uses); the pin records
    both names. The human-code scripts are pinned at that skill's current commit, `4a89af02`, since the spec
    names no commit for them.
-5. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
+5. **Stylesheet order has one file the spec does not list**: `shell.css` (k9's layout) loads between `base.css`
+   and `industrial.css`. The order is written once, in `src/ui/styles/index.css`.
+6. **Fonts come from the `@fontsource` packages** (Latin subsets, woff2 with a woff fallback), bundled by Vite;
+   their licence files are copied to `public/licences/`. The Roboto Mono package ships the SIL OFL text, which
+   is what is shipped here (the skill's table says Apache 2.0).
+7. **The wordmark is drawn as a CSS mask** of `public/wordmark.svg`, so it takes `--brand` without pasting the
+   generated paths into a component. Its aspect ratio is repeated in `shell.css` (the trap is named there).
+8. **Palette values beyond the ones the skill names** (the blue accent, hairlines, muted, note, status colours,
+   `--k9-region`) are picks made here, in `src/ui/styles/palette.css`. The owner should look at them.
+9. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
    `schemas/<name>.schema.json`.

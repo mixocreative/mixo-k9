@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "guard": "node tests/guards/run-all.mjs",
-    "check:schemas": "node tests/guards/schema-check.mjs"
+    "check:schemas": "node tests/guards/schema-check.mjs",
+    "gen:wordmark": "node tools/make-wordmark.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "9.39.0",

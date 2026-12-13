@@ -1,0 +1,18 @@
+/* The app's one stylesheet entry. THE ORDER IS THE CONTRACT (spec §04A, skill "New app"):
+ *   fonts -> tokens -> palette -> base -> shell (k9 layout) -> industrial -> touch.
+ * Later files win at equal specificity: industrial re-values what base draws, touch re-sizes last.
+ * tokens.css and base.css are copies pinned by vendor/skill-pins.json; never edit them.
+ * Fonts are the bundled Latin faces (licences in public/licences/); nothing loads from the network at runtime.
+ */
+@import '@fontsource/atkinson-hyperlegible-next/latin-400.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-500.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-600.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-700.css';
+@import '@fontsource/roboto-mono/latin-400.css';
+@import '@fontsource/roboto-mono/latin-700.css';
+@import './tokens.css';
+@import './palette.css';
+@import './base.css';
+@import './shell.css';
+@import './industrial.css';
+@import './touch.css';
