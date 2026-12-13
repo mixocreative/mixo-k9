@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { readBreedMesh } from '../../src/assets/readBreedMesh';
 import { listForBreed, loadCatalogue, type IndexEntry } from '../../src/catalogue/loadCatalogue';
+import { evaluateStencilLayer, makeStencilMesh, type Stencil } from '../../src/engine/colour/stencil';
 import { resolveMorphWeights } from '../../src/engine/fit/applyFit';
 import { runExportPipeline } from '../../src/engine/export/runExportPipeline';
 import { validateGeometry } from '../../src/engine/export/validateGeometry';
@@ -82,5 +83,31 @@ describe.each(breeds)('%s', (id, entry) => {
     expect(report.signedVolume).toBeGreaterThan(0);
     // Paws (or whatever is lowest) on the floor the rest dog stood on.
     expect(report.bounds.min[1]).toBeCloseTo(Math.min(...mesh.positions.filter((_, i) => i % 3 === 1)), 5);
+  });
+
+  // The coat patterns and coats this breed is offered (DECISIONS D-COLOUR-1): each is data alone, so this row is
+  // all that stands between a pattern whose masks miss the dog (or drown it) and the Colour step.
+  const patterns = listForBreed(catalogue, manifest).filter((item) => item.kind === 'pattern');
+  test('the catalogue offers this breed the launch patterns, and every coat that brings a pattern names one of them', () => {
+    expect(patterns.length).toBeGreaterThanOrEqual(12);
+    const refs = patterns.map((item) => `${item.id}@${item.version}`);
+    for (const coat of listForBreed(catalogue, manifest).filter((item) => item.kind === 'colour' && item.pattern)) {
+      expect(refs, coat.id).toContain(coat.pattern);
+      const slots = (patterns[refs.indexOf(coat.pattern as string)].params as Stencil).slots.map((slot) => slot.id);
+      for (const slot of Object.keys(coat.slots as object)) expect(slots, `${coat.id} colours slot ${slot}`).toContain(slot);
+    }
+  });
+
+  test.each(patterns.map((item) => [item.id, item] as const))('pattern %s: every layer marks part of the dog, not none of it and not all', async (_, item) => {
+    const stencilMesh = makeStencilMesh(await readGlb(`${dir}/detail.glb`));
+    const stencil = item.params as Stencil;
+    for (const [n, layer] of stencil.layers.entries()) {
+      expect(stencil.slots.map((slot) => slot.id), `layer ${n}`).toContain(layer.slot);
+      const cover = evaluateStencilLayer(layer, stencilMesh, 1);
+      const share = cover.reduce((sum, value) => sum + value, 0) / cover.length;
+      expect(cover.every((value) => value >= 0 && value <= 1), `layer ${n}`).toBe(true);
+      expect(share, `layer ${n} covers ${(share * 100).toFixed(2)} % of the dog`).toBeGreaterThan(0.001);
+      expect(share, `layer ${n} covers ${(share * 100).toFixed(2)} % of the dog`).toBeLessThan(0.9);
+    }
   });
 });

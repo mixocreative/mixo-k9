@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
+import type { PaintLayer } from '../engine/colour/paintLayer';
 import { PROJECT_MAX_BYTES } from '../engine/limits';
 import { readProjectFile, writeProjectFile } from './projectFile';
 import { makeProject, type Project, type ProjectBreed } from './projectStore';
@@ -52,4 +53,27 @@ test('a field of the wrong type falls back to its default instead of reaching th
   });
   // Not a reference, a path, and a kind that is not a part: none reaches the catalogue lookup.
   expect('project' in read && read.project.parts).toEqual({});
+});
+
+test('a pattern and hand paint are saved and read back: the same stencil, colours, seed and painted vertices', () => {
+  const stencil = { slots: [{ id: 'socks', name: { en: 'Socks' }, hex: '#f2efe8' }], layers: [{ slot: 'socks', mask: { axis: 'y' as const, from: 0.2, to: 0.1 } }] };
+  // Three painted vertices of a thousand, as packPaint leaves them: sparse, with where each one is at rest.
+  const paint: PaintLayer = { topologyRevision: BREED.topologyRevision, vertexCount: 1000, indices: Uint32Array.of(3, 4, 900), rgba: Uint8Array.of(255, 255, 255, 255, 10, 20, 30, 128, 0, 0, 0, 1), points: Float32Array.of(0, 0.5, 0.25, -0.125, 0.5, 0.25, 0.0625, 0, -0.5) };
+  const saved = project({ colour: { baseHex: '#2a2826', base: 'a-colour@1', lightness: 0, lighterBelly: true, pattern: { ref: 'a-pattern@1', stencil, colours: { socks: '#ffffff' }, seed: 7 }, paint } });
+  const text = writeProjectFile(saved, '0.0.0');
+  expect(JSON.parse(text).colour.paint.format).toBe('k9-paint-1');
+  const read = readProjectFile(text);
+  if (!('project' in read)) throw new Error(read.error);
+  expect(read.project.colour.pattern).toEqual(saved.colour.pattern);
+  const back = read.project.colour.paint!;
+  expect([back.topologyRevision, back.vertexCount, Array.from(back.indices), Array.from(back.rgba)]).toEqual([paint.topologyRevision, 1000, [3, 4, 900], Array.from(paint.rgba)]);
+  // Where each painted vertex is: kept to well under a millimetre (16 bits over the paint's own box).
+  back.points.forEach((value, i) => expect(Math.abs(value - paint.points[i])).toBeLessThan(1e-4));
+});
+
+test('a pattern or paint that is not what the engine reads is dropped; the rest of the project opens', () => {
+  const file = JSON.parse(writeProjectFile(project(), '0.0.0'));
+  file.colour = { ...file.colour, pattern: { ref: 'a-pattern@1', stencil: { slots: [], layers: [{ slot: 'x', mask: { shader: 'evil' } }] }, colours: {}, seed: 1 }, paint: { format: 'k9-paint-9', data: 'AAAA' } };
+  const read = readProjectFile(JSON.stringify(file));
+  expect('project' in read && read.project.colour).toEqual(project().colour);
 });

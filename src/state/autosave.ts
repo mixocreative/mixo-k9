@@ -1,7 +1,11 @@
 // Autosave (R13): writes the project to this browser after every change and gives it back on the next load.
 // shortcut: localStorage, one slot, restored without asking. Spec §08 wants IndexedDB keyed by project id and a
-// Restore or Discard dialog (`project.recover`); move there when a project can hold paint (too big for
-// localStorage) or when two projects can be open. New (the shell's key) is today's Discard.
+// Restore or Discard dialog (`project.recover`); move there when two projects can be open, or when people meet
+// the limit below. New (the shell's key) is today's Discard.
+// Trap: a project now holds paint (about 15 characters a painted vertex) and photos, and a browser gives
+// localStorage about 5 million characters. Markings painted by hand are tens of kilobytes; a dog painted all
+// over on a 100 000-vertex mesh is 1.5 MB and still fits; with four photos it may not. The write then fails,
+// the status bar says autosave is off (below), and Save still works.
 import { STORAGE_APP } from '../ui/locale';
 import { APP_VERSION } from './appVersion';
 import { readProjectFile, writeProjectFile } from './projectFile';
