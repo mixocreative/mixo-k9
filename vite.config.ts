@@ -1,12 +1,44 @@
 // Build and test configuration for the app (Vite + Vitest share this file).
+import { cpSync, createReadStream, existsSync, statSync } from 'node:fs';
+import path from 'node:path';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+
+const BASE = '/mixo-k9/';
+
+/**
+ * Serves breeds/ (built packages and the live index, spec §08) at <base>breeds/: straight from the folder on
+ * the dev server, copied into dist/ by the build. It is not in public/ because breeds/ is written by
+ * `npm run package:breed` at the repo root and read there by the tests and guards.
+ * Trap: `_fixture` (the test breed) is left out of the build; it is not in breeds.json and must never ship.
+ */
+function serveBreeds(): Plugin {
+  const root = path.resolve('breeds');
+  return {
+    name: 'k9-serve-breeds',
+    configureServer(server) {
+      server.middlewares.use(`${BASE}breeds`, (request, response, next) => {
+        const file = path.join(root, decodeURIComponent((request.url ?? '').split('?')[0]));
+        // Stay inside breeds/: a path with `..` must not read the rest of the disk.
+        if (!file.startsWith(root + path.sep) || !existsSync(file) || !statSync(file).isFile()) return next();
+        response.setHeader('Content-Type', file.endsWith('.json') ? 'application/json' : 'model/gltf-binary');
+        createReadStream(file).pipe(response);
+      });
+    },
+    closeBundle() {
+      cpSync(root, path.resolve('dist/breeds'), { recursive: true, filter: (source) => !source.includes('_fixture') && !source.endsWith('.md') });
+    },
+  };
+}
 
 export default defineConfig({
   // The GitHub Pages subpath (spec §01 Deployment). Trap: every asset URL is relative to this; a root-absolute
   // path like /wordmark.svg works on the dev server and 404s once deployed.
-  base: '/mixo-k9/',
-  plugins: [react()],
+  base: BASE,
+  plugins: [react(), serveBreeds()],
+  // The export worker imports modules (the engine, the GLB reader), so it is built as an ES module worker.
+  worker: { format: 'es' },
   test: {
     // Trap: guard fixtures under tests/guards/*.bad/ hold deliberately broken code; never collect tests from them.
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
