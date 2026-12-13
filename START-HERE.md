@@ -3,8 +3,9 @@
 **What this is:** mixoK9, a browser editor where a person makes their own dog and exports it for 3D printing.
 Contracts are in [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md) (§NN), build order in
 [BUILD-PLAN.md](BUILD-PLAN.md), reasons in [DECISIONS.md](DECISIONS.md). The code is at **Gate 0**: an empty app
-that passes its guards. Results: [calibration/gate-0-report.md](calibration/gate-0-report.md). Large files and
-their next cut: [SIZE-DEBT.md](SIZE-DEBT.md).
+that passes its guards, plus the pure export engine (`src/engine/export/`) with tests and no caller yet.
+Results: [calibration/gate-0-report.md](calibration/gate-0-report.md). Large files and their next cut:
+[SIZE-DEBT.md](SIZE-DEBT.md).
 
 ## Run it
 
@@ -77,6 +78,7 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | Folder | Holds | Read first |
 | --- | --- | --- |
 | `src/engine/` | pure code, no React, no Babylon | `limits.ts` (every tolerance and limit) |
+| `src/engine/export/` | scale, STL and 3MF writers, the solid checks, the label | `README.md`, then `validateGeometry.ts` |
 | `src/assets/` | hash and schema checks | `validateSchema.ts` |
 | `src/catalogue/` | loading content | `loadCatalogue.ts` |
 | `src/state/` | stores | `sessionStore.ts` |
@@ -112,7 +114,9 @@ One word per thing, the same on screen, in code and in docs. Engine words never 
 | Paint patches | `colour.paint` | painting colour onto the coat |
 | model version | `assetRevision` | which build of a breed a project was saved with |
 | Filament (FDM), Resin, Full colour | `printProfile` | how the dog will be printed |
-| Printable / Failed | `decideExportLabel` (Gate B) | the export is a watertight solid, or not |
+| Printable / Failed | `decideExportLabel`, `SOLID-*` codes | the export is a watertight solid, or not |
+| solid check | a field of `ValidationReport` | one of the eight things that decide the label (holes, winding, parts…) |
+| warning | `ValidationReport.warnings` | a profile minimum not met; shown beside the label, never changes it |
 | item, kind | `CatalogueItem`, `CatalogueKind` | one piece of content (a pose, a colour…) and which sort it is |
 | breed package | `breeds/<id>/<rev12>/` | one built, immutable breed |
 | role | CSS variables in `palette.css` | a colour by its meaning (`--primary`, `--signal`) |
@@ -191,6 +195,28 @@ characters of the file's sha256 (`tests/unit/catalogue-extension.test.ts` prints
   size ever matters.
 - The stage walk takes about half a minute per browser and grows with the square of the step count.
   Next step if it passes two minutes: walk each step-to-step move once instead of from every step.
+
+## Export engine: assumptions and debt
+
+Built ahead of Gate A's fixtures (`src/engine/export/`, tests only; nothing in the app calls it yet). Each is a
+choice to confirm or change.
+
+1. **Height is Y, length is Z, width is X** (`scale.ts`), from the glTF frame of spec §03: up +Y, forward +Z.
+   The spec names the three dimensions but not their axes.
+2. **`validateGeometry(mesh, intendedParts)` takes no print profile yet** (BUILD-PLAN writes
+   `validateGeometry(geometry, profile)`): no profile check exists until coupons set minimums, so `warnings` is
+   always empty. The profile arrives with the first check that reads it.
+3. **A part is a connected piece of surface.** A cavity inside a hollowed print would count as a second part;
+   the hollowing step (DECISIONS O-OBJECT) must settle that.
+4. **Self-intersection is counted now** (BUILD-PLAN puts it at Gate B) with two shortcuts written in
+   `countSelfIntersections.ts`: triangles that share a vertex are skipped, and the search sweeps one axis. A
+   sphere of 300 000 triangles validates in about 3 s on this machine; a real dog is unmeasured.
+5. **Manifold is a second opinion, not the label** (`checkManifoldStatus.ts`): it is async and says nothing
+   about self-intersection or part count. It runs in Node; the browser worker still needs the WASM path set.
+6. **Not checked outside the tests:** no STL or 3MF from this code has been opened in a slicer (that is P0's
+   other half), and there is no 3MF reader, so only STL is re-imported.
+7. **A malformed mesh throws** (`RangeError`: an index past the last vertex, a cut STL) rather than Failing:
+   it is a bug in the pipeline, not a property of the dog.
 
 ## The look
 
