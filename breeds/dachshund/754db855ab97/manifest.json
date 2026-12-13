@@ -98,16 +98,16 @@
     "fit.tail-set.max"
   ],
   "regions": [],
-  "topologyRevision": "ef49c1d7551570a8c0e5eeef17090c7ead11cb02249ad774e1047122cf7ee073",
+  "topologyRevision": "4e87e838311c39db09cb61327212d95f2a0c5b984e858e0d06b133b9db60332f",
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "f4a777ec531abfac85709bc4a8ef3652e59a00deb0db8d3cadd121fc341dfe94",
-      "bytes": 6838144
+      "sha256": "7f2ceb14d8df1460120026df075faf1c27fa256716de76a28724592db7700c8f",
+      "bytes": 8320660
     },
     {
       "path": "preview.glb",
-      "sha256": "36a7ff84dea37c93fc079a9b0a9da8765f3b2401afda387593f2a7c81eb62108",
+      "sha256": "3565e853c8eb94b191793d83713b81851999256e251f135d443bb4571b69fe29",
       "bytes": 3150556
     }
   ],
