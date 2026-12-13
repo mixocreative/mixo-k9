@@ -1,0 +1,240 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-tricolour",
+  "version": 1,
+  "name": {
+    "en": "Tan points and white",
+    "zh-Hant": "三色",
+    "ja": "トライカラー"
+  },
+  "needs": {
+    "bones": [
+      "eye.L",
+      "snout",
+      "jaw",
+      "upper_arm.L",
+      "tail.01",
+      "spine.04",
+      "neck.01",
+      "tail.05",
+      "forearm.L",
+      "front_pastern.L",
+      "front_paw.L",
+      "shin.L",
+      "hind_pastern.L",
+      "hind_paw.L"
+    ]
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "points",
+        "name": {
+          "en": "Tan",
+          "zh-Hant": "棕褐色",
+          "ja": "タン"
+        },
+        "hex": "#a5642f"
+      },
+      {
+        "id": "white",
+        "name": {
+          "en": "White",
+          "zh-Hant": "白色",
+          "ja": "白"
+        },
+        "hex": "#efeae0"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "points",
+        "mask": {
+          "any": [
+            {
+              "all": [
+                {
+                  "bones": [
+                    "forearm*",
+                    "front_pastern*",
+                    "front_paw*"
+                  ],
+                  "from": 0.3,
+                  "to": 0.6
+                },
+                {
+                  "axis": "y",
+                  "from": 0.4,
+                  "to": 0.3
+                }
+              ]
+            },
+            {
+              "all": [
+                {
+                  "bones": [
+                    "shin*",
+                    "hind_pastern*",
+                    "hind_paw*"
+                  ],
+                  "from": 0.3,
+                  "to": 0.6
+                },
+                {
+                  "axis": "y",
+                  "from": 0.36,
+                  "to": 0.27
+                }
+              ]
+            },
+            {
+              "near": "eye.L",
+              "offset": [
+                0.0,
+                0.034,
+                0.004
+              ],
+              "radius": 0.026,
+              "soft": 0.6,
+              "both": true
+            },
+            {
+              "all": [
+                {
+                  "bones": [
+                    "snout",
+                    "jaw"
+                  ],
+                  "from": 0.25,
+                  "to": 0.6
+                },
+                {
+                  "axis": "y",
+                  "from": 0.915,
+                  "to": 0.885
+                },
+                {
+                  "axis": "z",
+                  "from": 0.985,
+                  "to": 0.965
+                }
+              ]
+            },
+            {
+              "near": "upper_arm.L",
+              "offset": [
+                -0.06,
+                0.03,
+                0.06
+              ],
+              "radius": 0.06,
+              "soft": 0.7,
+              "both": true
+            },
+            {
+              "near": "tail.01",
+              "offset": [
+                0,
+                -0.07,
+                -0.01
+              ],
+              "radius": 0.05,
+              "soft": 0.7
+            }
+          ]
+        },
+        "warp": {
+          "amount": 0.012,
+          "scale": 7
+        }
+      },
+      {
+        "slot": "white",
+        "mask": {
+          "any": [
+            {
+              "all": [
+                {
+                  "bones": [
+                    "forearm*",
+                    "front_pastern*",
+                    "front_paw*",
+                    "shin*",
+                    "hind_pastern*",
+                    "hind_paw*"
+                  ],
+                  "from": 0.25,
+                  "to": 0.55
+                },
+                {
+                  "axis": "y",
+                  "from": 0.24,
+                  "to": 0.17
+                }
+              ]
+            },
+            {
+              "any": [
+                {
+                  "near": "spine.04",
+                  "offset": [
+                    0,
+                    -0.14,
+                    0.2
+                  ],
+                  "radius": 0.17,
+                  "soft": 0.6
+                },
+                {
+                  "near": "neck.01",
+                  "offset": [
+                    0,
+                    -0.07,
+                    0.09
+                  ],
+                  "radius": 0.10200000000000001,
+                  "soft": 0.7
+                }
+              ]
+            },
+            {
+              "all": [
+                {
+                  "axis": "side",
+                  "from": 0.15,
+                  "to": 0.06
+                },
+                {
+                  "axis": "z",
+                  "from": 0.8,
+                  "to": 0.84
+                },
+                {
+                  "axis": "y",
+                  "from": 0.87,
+                  "to": 0.9
+                }
+              ]
+            },
+            {
+              "bones": [
+                "tail.05"
+              ],
+              "from": 0.3,
+              "to": 0.7
+            }
+          ]
+        },
+        "warp": {
+          "amount": 0.012,
+          "scale": 7
+        }
+      }
+    ]
+  }
+}

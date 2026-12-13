@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-ticking",
+  "version": 1,
+  "name": {
+    "en": "Ticking",
+    "zh-Hant": "細斑點",
+    "ja": "ティッキング"
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "flecks",
+        "name": {
+          "en": "Flecks",
+          "zh-Hant": "斑點",
+          "ja": "斑点"
+        },
+        "hex": "#3a302a"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "flecks",
+        "mask": {
+          "noise": {
+            "scale": 48,
+            "octaves": 1,
+            "from": 0.66,
+            "to": 0.76
+          }
+        },
+        "opacity": 0.85
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-black-and-tan",
+  "version": 1,
+  "name": {
+    "en": "Black and tan",
+    "zh-Hant": "黑褐色（鐵包金）",
+    "ja": "ブラックタン"
+  },
+  "hex": "#2a2826",
+  "pattern": "pattern-tan-points@1",
+  "slots": {
+    "points": "#a5642f"
+  }
+}

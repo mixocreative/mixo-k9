@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-piebald",
+  "version": 1,
+  "name": {
+    "en": "Piebald patches",
+    "zh-Hant": "花斑",
+    "ja": "パイボールド"
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "white",
+        "name": {
+          "en": "White",
+          "zh-Hant": "白色",
+          "ja": "白"
+        },
+        "hex": "#efeae0"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "white",
+        "mask": {
+          "any": [
+            {
+              "noise": {
+                "scale": 2.6,
+                "octaves": 2,
+                "from": 0.46,
+                "to": 0.52
+              }
+            },
+            {
+              "axis": "y",
+              "from": 0.42,
+              "to": 0.3
+            }
+          ]
+        },
+        "warp": {
+          "amount": 0.02,
+          "scale": 9
+        }
+      }
+    ]
+  }
+}

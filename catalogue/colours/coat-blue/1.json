@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-blue",
+  "version": 1,
+  "name": {
+    "en": "Blue (grey)",
+    "zh-Hant": "藍灰色",
+    "ja": "ブルー（グレー）"
+  },
+  "hex": "#6b6c70"
+}

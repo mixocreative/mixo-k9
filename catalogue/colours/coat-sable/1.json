@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-sable",
+  "version": 1,
+  "name": {
+    "en": "Sable",
+    "zh-Hant": "貂色",
+    "ja": "セーブル"
+  },
+  "hex": "#b98552",
+  "pattern": "pattern-sable@1",
+  "slots": {
+    "tips": "#33241a"
+  }
+}

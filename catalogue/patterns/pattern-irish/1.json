@@ -1,0 +1,125 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-irish",
+  "version": 1,
+  "name": {
+    "en": "Irish white",
+    "zh-Hant": "愛爾蘭白斑",
+    "ja": "アイリッシュホワイト"
+  },
+  "needs": {
+    "bones": [
+      "spine.04",
+      "neck.01",
+      "tail.05",
+      "forearm.L",
+      "front_pastern.L",
+      "front_paw.L",
+      "shin.L",
+      "hind_pastern.L",
+      "hind_paw.L"
+    ]
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "white",
+        "name": {
+          "en": "White",
+          "zh-Hant": "白色",
+          "ja": "白"
+        },
+        "hex": "#efeae0"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "white",
+        "mask": {
+          "any": [
+            {
+              "all": [
+                {
+                  "bones": [
+                    "forearm*",
+                    "front_pastern*",
+                    "front_paw*",
+                    "shin*",
+                    "hind_pastern*",
+                    "hind_paw*"
+                  ],
+                  "from": 0.25,
+                  "to": 0.55
+                },
+                {
+                  "axis": "y",
+                  "from": 0.24,
+                  "to": 0.17
+                }
+              ]
+            },
+            {
+              "any": [
+                {
+                  "near": "spine.04",
+                  "offset": [
+                    0,
+                    -0.14,
+                    0.2
+                  ],
+                  "radius": 0.17,
+                  "soft": 0.6
+                },
+                {
+                  "near": "neck.01",
+                  "offset": [
+                    0,
+                    -0.07,
+                    0.09
+                  ],
+                  "radius": 0.10200000000000001,
+                  "soft": 0.7
+                }
+              ]
+            },
+            {
+              "all": [
+                {
+                  "axis": "side",
+                  "from": 0.15,
+                  "to": 0.06
+                },
+                {
+                  "axis": "z",
+                  "from": 0.8,
+                  "to": 0.84
+                },
+                {
+                  "axis": "y",
+                  "from": 0.87,
+                  "to": 0.9
+                }
+              ]
+            },
+            {
+              "bones": [
+                "tail.05"
+              ],
+              "from": 0.3,
+              "to": 0.7
+            }
+          ]
+        },
+        "warp": {
+          "amount": 0.012,
+          "scale": 7
+        }
+      }
+    ]
+  }
+}

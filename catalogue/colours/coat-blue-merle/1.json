@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-blue-merle",
+  "version": 1,
+  "name": {
+    "en": "Blue merle",
+    "zh-Hant": "藍隕石色",
+    "ja": "ブルーマール"
+  },
+  "hex": "#8d8f93",
+  "pattern": "pattern-merle@1",
+  "slots": {
+    "patches": "#28231f"
+  }
+}

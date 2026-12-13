@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-fawn",
+  "version": 1,
+  "name": {
+    "en": "Fawn",
+    "zh-Hant": "淺黃褐色",
+    "ja": "フォーン"
+  },
+  "hex": "#c39a6b"
+}

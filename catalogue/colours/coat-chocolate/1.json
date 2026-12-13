@@ -4,7 +4,9 @@
   "id": "coat-chocolate",
   "version": 1,
   "name": {
-    "en": "Chocolate"
+    "en": "Chocolate",
+    "zh-Hant": "巧克力色",
+    "ja": "チョコレート"
   },
   "hex": "#5a3a26"
 }

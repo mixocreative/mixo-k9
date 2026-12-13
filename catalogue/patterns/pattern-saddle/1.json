@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-saddle",
+  "version": 1,
+  "name": {
+    "en": "Saddle",
+    "zh-Hant": "馬鞍紋",
+    "ja": "サドル"
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "saddle",
+        "name": {
+          "en": "Saddle",
+          "zh-Hant": "馬鞍",
+          "ja": "サドル"
+        },
+        "hex": "#2a2623"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "saddle",
+        "mask": {
+          "all": [
+            {
+              "axis": "y",
+              "from": 0.6,
+              "to": 0.72
+            },
+            {
+              "axis": "z",
+              "from": 0.19,
+              "to": 0.29
+            },
+            {
+              "axis": "z",
+              "from": 0.76,
+              "to": 0.67
+            }
+          ]
+        },
+        "warp": {
+          "amount": 0.02,
+          "scale": 4
+        }
+      }
+    ]
+  }
+}

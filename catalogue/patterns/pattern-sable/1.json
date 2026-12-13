@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-sable",
+  "version": 1,
+  "name": {
+    "en": "Sable shading",
+    "zh-Hant": "貂色",
+    "ja": "セーブル"
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "tips",
+        "name": {
+          "en": "Dark tips",
+          "zh-Hant": "深色毛尖",
+          "ja": "黒い毛先"
+        },
+        "hex": "#33241a"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "tips",
+        "mask": {
+          "all": [
+            {
+              "any": [
+                {
+                  "axis": "y",
+                  "from": 0.6,
+                  "to": 0.82
+                },
+                {
+                  "bones": [
+                    "ear*"
+                  ],
+                  "from": 0.3,
+                  "to": 0.7
+                }
+              ]
+            },
+            {
+              "noise": {
+                "scale": 26,
+                "octaves": 2,
+                "from": 0.25,
+                "to": 0.7
+              }
+            }
+          ]
+        },
+        "opacity": 0.7
+      }
+    ]
+  }
+}

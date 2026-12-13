@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-brindle",
+  "version": 1,
+  "name": {
+    "en": "Brindle",
+    "zh-Hant": "虎斑",
+    "ja": "ブリンドル"
+  },
+  "hex": "#a87545",
+  "pattern": "pattern-brindle@1",
+  "slots": {
+    "stripes": "#231c18"
+  }
+}

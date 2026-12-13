@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-brindle",
+  "version": 1,
+  "name": {
+    "en": "Brindle stripes",
+    "zh-Hant": "虎斑",
+    "ja": "ブリンドル"
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "stripes",
+        "name": {
+          "en": "Stripes",
+          "zh-Hant": "條紋",
+          "ja": "縞"
+        },
+        "hex": "#231c18"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "stripes",
+        "mask": {
+          "noise": {
+            "scale": 13,
+            "stretch": [
+              1,
+              0.35,
+              2.6
+            ],
+            "octaves": 2,
+            "from": 0.5,
+            "to": 0.58
+          }
+        },
+        "opacity": 0.9,
+        "warp": {
+          "amount": 0.02,
+          "scale": 3
+        }
+      }
+    ]
+  }
+}

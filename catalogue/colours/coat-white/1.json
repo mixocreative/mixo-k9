@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-white",
+  "version": 1,
+  "name": {
+    "en": "White",
+    "zh-Hant": "白色",
+    "ja": "ホワイト"
+  },
+  "hex": "#ece7dc"
+}

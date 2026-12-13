@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-merle",
+  "version": 1,
+  "name": {
+    "en": "Merle patches",
+    "zh-Hant": "隕石色斑",
+    "ja": "マール"
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "patches",
+        "name": {
+          "en": "Patches",
+          "zh-Hant": "斑塊",
+          "ja": "斑"
+        },
+        "hex": "#28231f"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "patches",
+        "mask": {
+          "noise": {
+            "scale": 16,
+            "octaves": 2,
+            "from": 0.5,
+            "to": 0.66,
+            "seed": 11
+          }
+        },
+        "opacity": 0.4
+      },
+      {
+        "slot": "patches",
+        "mask": {
+          "noise": {
+            "scale": 11,
+            "octaves": 3,
+            "from": 0.6,
+            "to": 0.64,
+            "seed": 23
+          }
+        },
+        "warp": {
+          "amount": 0.015,
+          "scale": 14
+        }
+      },
+      {
+        "slot": "patches",
+        "mask": {
+          "noise": {
+            "scale": 5,
+            "octaves": 3,
+            "from": 0.63,
+            "to": 0.67
+          }
+        },
+        "warp": {
+          "amount": 0.02,
+          "scale": 10
+        }
+      }
+    ]
+  }
+}

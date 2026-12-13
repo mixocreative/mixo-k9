@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-white-chest",
+  "version": 1,
+  "name": {
+    "en": "White chest",
+    "zh-Hant": "白胸",
+    "ja": "白い胸"
+  },
+  "needs": {
+    "bones": [
+      "spine.04",
+      "neck.01"
+    ]
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "white",
+        "name": {
+          "en": "White",
+          "zh-Hant": "白色",
+          "ja": "白"
+        },
+        "hex": "#efeae0"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "white",
+        "mask": {
+          "any": [
+            {
+              "near": "spine.04",
+              "offset": [
+                0,
+                -0.14,
+                0.2
+              ],
+              "radius": 0.15,
+              "soft": 0.6
+            },
+            {
+              "near": "neck.01",
+              "offset": [
+                0,
+                -0.07,
+                0.09
+              ],
+              "radius": 0.09,
+              "soft": 0.7
+            }
+          ]
+        },
+        "warp": {
+          "amount": 0.012,
+          "scale": 7
+        }
+      }
+    ]
+  }
+}

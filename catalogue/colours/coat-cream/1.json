@@ -4,7 +4,9 @@
   "id": "coat-cream",
   "version": 1,
   "name": {
-    "en": "Cream"
+    "en": "Cream",
+    "zh-Hant": "奶油色",
+    "ja": "クリーム"
   },
   "hex": "#ecdcb4"
 }

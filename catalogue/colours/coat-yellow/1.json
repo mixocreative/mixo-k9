@@ -4,7 +4,9 @@
   "id": "coat-yellow",
   "version": 1,
   "name": {
-    "en": "Yellow"
+    "en": "Yellow",
+    "zh-Hant": "黃色",
+    "ja": "イエロー"
   },
   "hex": "#d9b56d"
 }

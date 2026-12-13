@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-mask",
+  "version": 1,
+  "name": {
+    "en": "Dark mask",
+    "zh-Hant": "深色面罩",
+    "ja": "ブラックマスク"
+  },
+  "needs": {
+    "bones": [
+      "snout",
+      "jaw"
+    ]
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "mask",
+        "name": {
+          "en": "Mask",
+          "zh-Hant": "面罩",
+          "ja": "マスク"
+        },
+        "hex": "#2b2522"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "mask",
+        "mask": {
+          "any": [
+            {
+              "bones": [
+                "snout",
+                "jaw",
+                "tongue*"
+              ],
+              "from": 0.2,
+              "to": 0.6
+            },
+            {
+              "near": "snout",
+              "radius": 0.1,
+              "soft": 0.8
+            }
+          ]
+        },
+        "warp": {
+          "amount": 0.012,
+          "scale": 7
+        }
+      }
+    ]
+  }
+}

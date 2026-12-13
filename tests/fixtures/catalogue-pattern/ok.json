@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.1.0",
+  "schemaVersion": "0.2.0",
   "kind": "pattern",
   "id": "spots",
   "version": 1,
@@ -7,10 +7,41 @@
     "en": "Spots"
   },
   "generator": {
-    "id": "spots",
+    "id": "stencil",
     "version": 1
   },
   "params": {
-    "density": 0.4
+    "slots": [
+      {
+        "id": "spots",
+        "name": {
+          "en": "Spots"
+        },
+        "hex": "#2a2826"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "spots",
+        "mask": {
+          "all": [
+            {
+              "noise": {
+                "scale": 8,
+                "from": 0.5,
+                "to": 0.6
+              }
+            },
+            {
+              "not": {
+                "bones": [
+                  "knee"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
   }
 }

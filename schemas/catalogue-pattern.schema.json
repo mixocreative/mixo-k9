@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "catalogue-pattern.schema.json",
   "title": "Catalogue item: a pattern and the generator version that draws it (spec §01 Extension points)",
-  "$comment": "0.1.0: structural stub written at Gate 0. It fixes the shape only; the gate that first uses a field settles its meaning and bumps the version.",
+  "$comment": "0.2.0: the first generator is `stencil` version 1 (src/engine/colour/stencil.ts): `params` is its slots and layers, $defs.stencil. A new generator adds its own params shape beside this one.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -10,11 +10,12 @@
     "id",
     "version",
     "name",
-    "generator"
+    "generator",
+    "params"
   ],
   "properties": {
     "schemaVersion": {
-      "const": "0.1.0"
+      "const": "0.2.0"
     },
     "kind": {
       "const": "pattern"
@@ -80,19 +81,292 @@
       ],
       "properties": {
         "id": {
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]*$"
+          "const": "stencil"
         },
         "version": {
-          "type": "integer",
-          "minimum": 1
+          "const": 1
         }
       },
       "additionalProperties": false
     },
     "params": {
-      "type": "object"
+      "$ref": "#/$defs/stencil"
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$defs": {
+    "stencil": {
+      "type": "object",
+      "required": [
+        "slots",
+        "layers"
+      ],
+      "properties": {
+        "slots": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "hex"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]*$"
+              },
+              "name": {
+                "type": "object",
+                "required": [
+                  "en"
+                ],
+                "properties": {
+                  "en": {
+                    "type": "string"
+                  },
+                  "zh-Hant": {
+                    "type": "string"
+                  },
+                  "ja": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "hex": {
+                "type": "string",
+                "pattern": "^#[0-9a-f]{6}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "layers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "slot",
+              "mask"
+            ],
+            "properties": {
+              "slot": {
+                "type": "string"
+              },
+              "mask": {
+                "$ref": "#/$defs/mask"
+              },
+              "opacity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "warp": {
+                "type": "object",
+                "required": [
+                  "amount",
+                  "scale"
+                ],
+                "properties": {
+                  "amount": {
+                    "type": "number"
+                  },
+                  "scale": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "mask": {
+      "$comment": "Exactly one of: bones, axis, near, noise, all, any, not. What each means: src/engine/colour/stencil.ts.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "bones"
+          ],
+          "properties": {
+            "bones": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "minItems": 1
+            },
+            "from": {
+              "type": "number"
+            },
+            "to": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "axis",
+            "from",
+            "to"
+          ],
+          "properties": {
+            "axis": {
+              "enum": [
+                "x",
+                "y",
+                "z",
+                "side"
+              ]
+            },
+            "from": {
+              "type": "number"
+            },
+            "to": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "near",
+            "radius"
+          ],
+          "properties": {
+            "near": {
+              "type": "string",
+              "minLength": 1
+            },
+            "offset": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "radius": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "soft": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "both": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "noise"
+          ],
+          "properties": {
+            "noise": {
+              "type": "object",
+              "required": [
+                "scale",
+                "from",
+                "to"
+              ],
+              "properties": {
+                "scale": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "stretch": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "octaves": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 5
+                },
+                "from": {
+                  "type": "number"
+                },
+                "to": {
+                  "type": "number"
+                },
+                "seed": {
+                  "type": "integer"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "all"
+          ],
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/mask"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "any"
+          ],
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/mask"
+              },
+              "minItems": 1,
+              "maxItems": 16
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "not"
+          ],
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/mask"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
 }

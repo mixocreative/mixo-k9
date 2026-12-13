@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-parti",
+  "version": 1,
+  "name": {
+    "en": "Parti (white and black)",
+    "zh-Hant": "花色（黑白）",
+    "ja": "パーティカラー"
+  },
+  "hex": "#2a2826",
+  "pattern": "pattern-piebald@1",
+  "slots": {
+    "white": "#efeae0"
+  }
+}

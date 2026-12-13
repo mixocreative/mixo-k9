@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "0.2.0",
+  "kind": "pattern",
+  "id": "pattern-blaze",
+  "version": 1,
+  "name": {
+    "en": "White blaze",
+    "zh-Hant": "白色面紋",
+    "ja": "ブレーズ"
+  },
+  "generator": {
+    "id": "stencil",
+    "version": 1
+  },
+  "params": {
+    "slots": [
+      {
+        "id": "white",
+        "name": {
+          "en": "White",
+          "zh-Hant": "白色",
+          "ja": "白"
+        },
+        "hex": "#efeae0"
+      }
+    ],
+    "layers": [
+      {
+        "slot": "white",
+        "mask": {
+          "all": [
+            {
+              "axis": "side",
+              "from": 0.15,
+              "to": 0.06
+            },
+            {
+              "axis": "z",
+              "from": 0.8,
+              "to": 0.84
+            },
+            {
+              "axis": "y",
+              "from": 0.87,
+              "to": 0.9
+            }
+          ]
+        },
+        "warp": {
+          "amount": 0.012,
+          "scale": 7
+        }
+      }
+    ]
+  }
+}

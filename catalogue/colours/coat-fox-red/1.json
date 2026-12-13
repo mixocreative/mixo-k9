@@ -4,7 +4,9 @@
   "id": "coat-fox-red",
   "version": 1,
   "name": {
-    "en": "Fox red"
+    "en": "Fox red",
+    "zh-Hant": "狐紅色",
+    "ja": "フォックスレッド"
   },
   "hex": "#b5672f"
 }
