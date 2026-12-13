@@ -7,3 +7,6 @@ Appended as breeds land. Format: breed - status - note.
 - german-shepherd - done
 - french-bulldog - done, extra ear spike (retry pending)
 - pug - done
+- dachshund, chihuahua, toy-poodle - done
+- pomeranian, shih-tzu - done, coat noisy (silhouette only)
+- beagle, corgi - done

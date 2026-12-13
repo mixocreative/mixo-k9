@@ -84,7 +84,7 @@ def look(loc, target, scale):
     cam_d.ortho_scale = scale
 
 def render_all(p):
-    dx, dy, dz = dims(); c = (0, 0, dz / 2); big = max(dy, dz) * 1.15
+    dx, dy, dz = dims(); c = (0, 0, dz / 2); big = max(dy, dz * 900 / 700) * 1.15  # ortho_scale spans the WIDE side (900 px), so tall dogs need dz scaled up or the paws crop
     # also draw the withers line as a thin plane-free check: report in filename only
     shots = {"side": ((dy * 3, 0, c[2]), c, big), "front": ((0, -dy * 3, c[2]), c, big),
              "back": ((0, dy * 3, c[2]), c, big), "top": ((0, 0, dz * 4), (0, 0, 0), dy * 1.15 * 900 / 700),

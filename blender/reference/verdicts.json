@@ -3,5 +3,12 @@
  "hy2.0-golden-retriever-seed1234.glb": "good: four legs; feathering is lumpy noise; hind hock a little stubby. CHOSEN",
  "hy2.0-german-shepherd-seed1234.glb": "good: erect ears, four legs; slightly fox-like thin body. CHOSEN",
  "hy2.0-french-bulldog-seed1234.glb": "usable: an extra ear spike behind the left ear (far ear doubled); retry pending. CHOSEN",
- "hy2.0-pug-seed1234.glb": "good: curled tail, wrinkles, four legs. CHOSEN"
+ "hy2.0-pug-seed1234.glb": "good: curled tail, wrinkles, four legs. CHOSEN",
+ "hy2.0-dachshund-seed1234.glb": "good: long low body, drop ears, four legs. CHOSEN",
+ "hy2.0-chihuahua-seed1234.glb": "good: apple head, big ears, four legs; whisker/tail-tip geometry noisy. CHOSEN",
+ "hy2.0-toy-poodle-seed1234.glb": "good: clipped coat, four legs; leg and tail ring ripples are coat-clip noise, smooth them in the cage. CHOSEN",
+ "hy2.0-pomeranian-seed1234.glb": "usable: fluff body, four short legs; coat is noisy lumps and the first renders crop the paws (camera bug, fixed); silhouette only. CHOSEN",
+ "hy2.0-shih-tzu-seed1234.glb": "usable: four legs, face ok; the curled tail is a hollow loop and the coat is lumpy. CHOSEN",
+ "hy2.0-beagle-seed1234.glb": "good: hound head, drop ears, tail up, four legs. CHOSEN",
+ "hy2.0-corgi-seed1234.glb": "good: erect ears, long body, short legs, no tail (docked image). CHOSEN"
 }
