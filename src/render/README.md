@@ -44,8 +44,10 @@ Traps:
   and grows without end.
 - No colour is written here: the colour-literals guard scans this folder. Backdrop = the page's CSS; scene marks
   = `readRole()`.
-- The scene draws on demand (`wake()` in `renderScene.ts`): after a drag, a zoom, a resize or a change of the
-  dog, for `DRAW_AFTER_CHANGE_MS`. A new thing that changes the picture and does not call `wake()` shows up
+- The scene draws on demand (`renderScene.ts`): `wake()` after a drag or a zoom, for `DRAW_AFTER_CHANGE_MS`
+  (the camera glides on); `show()` after a resize or a change of the dog, for the much shorter
+  `DRAW_AFTER_SET_MS` (nothing moves after it; the long one cost the phone layout 1.5 s of detail-mesh frames
+  on every step change). A new thing that changes the picture and calls neither shows up
   only at the next drag. A still canvas also has an empty WebGL buffer: copy it only in a frame that drew.
 - `LoadedBreed.boundsM` is the rest shape's box. Babylon does not refresh bounds for a pose or a morph.
 - A GLB from the Blender exporter says every morph target starts at weight 1 (all shape keys on at once: a

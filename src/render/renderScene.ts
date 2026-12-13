@@ -7,7 +7,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { buildStudio } from './buildStudio';
 import { createOrbitCamera } from './createOrbitCamera';
 import { cutBody, driveDog, paintDog, type DogDrive } from './driveDog';
-import { capPixelRatio, DRAW_AFTER_CHANGE_MS, LOWER_BETA_RAD, UPPER_BETA_RAD } from './frameCamera';
+import { capPixelRatio, DRAW_AFTER_CHANGE_MS, DRAW_AFTER_SET_MS, LOWER_BETA_RAD, UPPER_BETA_RAD } from './frameCamera';
 import { loadBreedGlb, type LoadedBreed } from './loadBreedGlb';
 import { attachPointerTool, type PointerTool } from './pointerTool';
 import { showParts, type PartsOnShow, type PartsShape } from './showParts';
@@ -87,16 +87,18 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
     // From above is as steep as the orbit allows (frameCamera.ts: never quite straight down); the rest are as
     // level as it allows, which is how a person photographs a dog from the side.
     orbit.camera.beta = view === 'top' ? LOWER_BETA_RAD : UPPER_BETA_RAD;
-    wake();
+    show();
   };
 
-  let wake = () => {}; // set below, with the render loop; fitCanvas runs once before it exists
+  // Both set below, with the render loop; fitCanvas runs once before they exist.
+  let wake = () => {};
+  let show = () => {};
   const fitCanvas = () => {
     // Read every time: the ratio changes when the window moves to another screen or the page is zoomed.
     engine.setHardwareScalingLevel(1 / capPixelRatio(window.devicePixelRatio));
     engine.resize();
     if (dog) orbit.frame(dog.boundsM, false); // a new shape of view moves the zoom limits, not the person's view
-    wake();
+    show();
   };
   const resizeObserver = new ResizeObserver(fitCanvas);
   resizeObserver.observe(canvas);
@@ -105,9 +107,12 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
   // Draws on demand: for a short while after anything that can change the picture (a drag, a zoom, a new fit,
   // pose or colour, a resize), and until every shader is ready. A still dog costs no frames: on a phone that is
   // the battery, and in the stage walk's software WebGL an always-drawing dog made every key press six times
-  // slower. Trap: anything new that changes the picture must call wake(), or it shows only on the next drag.
+  // slower. Trap: anything new that changes the picture must call show() (or wake(), if it glides), or it shows only on the next drag.
   let drawUntilMs = 0;
-  wake = () => { drawUntilMs = performance.now() + DRAW_AFTER_CHANGE_MS; };
+  // Never shortens what is already asked for: a colour set in the middle of a glide must not stop the glide.
+  const drawFor = (ms: number) => { drawUntilMs = Math.max(drawUntilMs, performance.now() + ms); };
+  wake = () => drawFor(DRAW_AFTER_CHANGE_MS); // the pointer: a drag or a zoom glides on
+  show = () => drawFor(DRAW_AFTER_SET_MS); // something was set: nothing moves after it
   const wakeOnDrag = (event: PointerEvent) => { if (event.buttons !== 0) wake(); };
   canvas.addEventListener('pointerdown', wake);
   canvas.addEventListener('pointermove', wakeOnDrag);
@@ -125,16 +130,16 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
       dog = loaded;
       studio.placeShadow(loaded.boundsM);
       orbit.frame(loaded.boundsM, !keepView);
-      wake();
+      show();
       return loaded;
     },
     driveDog(drive) {
       if (dog) driveDog(dog, drive);
-      wake();
+      show();
     },
     paintDog(rgb, vertices) {
       if (dog) paintDog(dog, rgb, vertices);
-      wake();
+      show();
     },
     setPointerTool(next) {
       tool = next;
@@ -165,21 +170,21 @@ export function startViewport(canvas: HTMLCanvasElement): Viewport {
     },
     cutBody(indices) {
       if (dog) cutBody(dog, indices);
-      wake();
+      show();
     },
     showParts(shape, rgb) {
       parts = showParts(scene, parts, dog?.body ?? null, shape, rgb);
-      wake();
+      show();
     },
     setCoveredBottom(share) {
       // Babylon measures a camera viewport from the bottom-left corner, so y = share leaves the top part.
       orbit.camera.viewport = new CameraViewport(0, share, 1, 1 - share);
       if (dog) orbit.frame(dog.boundsM, false); // the person's own view is kept, as on a resize
-      wake();
+      show();
     },
     frameDog() {
       if (dog) orbit.frame(dog.boundsM, true);
-      wake();
+      show();
     },
     dispose() {
       resizeObserver.disconnect();

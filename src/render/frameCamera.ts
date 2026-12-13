@@ -85,6 +85,14 @@ export function clampTargetM(target: readonly [number, number, number], bounds: 
  * inside a second.
  */
 export const DRAW_AFTER_CHANGE_MS = 1500;
+/**
+ * The same after a change that leaves nothing gliding: a new fit, pose, colour, part, view or layout. A few
+ * frames, so the new picture is surely on screen.
+ * Why not the long one: on a phone every step change resizes the sheet and so re-frames the dog; 1.5 s of
+ * frames of the detail mesh per step is battery on a phone, and in the stage walk's software WebGL (30 ms a
+ * frame, on the main thread) it doubled the phone walk to over two minutes. Measured 2026-12-14.
+ */
+export const DRAW_AFTER_SET_MS = 250;
 
 /**
  * Zooms by `factor` (under 1 is in) the way a map does. In, at a point on the dog under the pointer: that point

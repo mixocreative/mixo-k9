@@ -14,9 +14,6 @@ export default defineConfig({
   testDir: 'tests/walk',
   outputDir: 'test-results',
   fullyParallel: true,
-  // Two at a time: the paint, photo and stage walks each export a real dog, and four of them at once on one
-  // machine ran the phone stage walk (2.3 min alone, in software WebGL) past its timeout. Measured 2026-12-14.
-  workers: 2,
   forbidOnly: !!process.env.CI,
   reporter: 'list',
   timeout: 180_000,
