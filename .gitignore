@@ -6,3 +6,9 @@ playwright-report/
 catalogue/index.json
 blender/candidates/*/out/
 blender/**/k9_out/
+
+# Raw Hunyuan GLBs stay on disk (too large); only the Labrador raws are committed (raw/INDEX.md).
+blender/reference/raw/*.glb
+!blender/reference/raw/hy2.0-labrador-*.glb
+!blender/reference/raw/hy2.1-labrador-*.glb
+.claude/launch.json
