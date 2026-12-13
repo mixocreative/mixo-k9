@@ -11,6 +11,8 @@ HOW TO USE (in Blender)
        Check                - lists every problem of the active dog in plain words.
        Sync from master     - adds bones the master has and this dog lacks. Never moves any.
        Export selected/all  - writes <out>/<breed>/detail.glb per dog. Refuses a dog with errors.
+                              A low-poly cage with a Subdivision modifier is exported as its SMOOTH
+                              surface (viewport level), shape keys and weights kept; the cage is not changed.
   Run the script again after editing it: it removes its old self first.
   Restart Blender and it is gone: nothing is installed, no preference is written.
   It changes the scene ONLY when you press a button.
@@ -421,6 +423,83 @@ def backup_blend():
     return path
 
 
+def is_cage(obj):
+    return obj.type == "MESH" and any(md.type == "SUBSURF" and md.show_viewport for md in obj.modifiers)
+
+
+def baked_surface(obj):
+    """A cage's smooth surface as a new plain mesh object: Subdivision applied, skin weights and every
+    shape key kept. The cage itself is not changed. The caller removes the object when done.
+    Why by hand: the glTF exporter can apply modifiers, but then it drops every shape key. So the
+    surface is evaluated once per key (that key at 1, the rest at 0) and the results, which share
+    one topology, become the baked mesh's keys.
+    Trap: it uses the VIEWPORT subdivision level, the one the owner is looking at."""
+    keys = obj.data.shape_keys.key_blocks[1:] if obj.data.shape_keys else []
+    was = [(k, k.value, k.mute) for k in keys] + [(md, md.show_viewport) for md in obj.modifiers if md.type == "ARMATURE"]
+    solo, obj.show_only_shape_key = obj.show_only_shape_key, False
+
+    def surface(only=None):
+        for k in keys:
+            k.value, k.mute = (1.0 if k == only else 0.0), False
+        depsgraph = bpy.context.evaluated_depsgraph_get()   # after the values change, so it sees them
+        return bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph), preserve_all_data_layers=True, depsgraph=depsgraph)
+
+    try:
+        for md in obj.modifiers:
+            if md.type == "ARMATURE":
+                md.show_viewport = False                    # the rest surface, not the posed one
+        mesh = surface()
+        moved = []
+        for k in keys:
+            shot = surface(k)
+            moved.append([v.co.copy() for v in shot.vertices])
+            bpy.data.meshes.remove(shot)
+    finally:
+        obj.show_only_shape_key = solo
+        for thing, *state in was:
+            if len(state) == 2:
+                thing.value, thing.mute = state
+            else:
+                thing.show_viewport = state[0]
+    baked = bpy.data.objects.new(obj.name + "_surface", mesh)
+    baked.parent, baked.matrix_world = obj.parent, obj.matrix_world.copy()
+    for group in obj.vertex_groups:                         # same order, so the mesh's weight indices still fit
+        baked.vertex_groups.new(name=group.name)
+    for md in obj.modifiers:
+        if md.type == "ARMATURE":
+            baked.modifiers.new(md.name, "ARMATURE").object = md.object
+    if keys:
+        baked.shape_key_add(name=obj.data.shape_keys.key_blocks[0].name)
+        for k, points in zip(keys, moved):
+            new = baked.shape_key_add(name=k.name)
+            new.data.foreach_set("co", [x for p in points for x in p])
+            new.slider_min, new.slider_max, new.value = k.slider_min, k.slider_max, k.value
+    return baked
+
+
+@contextlib.contextmanager
+def surfaces_for_export(coll):
+    """While exporting, every cage in the dog is swapped for its baked surface; then put back."""
+    swapped = []
+    try:
+        for obj in [o for o in coll.all_objects if is_cage(o)]:
+            homes = list(obj.users_collection)
+            baked = baked_surface(obj)
+            swapped.append((obj, homes, baked))
+            for home in homes:
+                home.objects.link(baked)
+                home.objects.unlink(obj)
+        yield
+    finally:
+        for obj, homes, baked in swapped:
+            for home in homes:
+                if obj.name not in home.objects:
+                    home.objects.link(obj)
+            mesh = baked.data
+            bpy.data.objects.remove(baked)
+            bpy.data.meshes.remove(mesh)
+
+
 def export_dogs(colls, out, backup=False):
     """Check then export each dog. Returns the report the CLI prints and the panel shows."""
     report = {"k9": "export", "ok": bool(colls), "out": resolve_out_dir(out), "backup": None, "dogs": []}
@@ -436,14 +515,16 @@ def export_dogs(colls, out, backup=False):
             continue
         path = os.path.join(report["out"], breed_folder(coll.name), "detail.glb")
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        bpy.ops.export_scene.gltf(
-            filepath=path, export_format="GLB",
-            collection=coll.name,      # this dog only; no selection is changed
-            export_yup=True,           # glTF is +Y up
-            export_apply=False,        # Trap: applying modifiers would drop the morph targets
-            export_skins=True, export_morph=True,
-            export_animations=False,   # detail.glb is the rest dog; poses live in the app
-        )
+        with surfaces_for_export(coll):   # a low-poly cage with a Subdivision modifier exports its smooth surface
+            bpy.ops.export_scene.gltf(
+                filepath=path, export_format="GLB",
+                collection=coll.name,      # this dog only; no selection is changed
+                export_yup=True,           # glTF is +Y up
+                export_apply=False,        # Trap: applying modifiers would drop the morph targets (see baked_surface)
+                export_skins=True, export_morph=True,
+                export_morph_normal=False, # the app reads morph positions only; normals would double every fit key's bytes
+                export_animations=False,   # detail.glb is the rest dog; poses live in the app
+            )
         entry["file"] = path
     return report
 
@@ -715,7 +796,14 @@ def selftest(out):
     step("synced bone sits where the master has it",
          (bad_rig.data.bones["tail.05"].tail_local - master.data.bones["tail.05"].tail_local).length < 1e-5)
 
-    report = export_dogs([good, bad], out)
+    # A cage: the same box with a live Subdivision before the Armature. Its export must be the
+    # smooth surface and still carry the skin and the morph.
+    cage = new_dog("Cage")
+    box = add_test_mesh(cage, dog_rig(cage), "selftest_cage")
+    box.modifiers.new("Subdivision", "SUBSURF").levels = 2
+    box.modifiers.move(len(box.modifiers) - 1, 0)
+
+    report = export_dogs([good, bad, cage], out)
     by_name = {d["breed"]: d for d in report["dogs"]}
     glb = by_name["Selftest"]["file"]
     step("good dog exported", glb and os.path.getsize(glb) > 0, glb)
@@ -735,6 +823,19 @@ def selftest(out):
         # glTF is +Y up, nose to +Z; the importer turns that back into Blender Z up, nose to -Y.
         top = max((meshes[0].matrix_world @ v.co).z for v in meshes[0].data.vertices) if meshes else 0
         step("size and up axis survive GLB (metres)", abs(top - 0.575) < 1e-3, top)
+
+    step("cage is untouched by export", len(box.data.vertices) == 8 and box.name in cage.objects
+         and [md.type for md in box.modifiers] == ["SUBSURF", "ARMATURE"] and "Cage_rig" in cage.objects and len(cage.all_objects) == 2)
+    if by_name["Cage"]["file"]:
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=by_name["Cage"]["file"])
+        meshes = [o for o in set(bpy.data.objects) - before if o.type == "MESH" and o.find_armature()]
+        keys = meshes[0].data.shape_keys.key_blocks if len(meshes) == 1 and meshes[0].data.shape_keys else {}
+        lift = max((d.co.z - v.co.z for d, v in zip(keys["selftest_morph"].data, meshes[0].data.vertices)), default=0) if "selftest_morph" in keys else 0
+        step("cage exports its subdivided surface with skin and morph", len(meshes) == 1 and len(meshes[0].data.vertices) >= 98
+             and "spine.02" in meshes[0].vertex_groups and lift > 0.002, (len(meshes), lift))
+    else:
+        step("cage exported", False, by_name["Cage"]["problems"])
 
     ok = all(s["ok"] for s in steps)
     return {"k9": "selftest", "ok": ok, "bones": len(names), "out": report["out"], "steps": steps}
