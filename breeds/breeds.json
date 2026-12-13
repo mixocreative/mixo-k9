@@ -6,6 +6,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "bernese": {
+    "title": "Bernese (draft)",
+    "live": "abd23369010673a41f7b78387aaf35f9e2f31e23a05d97165f106660d397ef07",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "border-collie": {
     "title": "Border Collie (draft)",
     "live": "fd66e18e9b180244518771acddadd0975ceea3a072e24d409676469fa06fc066",
