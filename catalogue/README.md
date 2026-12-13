@@ -1,7 +1,7 @@
 # catalogue/ - content as data: one item, one file, its own version
 
-`catalogue/<kind folder>/<id>/<version>.json`, kinds `poses`, `colours`, `markings`, `patterns`, `collars`
-(spec §01 "Extension points"). Each file fits `schemas/catalogue-<kind>.schema.json`.
+`catalogue/<kind folder>/<id>/<version>.json`, kinds `poses`, `colours`, `markings`, `patterns`, `collars`,
+`ears`, `tails` (spec §01 "Extension points"). Each file fits `schemas/catalogue-<kind>.schema.json`.
 
 - **Add an item:** one new file. Nothing else changes; `tests/unit/catalogue-extension.test.ts` proves it.
 - **Change an item's meaning:** a new version file beside the old one. Released versions are never deleted and
@@ -11,7 +11,8 @@
 - An item says what it `needs` (bones, capabilities, regions); a breed without them does not list it.
 - Code never names an item: the `catalogue-ids` guard fails on an id in `src/`.
 
-Shipped so far: four body poses (`stand`, `sit`, `lie`, `play-bow`) and five coat colours (`coat-*`).
+Shipped so far: four body poses (`stand`, `sit`, `lie`, `play-bow`), five coat colours (`coat-*`), five ear
+parts (`ear-*`) and five tail parts (`tail-*`). The parts are files only: no screen lists them yet.
 
 **Writing a pose.** `pose.overrides.<bone>.fkDelta` is that bone's turn from rest as a quaternion `[x, y, z, w]`
 **in the model's axes at rest** (+X across to the dog's left, +Y up, +Z forward), not in the bone's own axes,
@@ -27,3 +28,15 @@ closed one-piece surface on the floor; `npm run test:slow` exports each at every
 
 **Writing a coat colour.** `baseHex` is sRGB; it replaces the breed's own coat colour and keeps the mesh's
 darker features (nose, eyes) and its lighter belly (`src/engine/colour/mixCoatColour.ts`).
+
+**An ear or tail part (D-PARTS-1)** is three files: `<version>.json`, its solid `<version>.glb` and a thumbnail
+`<version>.png`. They are written by `blender/parts/make_parts.py`, never by hand; the shape is edited in
+`blender/parts/part_shapes.py` (or the cage in `blender/parts/parts.blend`). The solid is one closed mesh in the
+master rig's space, its root at the head of `attachBone`, skinned to joints named as `chain`; an ear is the left
+ear and the right one is its mirror in X. `lengthReferenceM` is the master chain length it was sized for, so a
+breed scales it by its own fitted chain length over that. `hides` names the breed's own sculpted ear or tail skin
+the part replaces. `needs.bones` is what lists it for a breed today; `needs.chains` says the same in the rig's
+words for when breeds declare chains.
+
+Trap: an id is checked against every string in `src/` (the `catalogue-ids` guard), so a part called `button` or
+`drop` would fail the build on the first `"button"` in a component. That is why parts are `ear-*` and `tail-*`.

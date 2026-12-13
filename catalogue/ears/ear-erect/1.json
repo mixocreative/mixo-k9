@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "ear",
+  "id": "ear-erect",
+  "version": 1,
+  "name": {
+    "en": "Erect ears"
+  },
+  "needs": {
+    "chains": [
+      "ear-chain"
+    ],
+    "bones": [
+      "ear.01.L",
+      "ear.02.L",
+      "ear.03.L",
+      "ear.01.R",
+      "ear.02.R",
+      "ear.03.R"
+    ]
+  },
+  "solid": "1.glb",
+  "thumbnail": "1.png",
+  "like": "German Shepherd, Husky",
+  "chain": [
+    "ear.01.L",
+    "ear.02.L",
+    "ear.03.L"
+  ],
+  "attachBone": "ear.01.L",
+  "sides": [
+    "L",
+    "R"
+  ],
+  "hides": [
+    "ear-own.L",
+    "ear-own.R"
+  ],
+  "lengthReferenceM": 0.1139,
+  "lengthRatio": 1.05,
+  "cageQuads": 112,
+  "triangles": 3584,
+  "minThicknessM": 0.0107,
+  "printNote": "Thinnest wall 10.7 mm at master scale: 1.56 mm on a 100 mm-tall draft Labrador (a printer needs about 1.2 mm). It scales with the breed's chain length."
+}

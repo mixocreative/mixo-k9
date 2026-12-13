@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "tail",
+  "id": "tail-otter",
+  "version": 1,
+  "name": {
+    "en": "Otter tail"
+  },
+  "needs": {
+    "chains": [
+      "tail-chain"
+    ],
+    "bones": [
+      "tail.01",
+      "tail.02",
+      "tail.03",
+      "tail.04",
+      "tail.05"
+    ]
+  },
+  "solid": "1.glb",
+  "thumbnail": "1.png",
+  "like": "Labrador",
+  "chain": [
+    "tail.01",
+    "tail.02",
+    "tail.03",
+    "tail.04",
+    "tail.05"
+  ],
+  "attachBone": "tail.01",
+  "sides": [
+    "centre"
+  ],
+  "hides": [
+    "tail-own"
+  ],
+  "lengthReferenceM": 0.3524,
+  "lengthRatio": 1.05,
+  "cageQuads": 112,
+  "triangles": 3584,
+  "minThicknessM": 0.0441,
+  "printNote": "Thinnest wall 44.1 mm at master scale: 4.74 mm on a 100 mm-tall draft Labrador (a printer needs about 1.2 mm). It scales with the breed's chain length."
+}

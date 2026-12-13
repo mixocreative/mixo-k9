@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "tail",
+  "id": "tail-bob",
+  "version": 1,
+  "name": {
+    "en": "Bob tail"
+  },
+  "needs": {
+    "chains": [
+      "tail-chain"
+    ],
+    "bones": [
+      "tail.01",
+      "tail.02",
+      "tail.03",
+      "tail.04",
+      "tail.05"
+    ]
+  },
+  "solid": "1.glb",
+  "thumbnail": "1.png",
+  "like": "Corgi, French Bulldog",
+  "chain": [
+    "tail.01",
+    "tail.02",
+    "tail.03",
+    "tail.04",
+    "tail.05"
+  ],
+  "attachBone": "tail.01",
+  "sides": [
+    "centre"
+  ],
+  "hides": [
+    "tail-own"
+  ],
+  "lengthReferenceM": 0.3524,
+  "lengthRatio": 0.34,
+  "cageQuads": 104,
+  "triangles": 3328,
+  "minThicknessM": 0.0598,
+  "printNote": "Thinnest wall 59.8 mm at master scale: 6.43 mm on a 100 mm-tall draft Labrador (a printer needs about 1.2 mm). It scales with the breed's chain length."
+}

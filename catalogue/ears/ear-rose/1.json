@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "ear",
+  "id": "ear-rose",
+  "version": 1,
+  "name": {
+    "en": "Rose ears"
+  },
+  "needs": {
+    "chains": [
+      "ear-chain"
+    ],
+    "bones": [
+      "ear.01.L",
+      "ear.02.L",
+      "ear.03.L",
+      "ear.01.R",
+      "ear.02.R",
+      "ear.03.R"
+    ]
+  },
+  "solid": "1.glb",
+  "thumbnail": "1.png",
+  "like": "Greyhound, Whippet, Pit Bull",
+  "chain": [
+    "ear.01.L",
+    "ear.02.L",
+    "ear.03.L"
+  ],
+  "attachBone": "ear.01.L",
+  "sides": [
+    "L",
+    "R"
+  ],
+  "hides": [
+    "ear-own.L",
+    "ear-own.R"
+  ],
+  "lengthReferenceM": 0.1139,
+  "lengthRatio": 0.9,
+  "cageQuads": 112,
+  "triangles": 3584,
+  "minThicknessM": 0.0102,
+  "printNote": "Thinnest wall 10.2 mm at master scale: 1.49 mm on a 100 mm-tall draft Labrador (a printer needs about 1.2 mm). It scales with the breed's chain length."
+}
