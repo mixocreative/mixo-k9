@@ -1,0 +1,76 @@
+/* Mixo app style - tokens: type, text styles, geometry, density. NO COLOUR VALUES.
+ *
+ * Owner, 2026-12-05: the style must not fix the colours, and must not be light-only or dark-only. So this file
+ * names no colour at all. Colour is a set of ROLES (listed below) and each app fills them in its own palette file,
+ * for a light scheme, a dark scheme, or both. `palette.example.css` is one such palette, light and dark, to start
+ * from or to read; it is an example, not the rule.
+ *
+ * Load order in an app: tokens.css -> the app's palette -> base.css.
+ *
+ * THE COLOUR ROLES every palette must set (base.css reads only these):
+ *   --paper --surface --sunken          the three surfaces: app body, raised (keys, popovers, screens), hover/selected
+ *   --line --line-strong                hairlines
+ *   --ink --muted                       text and the pressed/checked fill; captions, units, disabled
+ *   --primary --primary-hover           the one main action of a step (Next, OK, Done): a filled key
+ *   --primary-ink                       the text on a --primary fill
+ *   --accent                            engaged, active, in range, meters, focus ring: marks and fills
+ *   --accent-strong                     the accent deep enough to read as a word; the way-back key's fill
+ *   --accent-soft                       a quiet range band; the engaged segment's underline
+ *   --selected                          a chosen row, a zone, the second action
+ *   --note                              the background of a note that says why something is held
+ *   --signal                            alerts only: a problem, or an action that cannot be undone
+ *   --brand                             the wordmark and nothing else
+ *   --warning --success --info          status dots and icons; the word carries the meaning
+ */
+:root {
+  /* ---- Faces (SKILL.md "Fonts"). Bundle the Latin faces; CJK comes from the reader's machine. ---------------- */
+  --font-ui: 'Atkinson Hyperlegible Next', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --font-ui-ja: 'Atkinson Hyperlegible Next', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', 'Meiryo', 'Noto Sans JP', sans-serif;
+  /* Traditional Chinese names its own faces first: falling through to a Japanese face draws Japanese kanji forms. */
+  --font-ui-zh: 'Atkinson Hyperlegible Next', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', sans-serif;
+  /* The title face. A family with ONE weight sitting early in a stack makes every heading in that language light,
+     because the browser picks the family first and the weight second: keep faces that carry a bold ahead. */
+  --font-title: 'Roboto Mono', 'Noto Serif JP', 'Hiragino Mincho ProN', 'Shippori Mincho B1', 'MS PMincho', 'Noto Serif TC', monospace;
+  --font-title-ja: 'Roboto Mono', 'Noto Serif JP', 'Hiragino Mincho ProN', 'Shippori Mincho B1', 'MS PMincho', monospace;
+  --font-title-zh: 'Roboto Mono', 'Noto Serif TC', 'Songti TC', 'PMingLiU', monospace;
+  /* Every number, measurement and ID: machine type with tabular figures, so a column of them lines up. */
+  --font-number: 'Roboto Mono', ui-monospace, 'Cascadia Mono', 'Segoe UI Mono', monospace;
+
+  /* ---- The three text styles (SKILL.md "Text styles") --------------------------------------------------------- */
+  --title-size: 30px;                         /* 1. TITLE: one per screen, never uppercased, never tracked */
+  --title-track: -.01em;
+  --screen-heading-size: clamp(28px, 5.5vw, 76px);
+  --h1-size: 13px;                            /* 2. HEADER: the app, a screen, a group, a field label */
+  --h2-size: 12px;
+  --h3-size: 11px;
+  --label-size: 10.5px;
+  --label-track: .14em;                       /* only the panel title bar is tracked caps */
+  --body-size: 12.5px;                        /* 3. CONTENT: sentence case */
+  --body-line: 1.65;
+  --small-size: 11.5px;
+  --key-size: 11.5px;                         /* the word on a key: weight 600, tracked .02em */
+
+  /* ---- Geometry ----------------------------------------------------------------------------------------------- */
+  --radius: 0px;                              /* plates, panels, bands, the way-back key: square */
+  --radius-key: 3px;                          /* keys and chips: the small round of an instrument key */
+  --dur: .12s;
+
+  /* ---- Density: Dense ----------------------------------------------------------------------------------------- */
+  --row: 22px;                                /* control + list row height */
+  --header-h: 32px;
+  --footer-h: 22px;
+  --pad: 8px;                                 /* panel padding */
+  --gap: 4px;                                 /* between rows */
+  --section: 6px;                             /* above/below a section rule */
+  --panel-left: 220px;
+  --panel-right: 240px;
+
+  /* The app says which schemes its palette fills; the browser's own controls (scrollbars, date pickers) follow. */
+  color-scheme: light dark;
+  font-family: var(--font-ui);
+  font-size: var(--body-size);
+  -webkit-font-smoothing: antialiased;
+}
+
+:root:lang(ja), [lang='ja'] { font-family: var(--font-ui-ja); }
+:root:lang(zh-Hant), [lang='zh-Hant'] { font-family: var(--font-ui-zh); }

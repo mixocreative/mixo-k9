@@ -1,0 +1,187 @@
+/* Mixo app style - base components. Needs tokens.css, then a palette (palette.example.css shows one).
+ *
+ * ONLY ROLE TOKENS, NEVER A COLOUR LITERAL: no #fff, no `white`, no `black` in this file. A literal is right in one
+ * scheme and wrong in the other (white text on a primary that a dark palette made pale), so every colour here is a
+ * role and the palette decides what it looks like. A hover that must move a fill away from the text on it mixes
+ * toward the role on the OTHER side of that text, which is darker in light and lighter in dark.
+ *
+ * Flat: no shadow except the inset underlines and focus rings below. Hairlines, not boxes.
+ */
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); }
+button, input, select { font: inherit; color: inherit; }
+
+/* ---- Keys (SKILL.md "Keys") --------------------------------------------------------------------------------- */
+/* The base key: a hairline box on the raised surface, the word as it is written. */
+button {
+  height: var(--row);
+  padding: 0 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-key);
+  font-size: var(--key-size);
+  font-weight: 600;
+  letter-spacing: .02em;
+  cursor: pointer;
+  transition: background-color var(--dur), border-color var(--dur), color var(--dur), box-shadow var(--dur);
+}
+button:hover:not(:disabled) { border-color: var(--line-strong); }
+button:disabled { color: var(--muted); opacity: .55; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* The one main action of a step. One per view. */
+.primary { height: calc(var(--row) + 2px); background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+
+/* The way back: square, the strong accent, its arrow and word in the surface colour. It is the one solid that is
+   not the primary, so the step's main action stays the only key wearing --primary, and the two side by side are
+   told apart by colour, not by one being a ghost. Its hover moves the fill AWAY from its text. */
+.back-key { border-radius: var(--radius); background: var(--accent-strong); border-color: var(--accent-strong); color: var(--surface); }
+.back-key:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-strong) 82%, var(--ink));
+  border-color: color-mix(in srgb, var(--accent-strong) 82%, var(--ink));
+}
+
+/* Cannot be undone: the signal as an outline and a word. Never a filled signal, never hover-to-fill. */
+.danger { background: transparent; color: var(--signal); border-color: var(--signal); }
+
+/* A toggle that is on, a chosen tab: ink fill, surface text. */
+button[aria-pressed='true'], button.active { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+
+/* A key that shows its picture alone: square, so a row of them reads as keys, not as words of different lengths.
+   The word stays in the button (aria-label or visually hidden text) for a screen reader, a test and the hint. */
+.icon-key { width: var(--row); padding: 0; display: inline-grid; place-items: center; }
+.icon-key svg { width: 14px; height: 14px; fill: currentColor; }
+
+/* A choice among cards (a kind, a type): all alike; hover underlines in the accent without the key moving or
+   filling; the chosen one keeps the surface and wears an accent ring. */
+.choice-key:hover:not(:disabled) { border-color: var(--line-strong); box-shadow: inset 0 -4px 0 var(--accent); color: var(--accent-strong); }
+.choice-key[aria-pressed='true'] { background: var(--surface); color: var(--ink); border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* Keys that belong together (Back | Next): one bar, square inner edges. */
+.step-nav { display: inline-flex; }
+.step-nav > * + * { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -1px; }
+.step-nav > :not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+/* A key the reader should press next, without filling it: a ring outside the key. */
+button.attention { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
+
+/* Segmented control: the chosen option is ink; the ENGAGED TOOL adds a 3px accent-soft underline (the one place a
+   segment wears the accent, so the fill stays ink). */
+.segmented { display: flex; height: var(--row); border: 1px solid var(--line); border-radius: var(--radius-key); background: var(--surface); }
+.segmented button { flex: 1; height: 100%; margin: 0; padding: 0 4px; border: 0; border-radius: 0; background: transparent; white-space: nowrap; }
+.segmented button + button { border-left: 1px solid var(--line); }
+.segmented button:hover:not(:disabled) { background: var(--sunken); }
+.segmented button[aria-pressed='true'] { background: var(--ink); color: var(--surface); box-shadow: inset 0 -3px 0 var(--accent-soft); }
+
+/* ---- The three text styles ---------------------------------------------------------------------------------- */
+.title, .screen-heading { font-family: var(--font-title); font-weight: 400; letter-spacing: var(--title-track); line-height: 1.15; color: var(--ink); }
+.title { font-size: var(--title-size); }
+.screen-heading { font-size: var(--screen-heading-size); font-weight: 800; }
+:lang(ja) .title, :lang(ja) .screen-heading { font-family: var(--font-title-ja); }
+:lang(zh-Hant) .title, :lang(zh-Hant) .screen-heading { font-family: var(--font-title-zh); }
+h1 { font-size: var(--h1-size); }
+h2 { font-size: var(--h2-size); }
+h3 { font-size: var(--h3-size); }
+h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: .01em; }
+p, li, label { font-size: var(--body-size); line-height: var(--body-line); }
+small { font-size: var(--small-size); }
+/* Numbers and IDs are machine type. */
+.num, kbd, .number input, .count { font-family: var(--font-number); font-variant-numeric: tabular-nums; }
+
+/* ---- Header / footer ---------------------------------------------------------------------------------------- */
+header {
+  height: var(--header-h);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 0 var(--pad);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--paper);
+}
+/* The wordmark, and only the wordmark, wears --brand (SKILL.md "The wordmark"). */
+.app-logo { display: flex; align-items: center; color: var(--brand); }
+.app-logo svg { height: 22px; width: auto; display: block; fill: currentColor; }
+footer {
+  height: var(--footer-h);
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 var(--pad);
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--small-size);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Panels, titles, group headings ------------------------------------------------------------------------- */
+.panel { padding: var(--pad); overflow: auto; background: var(--paper); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.panel section { padding: var(--section) 0; border-top: 1px solid var(--line); }
+.panel section:first-of-type { border-top: 0; padding-top: 0; }
+/* A panel's title is a solid bar: open = ink with surface text, closed = sunken with ink. Told apart across the
+   room. The one place text is tracked caps. */
+.panel-title {
+  display: flex; align-items: center; gap: 6px; min-height: 26px; margin: 0 0 2px; padding: 5px 10px;
+  background: var(--ink); color: var(--surface); border-radius: var(--radius-key);
+  font-size: var(--label-size); font-weight: 700; letter-spacing: var(--label-track); text-transform: uppercase;
+}
+.panel-title.closed { background: var(--sunken); color: var(--ink); }
+/* A group heading inside a panel is a muted label over a hairline, not a band. */
+/* `:not(.panel-title)`: a panel title is often an h3, and `.panel h3` outranks a lone class - without it the bar
+   took the label's muted text and hairline, muted words on an ink bar. */
+.panel h3:not(.panel-title) { margin-bottom: 8px; padding: 0 0 5px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.panel h3 .count { margin-left: 6px; font-weight: 400; color: var(--muted); }
+
+/* ---- Fields ------------------------------------------------------------------------------------------------- */
+.field-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--row); font-size: var(--small-size); }
+.field-row > span:first-child { flex: 1 0 auto; white-space: nowrap; }
+.number { display: flex; align-items: center; gap: 4px; }
+.number input {
+  width: 58px; height: calc(var(--row) - 4px); padding: 0 4px;
+  border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; background: transparent;
+  text-align: right;
+}
+.number input:hover { border-bottom-color: var(--ink); }
+.number input:focus-visible { outline: 0; border-bottom-color: var(--accent); }
+/* The unit label. A FIXED `width` here is wrong twice over, and it clipped every row for months:
+   `.number` is a flex row, so 16px was a basis that `flex-shrink: 1` could squeeze even further,
+   and 16px is simply too small - "mm" measures 20.4px, "deg" 19.0px, "mm/s" 29.8px at 11px.
+   `flex: none` + `nowrap` means the text is never shrunk or wrapped; `min-width: 2em` keeps the
+   floor the fixed width was really buying, which is the input column lining up across rows. 2em,
+   not 22px, so it follows the font size instead of silently clipping again when that changes. A unit
+   wider than the floor (mm/s) pushes its own row out a little rather than losing characters. */
+.number small { flex: none; min-width: 2em; white-space: nowrap; color: var(--muted); font-family: var(--font-number); }
+.check { display: flex; gap: 8px; align-items: center; min-height: var(--row); cursor: pointer; }
+.check input { accent-color: var(--ink); width: 12px; height: 12px; margin: 0; }
+
+/* ---- Collapsible group: the chevron is on the LEFT (right = closed, down = open). Never a faint +/- at the far
+   end: users miss it. ------------------------------------------------------------------------------------------ */
+details { margin-top: var(--section); }
+summary {
+  display: flex; align-items: center; gap: 6px; min-height: calc(var(--row) + 2px); padding: 0 6px;
+  background: var(--sunken); border-radius: var(--radius-key);
+  font-size: var(--h3-size); font-weight: 700; color: var(--ink); letter-spacing: .01em;
+  cursor: pointer; list-style: none; user-select: none;
+}
+summary:hover { background: var(--line); }
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: ''; flex: none; width: 5px; height: 5px; margin: 0 2px 0 1px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform var(--dur);
+}
+details[open] > summary::before { transform: rotate(45deg); }
+details[open] > summary { margin-bottom: var(--gap); }
+
+/* ---- Lists: hover and selected = sunken; the current item = an accent badge ---------------------------------- */
+.list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.list li { display: flex; align-items: center; gap: 8px; height: calc(var(--row) + 4px); padding: 0 4px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.list li:hover, .list li.selected { background: var(--sunken); }
+.list li .badge { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid var(--line-strong); border-radius: var(--radius-key); font-size: var(--small-size); }
+.list li.current .badge { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.list li small { margin-left: auto; color: var(--muted); font-family: var(--font-number); font-variant-numeric: tabular-nums; }
+
+/* ---- Notes, progress, keys in text -------------------------------------------------------------------------- */
+/* Why something is held: a quiet note, not an alarm. */
+.note { padding: 6px 8px; background: var(--note); border: 1px solid var(--line-strong); color: var(--ink); font-size: var(--small-size); }
+.progress-track { height: 2px; background: var(--line); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--accent); transition: width .25s ease-out; }
+kbd { font-size: var(--label-size); padding: 0 4px; border: 1px solid var(--line-strong); border-radius: var(--radius-key); background: var(--sunken); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -1,0 +1,21 @@
+{
+  "skills": {
+    "mixo-app-style": {
+      "repo": "github.com/mixocreative/mixo-app-style",
+      "commit": "4efe2765dd3b2dfdf524adafe4028acda4de9b0f",
+      "files": [
+        { "source": "tokens.css", "copy": "src/ui/styles/tokens.css", "sha256": "f85d185ad87e141ec078201f0715e786109c2c9071fd80f8bd6727deac1b0467" },
+        { "source": "base.css", "copy": "src/ui/styles/base.css", "sha256": "8f6d04e0e700fd8049b369038dc775374f498a34f18af360f47b18fd673beef6" },
+        { "source": "locale.ts", "copy": "src/ui/locale-base.ts", "sha256": "82323978a08776f71c8bef7aa10d7c182ba1130e1f1baf0ba17e12497c23d30b" }
+      ]
+    },
+    "human-code": {
+      "repo": "github.com/mixocreative/human-code",
+      "commit": "4a89af02d04f5b0f8c1d9f80ea4622e0213325bd",
+      "files": [
+        { "source": "scripts/commits-check.mjs", "copy": "vendor/human-code/commits-check.mjs", "sha256": "618d4b63659c2f26665ab08c87c803eb982a1af2f2766bfc0c2ea7eb5a8b76b8" },
+        { "source": "scripts/folder-maps.mjs", "copy": "vendor/human-code/folder-maps.mjs", "sha256": "9f2f27ca053000483d7f8286462c98bb60ef82e2489e2484274dfa677130b118" }
+      ]
+    }
+  }
+}
