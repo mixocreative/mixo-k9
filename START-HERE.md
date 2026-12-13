@@ -32,6 +32,19 @@ in the same commit.
 `npm run guard` ends with `commits-check`, which builds every commit not yet on `origin/main` in a scratch
 worktree: slow before a push of many commits, instant after it.
 
+### Before every push
+
+CI does not run yet (the workflow is manual-only, see "Deploy"), so these are required locally, in this order:
+
+```sh
+npm ci && npm run build && npm test && npm run guard && npm run walk
+```
+
+`npm run walk` includes the WebGL probe (`tests/walk/webgl-probe.spec.ts`, or open `?probe=webgl` in any
+browser): a Babylon engine renders one frame. It passes locally in headless Chromium (software GL) and WebKit;
+whether it passes on the CI runner is recorded in `calibration/gate-0-report.md` once the workflow first runs.
+If it fails there, this list stays required before every push (spec §09).
+
 ## Stages
 
 Declared once in `src/stages/registry.ts` (ids, kinds, gates and the table of allowed moves); that file is the
@@ -146,5 +159,8 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
     saying to update `tests/stage-walk.count.json`. Presses made only to get to a stage are counted too.
 20. **The narrow size runs as a touch phone** (`hasTouch`, `isMobile`), so `(pointer: coarse)` matches and the
     44 px check runs; the wide size has a fine pointer and hovers each key before measuring contrast.
-21. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
+21. **The WebGL probe is a mode of the app page** (`?probe=webgl` draws one Babylon frame instead of the app),
+    not a second HTML entry. Babylon loads only then, as its own chunk (about 0.6 MB; Vite's size warning at
+    build is that chunk).
+22. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
    `schemas/<name>.schema.json`.
