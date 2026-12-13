@@ -18,6 +18,7 @@ The order the export worker (Gate B) will call them in:
 | `readStl.ts` | reads a binary STL back and welds corners by exact position, for the re-import check |
 | `writeStoredZip.ts` | a zip with no compression, so 3MF needs no dependency |
 | `writeThreeMf.ts` | 3MF: one object in millimetres plus the two package files |
+| `checkManifoldStatus.ts` | asks manifold-3d whether it accepts the mesh; async, a second opinion and the union preflight, never the label |
 
 Units: metres until `scaleToPrintMm`, millimetres after. Parameter names say which (`meshM`, `meshMm`).
 Every tolerance is in `../limits.ts`.
