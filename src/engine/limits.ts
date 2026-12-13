@@ -85,3 +85,18 @@ export const RESOLVE_CRUMB_FRACTION = 1e-3;
 export const RESOLVE_WELD_VOXELS = 1e-3;
 /** How far, in voxels, two sheets of the rebuilt surface that meet at a point are pulled apart. */
 export const RESOLVE_NUDGE_VOXELS = 0.05;
+/**
+ * How many times a folded dog is rebuilt before its export is Failed, and the share of the grid budget each
+ * further try gets. A rebuild can fail its own solid check by where the grid happens to fall (measured: a
+ * sitting Labrador with swapped ears, 4 crossing pairs at 8 000 000 nodes, none at 6 400 000).
+ */
+export const RESOLVE_ATTEMPTS = 3;
+export const RESOLVE_RETRY_BUDGET = 0.8;
+
+// ---- Ear and tail parts (D-PARTS-1, D-PARTS-2) ----
+
+/**
+ * The share of a vertex's skin weight an ear's or the tail's bones must hold for it to count as the breed's own
+ * ear or tail, the skin a swapped part replaces. Half: the vertex follows that chain more than everything else.
+ */
+export const OWN_SKIN_WEIGHT = 0.5;

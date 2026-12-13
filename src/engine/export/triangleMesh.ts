@@ -37,3 +37,17 @@ export function measureBounds(positions: Float32Array): Bounds {
   }
   return { min, max };
 }
+
+/** One mesh holding every input as a separate part; no vertices are merged. */
+export function joinMeshes(...meshes: TriangleMesh[]): TriangleMesh {
+  const positions = new Float32Array(meshes.reduce((sum, mesh) => sum + mesh.positions.length, 0));
+  const indices = new Uint32Array(meshes.reduce((sum, mesh) => sum + mesh.indices.length, 0));
+  let [vertexAt, cornerAt] = [0, 0];
+  for (const mesh of meshes) {
+    positions.set(mesh.positions, vertexAt * 3);
+    mesh.indices.forEach((vertex, corner) => { indices[cornerAt + corner] = vertex + vertexAt; });
+    vertexAt += mesh.positions.length / 3;
+    cornerAt += mesh.indices.length;
+  }
+  return { positions, indices };
+}

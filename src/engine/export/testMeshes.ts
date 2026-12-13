@@ -27,17 +27,7 @@ export function makeBox(min: Vec3, max: Vec3): TriangleMesh {
   };
 }
 
-/** One mesh holding every input as a separate part; no vertices are merged. */
-export function joinMeshes(...meshes: TriangleMesh[]): TriangleMesh {
-  const positions: number[] = [];
-  const indices: number[] = [];
-  for (const mesh of meshes) {
-    const firstVertex = positions.length / 3;
-    positions.push(...mesh.positions);
-    for (const index of mesh.indices) indices.push(index + firstVertex);
-  }
-  return { positions: new Float32Array(positions), indices: new Uint32Array(indices) };
-}
+export { joinMeshes } from './triangleMesh';
 
 // The folded tube's path in the y-z plane: where each ring's centre is, and how far the tube has turned (degrees
 // about X) when it gets there. Trap: no ring shares a corner or a line with the next, or the fixture itself

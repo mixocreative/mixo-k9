@@ -9,6 +9,8 @@ export interface DogState {
   morphWeights: number[];
   /** 4 per joint (xyzw), in the parent's frame: set on the viewport's bones. */
   localRotations: Float32Array;
+  /** 16 per joint, from solveSkeleton: what a swapped part is posed with (parts/fitPart.ts). */
+  skinMatrices: Float32Array;
   /** How far the whole dog is raised (or lowered, negative) so its lowest point rests on the floor. */
   liftM: number;
   /** The posed, morphed, lifted vertices of `mesh`, metres. */
@@ -29,5 +31,5 @@ export function resolveDogState(mesh: MeshData, morphWeights: number[], pose: Po
   const positions = evaluateGeometry(mesh, { morphWeights, skinMatrices, liftM: 0 });
   const liftM = findLowestY(mesh.positions) - findLowestY(positions);
   for (let at = 1; at < positions.length; at += 3) positions[at] += liftM;
-  return { morphWeights, localRotations, liftM, positions };
+  return { morphWeights, localRotations, skinMatrices, liftM, positions };
 }
