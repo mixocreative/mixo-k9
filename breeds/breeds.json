@@ -83,6 +83,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "miniature-schnauzer": {
+    "title": "Miniature Schnauzer (draft)",
+    "live": "9f903ae3d80c3c2514b4dc4d452d4428c93a73a1453095b851f16b87b3f3488f",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "pomeranian": {
     "title": "Pomeranian (draft)",
     "live": "5e2c1a4f59608ba3af7ac1c25a8e60a235641d78ad4e21308ec20868d28759ae",
