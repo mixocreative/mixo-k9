@@ -11,7 +11,7 @@ Node 24 (`.nvmrc`). Versions are exact in `package.json` (`.npmrc` sets `save-ex
 
 ```sh
 npm ci
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173/mixo-k9/
 ```
 
 ## Check a change
@@ -20,6 +20,17 @@ npm run dev        # http://localhost:5173
 npm run build      # type-check, then the production build
 npm test           # unit tests (Vitest)
 ```
+
+## Deploy
+
+The site is built for the subpath `/mixo-k9/` (Vite `base`), for `https://mixocreative.github.io/mixo-k9/`.
+
+- **Not deployed yet.** `.github/workflows/deploy.yml` runs only when started by hand, and GitHub Pages is not
+  enabled. **The owner must enable it**: repo Settings → Pages → Source "GitHub Actions". The repo is private, so
+  check what the plan allows and that publishing is wanted (spec §01: served assets are public). Then run the
+  workflow from the Actions tab, and add the `push` trigger once it has passed.
+- Until then, check the subpath build locally: `npm run build && npm run preview`, open
+  `http://localhost:4173/mixo-k9/`.
 
 ## Tool versions
 
