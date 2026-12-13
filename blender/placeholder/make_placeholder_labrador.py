@@ -499,16 +499,20 @@ def render_views(folder, names=VIEWS, suffix="", rig=None):
 
 def self_hits(mesh, where=False):
     """How many pairs of triangles that share no corner cross each other: 0 for a surface that does
-    not pass through itself (D-LABEL-1); `where` gives their places (to 1 cm) instead. The app rebuilds a dog that does, which costs seconds."""
+    not pass through itself (D-LABEL-1); `where` gives their places (to 1 cm) instead. The app
+    rebuilds a dog that does, which costs seconds.
+    Trap: a quad is tested split along BOTH its diagonals. Which one the exporter picks is not this
+    script's to say, and two bent quads a hair apart cross on one split and not on the other: dogs
+    that counted 0 here on Blender's split counted 2 to 9 in the app."""
     from mathutils.bvhtree import BVHTree
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    bm.faces.ensure_lookup_table()
-    tree = BVHTree.FromBMesh(bm)
-    hits = [a for a, b in tree.overlap(tree) if a < b and not set(bm.faces[a].verts) & set(bm.faces[b].verts)]
-    places = sorted({tuple(round(x, 2) for x in bm.faces[a].calc_center_median()) for a in hits})
-    bm.free()
+    points = [v.co.copy() for v in mesh.vertices]
+    tris = []
+    for poly in mesh.polygons:
+        v = poly.vertices[:]
+        tris += [(v[0], v[1], v[2])] if len(v) == 3 else [(v[0], v[1], v[2]), (v[0], v[2], v[3]), (v[0], v[1], v[3]), (v[1], v[2], v[3])]
+    tree = BVHTree.FromPolygons(points, tris)
+    hits = [a for a, b in tree.overlap(tree) if a < b and not set(tris[a]) & set(tris[b])]
+    places = sorted({tuple(round(x, 2) for x in sum((points[i] for i in tris[a]), Vector()) / 3) for a in hits})
     return places if where else len(hits)
 
 

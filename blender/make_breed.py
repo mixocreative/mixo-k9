@@ -112,10 +112,20 @@ def make_breed(name, reference_path, force=False, package=True):
     exported = k9.export_dogs([coll], k9.DEFAULT_OUT)
     report["glb"] = exported["dogs"][0]["file"]
     report["compare"] = folder
+    if report["crossings"]:                                  # the Labrador seed's gate, for every breed
+        report["error"] = "The smooth surface passes through itself (see crossings), so the app would rebuild every export. Not packaged."
+        return report
     if package and exported["ok"]:
         done = subprocess.run(f'npm run package:breed -- "{os.path.dirname(report["glb"])}" --id {breed_id} --title "{name} (draft)"',
                               cwd=REPO, shell=True, capture_output=True, text=True)
         report["package"] = (done.stdout + done.stderr).strip().splitlines()[-4:]
+        index = os.path.join(REPO, "breeds", "breeds.json")  # the app opens on the first breed: the Labrador
+        with open(index, encoding="utf-8") as f:
+            breeds = json.load(f)
+        first = [k for k in breeds if k.startswith("labrador")]
+        with open(index, "w", encoding="utf-8", newline="\n") as f:
+            json.dump({k: breeds[k] for k in first + [k for k in breeds if k not in first]}, f, indent=2)
+            f.write("\n")
         exported["ok"] = done.returncode == 0
     report["ok"] = exported["ok"] and not k9.errors_of(report["check"])
     return report

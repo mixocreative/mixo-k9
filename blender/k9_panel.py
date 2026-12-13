@@ -465,6 +465,13 @@ def baked_surface(obj):
     baked.parent, baked.matrix_world = obj.parent, obj.matrix_world.copy()
     for group in obj.vertex_groups:                         # same order, so the mesh's weight indices still fit
         baked.vertex_groups.new(name=group.name)
+    # Marking regions (region.mark.chest ...) go out as glTF vertex attributes, _REGION_MARK_CHEST:
+    # the exporter writes custom attributes whose name starts with "_", and only bone groups as skin.
+    for group in obj.vertex_groups:
+        if group.name.startswith("region.mark."):
+            weights = [next((g.weight for g in v.groups if g.group == group.index), 0.0) for v in mesh.vertices]
+            name = "_" + "".join(c if c.isalnum() else "_" for c in group.name).upper()
+            mesh.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", weights)
     for md in obj.modifiers:
         if md.type == "ARMATURE":
             baked.modifiers.new(md.name, "ARMATURE").object = md.object
@@ -522,6 +529,7 @@ def export_dogs(colls, out, backup=False):
                 export_yup=True,           # glTF is +Y up
                 export_apply=False,        # Trap: applying modifiers would drop the morph targets (see baked_surface)
                 export_skins=True, export_morph=True,
+                export_attributes=True,    # the _REGION_MARK_* attributes a cage's bake adds
                 export_morph_normal=False, # the app reads morph positions only; normals would double every fit key's bytes
                 export_animations=False,   # detail.glb is the rest dog; poses live in the app
             )

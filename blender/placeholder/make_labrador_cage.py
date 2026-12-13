@@ -478,6 +478,7 @@ def own_and_dark(mesh):
 LOOK = ("side", "front", "front34", "back34", "head", "top")
 
 
+MARK = "region.mark."
 WIRE_M = 0.0022     # how thick the cage's edges are drawn
 
 
@@ -930,6 +931,73 @@ def fit_to_reference(body, rig, reference, wrap_head=True):
     return report
 
 
+def add_marks(body):
+    """Where a coat's markings go, as vertex groups region.mark.* on the cage (weights 0..1):
+    chest, blaze, muzzle, eyebrow.L/.R, sock.front.L/.R, sock.hind.L/.R, belly, saddle, tail-tip.
+    Drawn once on the master by where its skin is; every breed is the same cage in the same vertex
+    order, so copy_marks() hands a breed the same groups and a white chest lands on its chest.
+    The K9 panel exports each as the vertex attribute _REGION_MARK_<NAME> of detail.glb."""
+    mesh = body.data
+    co, normal = ph.coords(mesh), ph.coords(mesh, "normal")
+    x, y, z = np.abs(co[:, 0]), co[:, 1], co[:, 2]
+    at = measure(smooth_coords(body))
+    nose, fore, hind, _, tail_end = at["y"]
+    belly, back = at["z"][1], at["z"][2]
+    weight = lambda prefixes: np.array([sum(g.weight for g in v.groups if names[g.group].startswith(prefixes)) for v in mesh.vertices])
+    names = {g.index: g.name for g in body.vertex_groups}
+    head = np.clip(weight(ph.REGION_BONES["head"] + ("ear",)), 0, 1)
+    legs = np.clip(weight(ph.REGION_BONES["legs"]), 0, 1)
+    tags = tags_of(mesh)
+    eyes = co[np.isin(tags, (EYE_DARK,)) & (co[:, 0] > 0)].mean(axis=0)
+    ramp = ph.ramp
+    trunk = (1 - head) * (1 - legs)
+    marks = {
+        "chest": trunk * ramp(y, fore + 0.05, fore - 0.02) * ramp(normal[:, 1], -0.1, -0.5) * ramp(z, belly - 0.04, belly + 0.02) * ramp(z, back - 0.02, back - 0.10),
+        "blaze": head * ramp(x, 0.026, 0.012) * ramp(normal[:, 2], 0.0, 0.4) * ramp(y, eyes[1] + 0.09, eyes[1] + 0.05),
+        "muzzle": head * ramp(y, eyes[1] - 0.035, eyes[1] - 0.06),
+        "belly": trunk * ramp(normal[:, 2], -0.3, -0.7) * ramp(y, fore, fore + 0.06) * ramp(y, hind + 0.04, hind - 0.04),
+        "saddle": trunk * ramp(normal[:, 2], 0.1, 0.5) * ramp(y, fore - 0.02, fore + 0.06) * ramp(y, hind + 0.06, hind - 0.02) * ramp(z, back - 0.16, back - 0.10),
+        "tail-tip": (tags == TAIL_OWN) * ramp(y, tail_end - 0.14, tail_end - 0.09),
+    }
+    sock = legs * ramp(z, 0.16, 0.12)
+    brow = np.linalg.norm(np.column_stack([x, y, z]) - (eyes + (-0.004, 0.004, 0.024)), axis=1)
+    for side, on in ((".L", co[:, 0] > 0), (".R", co[:, 0] < 0)):
+        marks["eyebrow" + side] = head * ramp(brow, 0.022, 0.012) * on
+        marks["sock.front" + side] = sock * (y < (fore + hind) / 2) * on
+        marks["sock.hind" + side] = sock * (y > (fore + hind) / 2) * on
+    for name, mask in marks.items():
+        group = body.vertex_groups.get(MARK + name) or body.vertex_groups.new(name=MARK + name)
+        group.remove(range(len(mask)))
+        for i in np.nonzero(mask > 0.01)[0]:
+            group.add([int(i)], float(mask[i]), "REPLACE")
+    return {name: int((mask > 0.5).sum()) for name, mask in marks.items()}
+
+
+def copy_marks(master, body):
+    """The master's region.mark.* groups onto another dog of the same cage, vertex for vertex."""
+    for source in master.vertex_groups:
+        if not source.name.startswith(MARK):
+            continue
+        group = body.vertex_groups.get(source.name) or body.vertex_groups.new(name=source.name)
+        group.remove(range(len(body.data.vertices)))
+        for v in master.data.vertices:
+            for g in v.groups:
+                if g.group == source.index:
+                    group.add([v.index], g.weight, "REPLACE")
+
+
+def mark_dogs():
+    """--marks: draw the marks on the master in dogs.blend and copy them to every breed in the file."""
+    coll, rig, body = open_dog()
+    counts_ = add_marks(body)
+    others = [o for o in bpy.data.objects if o.type == "MESH" and o is not body and len(o.data.vertices) == len(body.data.vertices) and "k9_tag" in o.data.attributes]
+    for other in others:
+        copy_marks(body, other)
+    bpy.ops.wm.save_mainfile()
+    print(json.dumps({"k9": "cage-marks", "ok": all(counts_.values()), "verticesPerMark": counts_, "copiedTo": [o.name for o in others]}))
+    return all(counts_.values())
+
+
 def thin_reference(reference, triangles=40000):
     """Decimate the kept reference: at full size each is ~7 MB inside dogs.blend, and the file is in git."""
     for obj in reference:
@@ -1014,12 +1082,14 @@ if __name__ == "__main__":
             ok = seed("--force" in args)
         elif "--shrinkwrap" in args:
             ok = shrinkwrap_dog(value("--shrinkwrap"))
+        elif "--marks" in args:
+            ok = mark_dogs()
         elif "--renders" in args:
             ok = renders()
         elif "--verify" in args:
             ok = ph.verify()
         else:
-            print("nothing to do: --seed [--force] | --look FOLDER [--shrinkwrap REF.glb] | --shrinkwrap REF.glb | --renders | --verify")
+            print("nothing to do: --seed [--force] | --look FOLDER [--shrinkwrap REF.glb] | --shrinkwrap REF.glb | --marks | --renders | --verify")
             ok = False
     except Exception:
         import traceback
