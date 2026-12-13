@@ -1,0 +1,35 @@
+// Every named tolerance and limit of the engine, in one place (BUILD-PLAN "Named tolerances").
+// Units are in the names: _M metres, _MM millimetres, _MB megabytes.
+// Trap: a gate's result never moves its own threshold. Change a value here only in a commit that says why.
+
+// ---- Test tolerances: how far a check may drift before CI fails. Never read by runtime code. ----
+
+/** P0 and goldens: Babylon preview against evaluateGeometry on the same mesh. */
+export const VERTEX_PARITY_TOL_M = 1e-6;
+/** Goldens: evaluator drift between changes. */
+export const GOLDEN_DRIFT_TOL_M = 1e-5;
+/** Fitted goldens: a fitted joint against its landmark. */
+export const FIT_JOINT_TOL_M = 1e-3;
+/** T07: preview mesh against detail mesh at a landmark. */
+export const LOD_LANDMARK_TOL_M = 2e-3;
+/** T01: paw contact error at print size. */
+export const CONTACT_TOL_MM = 0.5;
+/** `k9 release`: how far a golden landmark may move in a compatible revision. */
+export const REVISION_DRIFT_TOL_M = 1e-3;
+
+const BOUNDS_TOL_FRACTION = 0.001;
+const BOUNDS_TOL_FLOOR_MM = 0.02;
+
+/**
+ * P0 and §07 step 9: the allowed error on an exported bound.
+ * Input: the requested size in mm. Output: max(0.1 % of it, 0.02 mm). No side effects.
+ * The floor is why this is a function: 0.1 % of a 10 mm ear is below what any slicer reports.
+ */
+export function boundsTolMm(sizeMm: number): number {
+  return Math.max(sizeMm * BOUNDS_TOL_FRACTION, BOUNDS_TOL_FLOOR_MM);
+}
+
+// ---- Runtime and release limits. ----
+
+/** CI fails if `breeds/` in the working tree is larger. A starting guess; Gate A2's measured package replaces it. */
+export const BREEDS_BUDGET_MB = 700;
