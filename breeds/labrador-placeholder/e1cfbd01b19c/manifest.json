@@ -8,9 +8,9 @@
   },
   "units": "m",
   "restBoundsM": [
-    0.26719774305820465,
-    0.7278099590912461,
-    1.1195977926254272
+    0.2838244289159775,
+    0.7313986473816385,
+    1.137982726097107
   ],
   "boneMap": {
     "root": "root",
@@ -102,13 +102,13 @@
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "7e323e947c787ad481639fb5ed8e2a0e7f8556077c6eeb24043bc181d183feac",
-      "bytes": 6817460
+      "sha256": "df37ba5b5ccbbbb0b16ddce616abaf1ec926de1d0a9546284c05045ad3dc029b",
+      "bytes": 6817084
     },
     {
       "path": "preview.glb",
-      "sha256": "386fcbe218ae9a12a55b24334d2bfb7a6f0ddd07049b6d0849a363a5560c6457",
-      "bytes": 3150696
+      "sha256": "7d5b17ade826c6849c10601f3087b92597c48f2f584a6949bd15c81566f6ea14",
+      "bytes": 3150532
     }
   ],
   "licence": "All rights reserved"

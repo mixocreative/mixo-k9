@@ -555,7 +555,9 @@ def seed(force):
     coll, rig, body = start_dog()
     offsets, regions, starved = dress(coll, rig, body)
     smooth = smooth_coords(body)
-    height = ph.withers_height(smooth)
+    # The seed's own withers, at the section its tables were measured at; ph.withers_height's window
+    # (for dogs fitted to a reference) would take in the seed's neck.
+    height = float(smooth[np.abs(smooth[:, 1] + 0.185) < 0.012][:, 2].max())
     assert abs(height - ph.WITHERS_M) < 0.01, f"withers at {height:.3f} m, want {ph.WITHERS_M}"
     assert abs(smooth[:, 2].min()) < 0.004, f"paws at z = {smooth[:, 2].min():.4f}, want 0"
     crossed = {"rest": ph.self_hits(evaluated_mesh(body))}
@@ -659,7 +661,7 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
     Traps: nearest-point only works when the two dogs already stand in the same place and pose; a
     reference further off than `reach` metres is ignored there. The kept ears stay the master's
     shape (an erect or rose ear is a swappable part's job, D-PARTS-1). The rig is NOT refitted and
-    the weights are not repainted."""
+    the weights are not repainted. fit_to_reference() below is the whole job; this is its wrap."""
     bm = bmesh.new()
     for obj in reference:
         mesh = obj.data.copy()
@@ -695,14 +697,46 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
     shown = [(md, md.show_viewport) for md in body.modifiers if md.type == "ARMATURE"]
     for md, _ in shown:
         md.show_viewport = False
+    # The cage is the same on both sides and must stay so (X-mirror editing, left and right parts),
+    # though a generated reference never is: each side takes the mean of the two sides' moves.
+    place = {tuple(np.round(c, 4)): i for i, c in enumerate(start)}
+    twin = np.array([place.get(tuple(np.round(c * (-1, 1, 1), 4)), -1) for c in start])
+    flip = np.array((-1, 1, 1))
+
+    def facing(hit, normal, towards):
+        return hit is not None and normal @ Vector(towards) > 0.3
+
     for _ in range(rounds):
-        limit = smooth_coords(body)[:n]                     # cage verts come first in the subdivided mesh
+        smooth = evaluated_mesh(body)
+        limit, out = ph.coords(smooth)[:n].copy(), ph.coords(smooth, "normal")[:n].copy()   # cage verts come first
         move = np.zeros_like(co)
         for i in np.nonzero(free)[0]:
-            hit = tree.find_nearest(Vector(limit[i]), reach)[0]
+            # Trap: the plain nearest point is often the wrong skin (the other leg, the chest behind
+            # an elbow). Only reference skin that faces the way this skin faces counts; failing
+            # that, what lies straight out or straight in.
+            origin, n_i = Vector(limit[i]), Vector(out[i])
+            hit, normal = tree.find_nearest(origin, reach)[:2]
+            if not facing(hit, normal, n_i):
+                rays = [tree.ray_cast(origin, n_i * sign, reach) for sign in (1, -1)]
+                rays = [r for r in rays if facing(r[0], r[1], n_i)]
+                hit = min(rays, key=lambda r: r[3])[0] if rays else None
             if hit is not None:
                 move[i] = np.array(hit) - limit[i]
-        co += evened(move, 2)
+        move = evened(move, 2)
+        if (twin >= 0).all():
+            move = 0.5 * (move + move[twin] * flip)
+        co += move
+        # Wrapping bunches the quads up where the reference is narrower; let each vertex slide along
+        # the skin towards the middle of its neighbours so the loops stay evenly spaced.
+        total = np.zeros_like(co)
+        np.add.at(total, edges[:, 0], co[edges[:, 1]])
+        np.add.at(total, edges[:, 1], co[edges[:, 0]])
+        slide = total / count - co
+        slide -= out * (slide * out).sum(axis=1)[:, None]
+        slide = np.where(free[:, None], 0.35 * slide, 0)
+        if (twin >= 0).all():
+            slide = 0.5 * (slide + slide[twin] * flip)
+        co += slide
         mesh.vertices.foreach_set("co", co.ravel())
         if keys:
             keys[0].data.foreach_set("co", co.ravel())
@@ -715,6 +749,155 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
         key.data.foreach_get("co", was)
         key.data.foreach_set("co", (was.reshape(-1, 3) + co - start).ravel())
     return float(np.linalg.norm(co - start, axis=1).mean())
+
+
+def measure(points):
+    """Landmarks of a standing dog from its surface points alone, so the master and a reference are
+    measured by one rule: y of nose, forepaws, hind paws, rear of the hind paws and tail tip; z of
+    the ground, the underline and the back between the legs, and the top of the head; the trunk's
+    half width and how far out the paws stand."""
+    p = np.asarray(points, float)
+    tall = p[:, 2].max()
+    feet = np.sort(p[p[:, 2] < 0.04 * tall][:, 1])
+    gap = np.diff(feet).argmax()                             # the widest empty stretch parts fore from hind
+    front, hind = feet[:gap + 1], feet[gap + 1:]
+    core = p[np.abs(p[:, 0]) < 0.04 * tall]
+    lo, hi = front.max() + 0.02 * tall, hind.min() - 0.02 * tall
+    slabs = [core[(core[:, 1] >= a) & (core[:, 1] < b)][:, 2] for a, b in zip(np.linspace(lo, hi, 9)[:-1], np.linspace(lo, hi, 9)[1:])]
+    slabs = [z for z in slabs if len(z)]
+    trunk = p[(p[:, 1] > lo) & (p[:, 1] < hi) & (p[:, 2] > 0.5 * tall)]
+    return {"y": [p[:, 1].min(), front.mean(), hind.mean(), hind.max(), p[:, 1].max()],
+            "z": [0.0, float(np.median([z.min() for z in slabs])), float(np.median([z.max() for z in slabs])), tall],
+            "width": float(np.quantile(np.abs(trunk[:, 0]), 0.98)), "pawX": float(np.abs(p[p[:, 2] < 0.04 * tall][:, 0]).mean())}
+
+
+def warp(master, breed):
+    """The piecewise stretch that carries the master's landmarks onto the breed's: points -> points."""
+    def stretch(points):
+        p = np.asarray(points, float)
+        out = p.copy()
+        p = np.column_stack([np.abs(p[:, 0]), p[:, 1:]])     # both sides alike
+        across = [(0.0, 0.0), (master["pawX"], breed["pawX"]), (master["width"], breed["width"])]
+        if not (across[1][0] < across[2][0] and across[1][1] < across[2][1]):
+            across.pop(1)                                    # paws outside the ribs: one plain scale
+        for axis, (a, b) in enumerate((map(np.array, zip(*across)), (master["y"], breed["y"]), (master["z"], breed["z"]))):
+            a, b = np.array(a), np.array(b)                  # outside the outer landmarks the end pieces carry on
+            out[:, axis] = np.interp(p[:, axis], a, b)
+            for end, near in ((0, 1), (-1, -2)):
+                beyond = (p[:, axis] - a[end]) * (1 if end else -1) > 0
+                out[beyond, axis] = b[end] + (p[beyond, axis] - a[end]) * (b[end] - b[near]) / (a[end] - a[near])
+        out[:, 0] *= np.sign(np.asarray(points, float)[:, 0])
+        return out
+    return stretch
+
+
+def reference_points(objects):
+    return np.concatenate([[obj.matrix_world @ v.co for v in obj.data.vertices] for obj in objects])
+
+
+def straighten(reference):
+    """Shift a reference's vertices sideways so its middle line lies on X = 0 from nose to tail.
+    A generated dog often stands a few degrees askew or off centre, and the cage, which is the same
+    on both sides, would be wrapped onto the mean of a left and a right that do not match.
+    A shear, not a turn: right for a few degrees, wrong for a head turned well aside."""
+    p = reference_points(reference)
+    upper = p[p[:, 2] > 0.4 * p[:, 2].max()]                 # the legs' stance must not steer it
+    cuts = np.linspace(p[:, 1].min(), p[:, 1].max(), 25)
+    slabs = [upper[(upper[:, 1] >= a) & (upper[:, 1] <= b)][:, 0] for a, b in zip(cuts[:-1], cuts[1:])]
+    mid = np.array([(x.max() + x.min()) / 2 if len(x) else 0.0 for x in slabs])
+    mid = np.convolve(np.pad(mid, 1, mode="edge"), (0.25, 0.5, 0.25), mode="valid")
+    for obj in reference:
+        to_local = obj.matrix_world.inverted().to_3x3()
+        for v in obj.data.vertices:
+            y = (obj.matrix_world @ v.co).y
+            v.co -= to_local @ Vector((float(np.interp(y, (cuts[:-1] + cuts[1:]) / 2, mid)), 0, 0))
+    return round(float(np.abs(mid).max()), 3)
+
+
+def fit_to_reference(body, rig, reference):
+    """Make the dog `body` (a cage with the master's topology and fit keys) and its `rig` the dog of
+    the reference mesh objects: stretch cage and joints so the landmarks meet, wrap the smooth
+    surface on, keep the stretched shape wherever the wrap would cross itself, stand it on Z = 0
+    and rebuild every fit key as its old move scaled to the new dog. Returns what it did."""
+    mesh = body.data
+    keys = mesh.shape_keys.key_blocks
+    rest = np.array([v.co for v in keys[0].data])
+    moves = {key.name: np.array([v.co for v in key.data]) - rest for key in keys[1:]}
+    basis = keys[0].name
+    off_centre = straighten(reference)
+    before, after = measure(smooth_coords(body)), measure(reference_points(reference))
+    stretch = warp(before, after)
+    report = {"landmarks": {"before": before, "reference": after}, "referenceOffCentreM": off_centre}
+
+    body.shape_key_clear()
+    stretched = stretch(rest)                                # one-to-one, so it cannot cross itself
+    tall = after["z"][3]
+    edges = np.array([e.vertices[:] for e in mesh.edges])
+    radius = max(0.03 * tall, 0.012)
+
+    def set_cage(points):
+        mesh.vertices.foreach_set("co", np.asarray(points, np.float32).ravel())
+        mesh.update()
+
+    def hold(amount, hits):
+        """`amount` (per cage vertex, 0..1) halved near the crossings `hits`, eased out along the edges."""
+        smooth = smooth_coords(body)[:len(amount)]
+        near = (np.linalg.norm(smooth[:, None] - np.array(hits)[None], axis=2) < radius).any(axis=1)
+        amount = np.where(near, 0.5 * amount, amount)
+        for _ in range(2):
+            low = amount.copy()
+            for a, b in ((0, 1), (1, 0)):
+                np.minimum.at(low, edges[:, a], 0.5 + 0.5 * amount[edges[:, b]])
+            amount = np.minimum(amount, low)
+        return amount
+
+    def settle(place, tries=10):
+        """Shrink `place(amount)` back towards the safe shape near crossings until none are left
+        (or tries run out). Returns (cage points, crossings left, share of the cage held back)."""
+        amount = np.ones(len(stretched))
+        for _ in range(tries):
+            set_cage(place(amount))
+            hits = ph.self_hits(evaluated_mesh(body), where=True)
+            if not hits:
+                break
+            report.setdefault("firstCrossings", sorted(set((round(x, 1), round(y, 1), round(z, 1)) for x, y, z in hits)))
+            amount = hold(amount, hits)
+        return place(amount), len(hits), round(float((amount < 1).mean()), 3)
+
+    set_cage(stretched)
+    report["meanWrapMoveM"] = round(shrinkwrap(body, reference, rounds=12, reach=0.10 * tall), 4)
+    # Nearest-point wrapping folds the cage where the reference is fused or thin (between toes, at
+    # the lips): there the stretched master is kept instead of the wrap.
+    wrapped = ph.coords(mesh).copy()
+    co, left, held = settle(lambda amount: stretched + (wrapped - stretched) * amount[:, None])
+    report["crossings"] = {"rest": left} if left else {}
+    report["wrapHeldBack"] = held
+    set_cage(co)
+    ground = float(smooth_coords(body)[:, 2].min())          # paws on the plate
+    co[:, 2] -= ground
+    set_cage(co)
+
+    scale = np.array([after["width"] / before["width"], (after["y"][2] - after["y"][1]) / (before["y"][2] - before["y"][1]),
+                      after["z"][2] / before["z"][2]])
+    ends = {}
+    for key_name, move in moves.items():                     # a fit move is held back the same way
+        ends[key_name], left, held = settle(lambda amount, move=move: co + move * scale * amount[:, None], tries=10)
+        if left:
+            report["crossings"][key_name] = left
+    set_cage(co)
+    body.shape_key_add(name=basis)
+    for key_name, end in ends.items():
+        key = body.shape_key_add(name=key_name)
+        key.data.foreach_set("co", end.astype(np.float32).ravel())
+        key.value = 0.0                                      # Blender 5 starts a new key at 1.0
+
+    joints = {b.name: stretch([b.head_local, b.tail_local]) - (0, 0, ground) for b in rig.data.bones}
+    with k9.edit_bones(rig) as bones:
+        for bone in bones:
+            bone.head, bone.tail = joints[bone.name]
+    smooth = smooth_coords(body)
+    report.update(cage=counts(mesh), backHeightM=round(measure(smooth)["z"][2], 3), fitScale=[round(float(x), 3) for x in scale])
+    return report
 
 
 def render_comparison(body, rig, reference, folder):
@@ -753,16 +936,14 @@ def shrinkwrap_dog(path):
     coll, rig, body = open_dog()
     backup = k9.backup_blend()
     reference = load_reference(path)
-    moved = shrinkwrap(body, reference)
-    smooth = smooth_coords(body)
+    report = fit_to_reference(body, rig, reference)
     folder = os.path.join(os.path.dirname(os.path.abspath(path)), "compare")
     render_comparison(body, rig, reference, folder)
     rig.hide_render = False
     bpy.ops.wm.save_mainfile()
-    print(json.dumps({"k9": "cage-shrinkwrap", "ok": True, "reference": path, "backup": backup, "meanMoveM": round(moved, 4),
-                      "withersM": round(ph.withers_height(smooth), 4), "groundZ": round(float(smooth[:, 2].min()), 4),
+    print(json.dumps({"k9": "cage-shrinkwrap", "ok": not report["crossings"], "reference": path, "backup": backup, **report,
                       "compare": folder, "check": k9.check_dog(coll),
-                      "next": "the rig joints and weights were not refitted; look at the dog, then export with the K9 panel"}))
+                      "next": "the weights were not repainted; look at the dog, then export with the K9 panel"}, default=float))
     return True
 
 

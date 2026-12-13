@@ -35,8 +35,12 @@ def arc_length(path):
 
 
 def withers_height(co):
-    """Top of the body over the shoulder blades, behind where the neck starts to rise."""
-    return float(co[np.abs(co[:, 1] + 0.185) < 0.012][:, 2].max())
+    """Top of the body over the shoulder blades: the highest point 30 to 42 % of the dog's length
+    back from the nose (-Y). The same rule as reference/clean_reference.py, so a dog fitted to a
+    reference measures what the reference was scaled to; it holds for any breed."""
+    y = co[:, 1]
+    back = (y - y.min()) / (y.max() - y.min())
+    return float(co[(back > 0.30) & (back < 0.42)][:, 2].max())
 
 
 # ----------------------------------------------------------------------------------------
