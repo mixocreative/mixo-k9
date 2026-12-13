@@ -18,10 +18,16 @@ repo root that breaks the rule; `guards.test.ts` runs the guard on it and expect
 | commits-check (vendored) | every commit after `origin/main` builds on its own | §11 |
 
 `lib.mjs` holds what the guards share (file listing, comment stripping, the report line).
+`run-in-commit.mjs` is the wrapper `commits-check` runs its command through (see the trap below).
 
 Traps:
 - The `.bad` folders hold broken code on purpose. `tsconfig.json` and the Vitest config exclude them; the guards
   scan only `<root>/src`, `<root>/schemas` and so on, so the repo run never reads them.
 - `commits-check` has no folder-shaped fixture (a git history cannot be one): its bad run checks the last commit
-  with a command that always fails. It adds a scratch git worktree in the system temp folder and removes it.
+  with a command that always fails.
+- **`commits-check` can empty `node_modules` on Windows if run bare.** The vendored script links `node_modules`
+  into its scratch worktree as a junction and removes the worktree with git, which deletes through the junction.
+  `guards.mjs` therefore runs it with the temp folder set to `.tmp/` inside the repo and every command wrapped in
+  `run-in-commit.mjs`, which unlinks the junction first. Never run `vendor/human-code/commits-check.mjs` directly
+  here; if `node_modules` is ever emptied, `npm ci` restores it. The fix belongs in the human-code skill.
 - Add a guard in `guards.mjs` and give it a `.bad` fixture in the same commit; the test fails without one.
