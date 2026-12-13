@@ -35,7 +35,7 @@ worktree: slow before a push of many commits, instant after it.
 
 ### Before every push
 
-CI does not run yet (the workflow is manual-only, see "Deploy"), so these are required locally, in this order:
+CI runs the same checks on every push to main and deploys only if they pass (see "Deploy"); run them locally first, in this order:
 
 ```sh
 npm ci && npm run build && npm test && npm run guard && npm run walk
@@ -204,11 +204,9 @@ with colour values; `industrial.css` is k9's own (the skill ships none) and says
 
 The site is built for the subpath `/mixo-k9/` (Vite `base`), for `https://mixocreative.github.io/mixo-k9/`.
 
-- **Not deployed yet.** `.github/workflows/deploy.yml` runs only when started by hand, and GitHub Pages is not
-  enabled. **The owner must enable it**: repo Settings → Pages → Source "GitHub Actions". The repo is private, so
-  check what the plan allows and that publishing is wanted (spec §01: served assets are public). Then run the
-  workflow from the Actions tab, and add the `push` trigger once it has passed.
-- Until then, check the subpath build locally: `npm run build && npm run preview`, open
+- **Live.** The repo is public and Pages serves from GitHub Actions (owner, 2026-12-14). Every push to `main`
+  runs `.github/workflows/deploy.yml`: build, test, guard, walk, then deploy. A failing check means no deploy.
+- Check the subpath build locally before pushing: `npm run build && npm run preview`, open
   `http://localhost:4173/mixo-k9/`.
 
 ## Tool versions

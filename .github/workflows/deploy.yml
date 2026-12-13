@@ -1,9 +1,11 @@
 # Builds, checks and deploys the site to GitHub Pages (Pages from Actions) at /mixo-k9/.
-# Trap: this runs ONLY when started by hand (workflow_dispatch). The repo is private and Pages is not enabled;
-# publishing is the owner's decision (START-HERE "Deploy"). Add `push: branches: [main]` only after that yes.
+# Runs on every push to main and by hand. Owner made the repo public and enabled Pages, 2026-12-14.
+# Trap: a failing check stops the deploy, so the live site is always the last green main.
 name: deploy
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
