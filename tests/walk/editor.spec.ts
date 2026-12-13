@@ -1,6 +1,6 @@
 // The editor end to end in a real browser (Gate B): the dog loads, a fit slider moves it, a pose is applied,
-// Export runs the worker and the result says Printable with a file to download; a project survives a reload
-// (autosave) and a save-and-open round trip.
+// Export runs the worker and the result says Printable with a file to download, also with swapped ears and
+// tail; a project survives a reload (autosave) and a save-and-open round trip.
 // The stage walk proves every key moves; this file proves the keys make a dog and a file.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -76,6 +76,41 @@ test('a sitting dog is rebuilt as one solid: Printable, and it downloads', async
   await expect(app.ui('export.result.reasons')).toHaveCount(0);
   await expect(app.ui('export.result.rebuilt')).toContainText(/\d\.\d\d mm/);
   const [download] = await Promise.all([page.waitForEvent('download'), app.press('export.result.download')]);
+  const stl = readFileSync(await download.path());
+  const triangles = stl.readUInt32LE(STL_HEADER_BYTES - 4);
+  expect(triangles).toBeGreaterThan(1000);
+  expect(stl.byteLength).toBe(STL_HEADER_BYTES + triangles * STL_TRIANGLE_BYTES);
+  expect(pageErrors).toEqual([]);
+});
+
+// DECISIONS D-PARTS-1, D-PARTS-2: a swapped ear is a second solid pushed into the body where its own ear was
+// cut off, so the worker always rebuilds such a dog as one solid, standing or not. "Rebuilt at" on a standing
+// dog is therefore the proof that the part reached the file; the choice also survives a reload (autosave).
+test('a dog with erect ears and a curled tail exports a Printable STL and downloads it', async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  const app = editor(page, testInfo.project.use.hasTouch === true);
+  await app.open();
+  await app.press('shell.steps.fit');
+  await expect(app.ui('fit.part.ear.own')).toHaveAttribute('aria-pressed', 'true');
+  await app.press('fit.part.ear.ear-erect');
+  await app.press('fit.part.tail.tail-curled');
+  await expect(app.ui('fit.part.ear.ear-erect')).toHaveAttribute('aria-pressed', 'true');
+  await expect(app.ui('fit.part.ear.own')).toHaveAttribute('aria-pressed', 'false');
+
+  await app.open();
+  await app.press('shell.steps.fit');
+  await expect(app.ui('fit.part.ear.ear-erect')).toHaveAttribute('aria-pressed', 'true');
+  await expect(app.ui('fit.part.tail.tail-curled')).toHaveAttribute('aria-pressed', 'true');
+  // For a person to look at (test-results/): the parts are fetched and fitted a moment after the dog shows.
+  await page.waitForTimeout(2_000);
+  await page.screenshot({ path: testInfo.outputPath('parts-on-the-dog.png') });
+
+  expect(await app.exportDog()).toBe('printable');
+  await expect(app.ui('export.result.rebuilt')).toContainText(/\d\.\d\d mm/);
+  const [download] = await Promise.all([page.waitForEvent('download'), app.press('export.result.download')]);
+  expect(download.suggestedFilename()).toMatch(/\.stl$/);
   const stl = readFileSync(await download.path());
   const triangles = stl.readUInt32LE(STL_HEADER_BYTES - 4);
   expect(triangles).toBeGreaterThan(1000);

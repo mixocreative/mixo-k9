@@ -21,6 +21,16 @@ button.swatch { width: calc(var(--row) + 6px); height: calc(var(--row) + 6px); p
 button.swatch[aria-pressed='true'] { background: var(--swatch); border-color: var(--line-strong); outline: 2px solid var(--accent); outline-offset: 2px; }
 :root[data-ui-style='industrial'] button.swatch:hover:not(:disabled) { background: var(--swatch); border-color: var(--ink); }
 
+/* A row of parts to pick one from (ears, tails): the word, then a grid of tiles, "Breed's own" first.
+   A tile is a key with a picture: thumbnail over name. Its fill, border and chosen state are the key's own.
+   Trap: the thumbnails are studio renders with the part small in the middle, so the picture is shown at twice
+   the tile's size and cropped; a part drawn to the edge of its render would lose its ends. */
+.part-row { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+.part-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--gap); }
+button.part-tile { flex-direction: column; gap: 2px; width: 100%; height: auto; min-height: 96px; padding: 4px; font-size: var(--small-size); line-height: 1.2; white-space: normal; text-align: center; }
+.part-thumb { display: block; width: 64px; height: 64px; overflow: hidden; }
+.part-thumb img { display: block; width: 100%; height: 100%; transform: scale(2); }
+
 /* The ways out of a stage that are not steps (dialogs, Save): one row under the stage's own controls. */
 .controls-exits { display: flex; flex-wrap: wrap; gap: var(--gap); padding-top: var(--section); border-top: 1px solid var(--line); }
 /* Narrow (the same condition as shell.css): one scrolling row, so the sheet keeps its height for the step's own rows. */

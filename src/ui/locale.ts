@@ -60,6 +60,10 @@ const en = {
   'fitControl.fit.leg-length': 'Leg length',
   'fitControl.fit.muzzle-length': 'Muzzle length',
   'fit.shoulderHeight': 'Shoulder height',
+  // The ear and tail parts (D-PARTS-1). The parts' own names come from their catalogue files.
+  'fit.ears': 'Ears',
+  'fit.tail': 'Tail',
+  'fit.breedsOwn': 'Breed\'s own',
   'unit.cm': 'cm',
   'unit.mm': 'mm',
 
@@ -133,7 +137,11 @@ const en = {
 export type StringKey = keyof typeof en;
 
 /** One catalog per language. Add a language's strings here; a missing one falls back to English. */
-const CATALOGS: Record<Locale, Partial<Record<StringKey, string>>> = { en, 'zh-Hant': {}, ja: {} };
+const CATALOGS: Record<Locale, Partial<Record<StringKey, string>>> = {
+  en,
+  'zh-Hant': { 'fit.ears': '耳朵', 'fit.tail': '尾巴', 'fit.breedsOwn': '原本的' },
+  ja: { 'fit.ears': '耳', 'fit.tail': 'しっぽ', 'fit.breedsOwn': '犬種のまま' },
+};
 
 /** The string for a key in a language. A string the catalog lacks is shown in English, never as its key. */
 export function t(key: StringKey, locale: Locale = 'en'): string {
@@ -147,4 +155,9 @@ export function t(key: StringKey, locale: Locale = 'en'): string {
 export function tOr(key: string, fallback: string, locale: Locale = 'en'): string {
   const catalog: Partial<Record<string, string>> = CATALOGS[locale];
   return catalog[key] ?? (en as Partial<Record<string, string>>)[key] ?? fallback;
+}
+
+/** A catalogue item's name in a language (its file's `name`), in English if the item has none in it. */
+export function itemName(name: { en: string } & Partial<Record<Locale, string>>, locale: Locale = 'en'): string {
+  return name[locale] ?? name.en;
 }

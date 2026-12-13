@@ -11,7 +11,7 @@ that changes the stage and writes the move log).
 | Shell.tsx | the frame: header, step list, the stage's panel and its ways out, status line; `PANELS` says which stage draws which panel; starts the app |
 | StageDialog.tsx | a dialog stage as a modal over the current stage |
 | BreedPanel.tsx | Breed: the breeds of `breeds.json`, one key each |
-| FitPanel.tsx | Fit: one slider per shape-key pair the manifest lists; the shoulder height readout |
+| FitPanel.tsx | Fit: one slider per shape-key pair the manifest lists; the shoulder height readout; the Ears and Tail rows ("Breed's own" and the catalogue parts the breed has bones for) |
 | ColourPanel.tsx | Colour: the coat swatches of the catalogue, Lightness, Lighter belly |
 | PosePanel.tsx | Pose: the catalogue's presets and the four rig sliders |
 | ExportSetupPanel.tsx | Export: print profile, file type, size (target height or ratio) |
