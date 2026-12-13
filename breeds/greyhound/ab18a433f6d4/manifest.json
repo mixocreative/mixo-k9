@@ -8,9 +8,9 @@
   },
   "units": "m",
   "restBoundsM": [
-    0.25647658109664917,
-    0.8932965922576841,
-    1.182345986366272
+    0.2557424306869507,
+    0.9000855016929563,
+    1.1823718547821045
   ],
   "boneMap": {
     "root": "root",
@@ -98,16 +98,16 @@
     "fit.tail-set.max"
   ],
   "regions": [],
-  "topologyRevision": "06eb8c65c5aec42d50a3eb5c7145dadfeee16bc27bb2c4b2225dc40f528b9e20",
+  "topologyRevision": "47d8c210519d8dec9974a90bc616b0774dba5d8fd859a6e67e7aabb1d112d33e",
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "a7792ffc3dcfdfa1a51fc43780b49236acaaaf851da2e201ecff1d0cf27c662f",
-      "bytes": 6700728
+      "sha256": "ed235bee2eb8bf42c9ccbd35c78fc178c68754c68ab1a623a99a6ff81fde6732",
+      "bytes": 8181688
     },
     {
       "path": "preview.glb",
-      "sha256": "a08b3a1357b73023c1ab935c5205baa0df6b4fa32b906757cf7f7ab9f4eee019",
+      "sha256": "86873aa4a2fca7f9d23ff83ae86cfd3a00cff63931b8ebf26102246c2ea634d6",
       "bytes": 3150568
     }
   ],
