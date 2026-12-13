@@ -62,9 +62,9 @@ PREVIEW = os.path.join(HERE, "preview.png")
 RENDERS = os.path.join(HERE, "renders")
 
 WITHERS_M = 0.57              # breed standard, adult male
-VOXEL_M = 0.0035              # remesh cell: fine enough for lips and nostrils; ears and tail tip stay over two cells thick
+VOXEL_M = 0.003               # remesh cell: fine enough for lips and nostrils; ears and tail tip stay over two cells thick
 FACE_Y = -0.42                # ahead of this (eyes to nose) the mesh is not thinned
-KEEP = 0.44                   # then Decimate keeps this share of the triangles, spending them where the form turns
+KEEP = 0.30                   # then Decimate keeps this share of the triangles, spending them where the form turns
 MAX_INFLUENCES = 4            # glTF's JOINTS_0 carries four
 TRIANGLES = (60000, 120000)
 
@@ -165,7 +165,10 @@ def drop_inner_shells(mesh):
 
 def build_body(coll):
     base = remeshed(coll, [parts_mesh(anatomy.base_parts(), "base")], 10)
-    mesh = remeshed(coll, [base, parts_mesh(anatomy.detail_parts(), "details")], 2)
+    co = coords(base)
+    eyeball = anatomy.carve_base(co, coords(base, "normal"))
+    base.vertices.foreach_set("co", co.ravel())
+    mesh = remeshed(coll, [base, parts_mesh(anatomy.detail_parts(eyeball), "details")], 2)
     drop_inner_shells(mesh)
     co = coords(mesh)
     anatomy.sculpt(co, coords(mesh, "normal"))
@@ -184,6 +187,7 @@ def build_body(coll):
     mesh.name = BODY
     mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))   # flat shading would split verts in the GLB
     body = bpy.data.objects.new(BODY, mesh)
+    body["k9_eyeball"] = [float(x) for x in eyeball]   # the colouring needs to know where the ball ended up
     coll.objects.link(body)
     return body
 
@@ -344,11 +348,12 @@ def add_regions_and_colour(body, bones, w):
     # primitive (a second material would cut the watertight surface in two).
     linear = lambda h: np.array([((int(h[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (1, 3, 5)])
     rgb = linear(COAT) + (linear(BELLY) - linear(COAT)) * masks["belly"][:, None]
-    eye = np.array(anatomy.EYE)
-    almond = np.array([anatomy.EYE_R + 0.001, anatomy.EYE_R + 0.001, anatomy.EYE_R * 0.8])
-    spots = [(anatomy.NOSE, np.array(anatomy.NOSE_R) + 0.002)] + [(eye * (s, 1, 1), almond) for s in (1, -1)]
-    for centre, radii in spots:   # nose leather and eye rims; a soft edge, a hard one shows every triangle
-        dark = np.clip((1.1 - np.linalg.norm((co - np.array(centre)) / radii, axis=1)) / 0.12, 0, 1)[:, None]
+    eye = np.array(body["k9_eyeball"])
+    ball = np.full(3, anatomy.EYE_R + 0.0012)
+    spots = [(anatomy.NOSE, np.array(anatomy.NOSE_R) + 0.002, 1.0)]
+    spots += [(eye * (s, 1, 1), radii, strength) for s in (1, -1) for radii, strength in ((ball * 1.25, 0.7), (ball, 1.0))]
+    for centre, radii, strength in spots:   # nose leather, eye rims, eyes; a soft edge, a hard one shows every triangle
+        dark = np.clip((1.1 - np.linalg.norm((co - np.array(centre)) / radii, axis=1)) / 0.12, 0, 1)[:, None] * strength
         rgb = rgb + (linear(DARK) - rgb) * dark
     attr = mesh.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
     attr.data.foreach_set("color", np.hstack([rgb, np.ones((len(co), 1))]).astype(np.float32).ravel())
@@ -372,7 +377,7 @@ VIEWS = {   # name: (camera position, look-at point, lens mm)
     "front": ((0, -3.4, 0.50), (0, 0, 0.38), 85),
     "front34": ((1.9, -2.6, 0.85), (0, 0.0, 0.36), 85),
     "back34": ((2.0, 2.7, 0.90), (0, 0.02, 0.36), 85),
-    "top": ((0.001, 0.03, 3.6), (0, 0.03, 0.3), 85),
+    "top": ((0.001, 0.03, 4.6), (0, 0.03, 0.3), 85),
     "head": ((0.75, -1.45, 0.76), (0, -0.44, 0.645), 150),
     "head_side": ((1.6, -0.45, 0.65), (0, -0.45, 0.645), 150),
     "head_front": ((0, -2.0, 0.68), (0, -0.46, 0.645), 150),
