@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-fox-red",
+  "version": 1,
+  "name": {
+    "en": "Fox red"
+  },
+  "hex": "#b5672f"
+}

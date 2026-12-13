@@ -1,0 +1,166 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "sit",
+  "version": 1,
+  "name": {
+    "en": "Sit"
+  },
+  "needs": {
+    "bones": [
+      "pelvis",
+      "neck.01",
+      "head",
+      "tail.01",
+      "scapula.L",
+      "upper_arm.L",
+      "thigh.L",
+      "shin.L",
+      "hind_pastern.L",
+      "hind_paw.L",
+      "scapula.R",
+      "upper_arm.R",
+      "thigh.R",
+      "shin.R",
+      "hind_pastern.R",
+      "hind_paw.R"
+    ]
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "sit",
+    "layers": [],
+    "controls": {},
+    "overrides": {
+      "pelvis": {
+        "fkDelta": [
+          -0.34202,
+          0,
+          0,
+          0.93969
+        ]
+      },
+      "neck.01": {
+        "fkDelta": [
+          0.17365,
+          0,
+          0,
+          0.98481
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          0.13053,
+          0,
+          0,
+          0.99144
+        ]
+      },
+      "tail.01": {
+        "fkDelta": [
+          0.34202,
+          0,
+          0,
+          0.93969
+        ]
+      },
+      "scapula.L": {
+        "fkDelta": [
+          0.27564,
+          0,
+          0,
+          0.96126
+        ]
+      },
+      "upper_arm.L": {
+        "fkDelta": [
+          0.06976,
+          0,
+          0,
+          0.99756
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          -0.30071,
+          0,
+          0,
+          0.95372
+        ]
+      },
+      "shin.L": {
+        "fkDelta": [
+          0.76041,
+          0,
+          0,
+          0.64945
+        ]
+      },
+      "hind_pastern.L": {
+        "fkDelta": [
+          -0.81412,
+          0,
+          0,
+          0.5807
+        ]
+      },
+      "hind_paw.L": {
+        "fkDelta": [
+          0.67559,
+          0,
+          0,
+          0.73728
+        ]
+      },
+      "scapula.R": {
+        "fkDelta": [
+          0.27564,
+          0,
+          0,
+          0.96126
+        ]
+      },
+      "upper_arm.R": {
+        "fkDelta": [
+          0.06976,
+          0,
+          0,
+          0.99756
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          -0.30071,
+          0,
+          0,
+          0.95372
+        ]
+      },
+      "shin.R": {
+        "fkDelta": [
+          0.76041,
+          0,
+          0,
+          0.64945
+        ]
+      },
+      "hind_pastern.R": {
+        "fkDelta": [
+          -0.81412,
+          0,
+          0,
+          0.5807
+        ]
+      },
+      "hind_paw.R": {
+        "fkDelta": [
+          0.67559,
+          0,
+          0,
+          0.73728
+        ]
+      }
+    }
+  }
+}

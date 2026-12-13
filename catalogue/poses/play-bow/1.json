@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "play-bow",
+  "version": 1,
+  "name": {
+    "en": "Play bow"
+  },
+  "needs": {
+    "bones": [
+      "pelvis",
+      "neck.01",
+      "head",
+      "tail.01",
+      "upper_arm.L",
+      "forearm.L",
+      "front_paw.L",
+      "thigh.L",
+      "upper_arm.R",
+      "forearm.R",
+      "front_paw.R",
+      "thigh.R"
+    ]
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "play-bow",
+    "layers": [],
+    "controls": {
+      "tailLift": 0.6
+    },
+    "overrides": {
+      "pelvis": {
+        "fkDelta": [
+          0.21644,
+          0,
+          0,
+          0.9763
+        ]
+      },
+      "neck.01": {
+        "fkDelta": [
+          -0.34202,
+          0,
+          0,
+          0.93969
+        ]
+      },
+      "head": {
+        "fkDelta": [
+          0.04362,
+          0,
+          0,
+          0.99905
+        ]
+      },
+      "tail.01": {
+        "fkDelta": [
+          0.04362,
+          0,
+          0,
+          0.99905
+        ]
+      },
+      "upper_arm.L": {
+        "fkDelta": [
+          0.13053,
+          0,
+          0,
+          0.99144
+        ]
+      },
+      "forearm.L": {
+        "fkDelta": [
+          -0.88701,
+          0,
+          0,
+          0.46175
+        ]
+      },
+      "front_paw.L": {
+        "fkDelta": [
+          0.46175,
+          0,
+          0,
+          0.88701
+        ]
+      },
+      "thigh.L": {
+        "fkDelta": [
+          -0.21644,
+          0,
+          0,
+          0.9763
+        ]
+      },
+      "upper_arm.R": {
+        "fkDelta": [
+          0.13053,
+          0,
+          0,
+          0.99144
+        ]
+      },
+      "forearm.R": {
+        "fkDelta": [
+          -0.88701,
+          0,
+          0,
+          0.46175
+        ]
+      },
+      "front_paw.R": {
+        "fkDelta": [
+          0.46175,
+          0,
+          0,
+          0.88701
+        ]
+      },
+      "thigh.R": {
+        "fkDelta": [
+          -0.21644,
+          0,
+          0,
+          0.9763
+        ]
+      }
+    }
+  }
+}

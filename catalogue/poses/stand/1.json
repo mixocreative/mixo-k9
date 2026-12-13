@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "pose",
+  "id": "stand",
+  "version": 1,
+  "name": {
+    "en": "Stand"
+  },
+  "pose": {
+    "schemaVersion": "0.1.0",
+    "rigVersion": "0.1.0",
+    "id": "stand",
+    "layers": [],
+    "controls": {},
+    "overrides": {}
+  }
+}

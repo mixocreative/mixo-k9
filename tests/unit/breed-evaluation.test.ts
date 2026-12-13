@@ -1,0 +1,86 @@
+// Every released breed against the engine (T14, R17): its meshes read, the evaluator reproduces the authored
+// rest, the default dog exports Printable (R23), and every catalogue pose the breed can take evaluates to a
+// closed, finite, one-piece surface. A new breed or pose can fail only its own row.
+// Not checked here: that a POSED dog is free of self-intersection. It is not, for any folded pose, until the
+// resolve step exists (DECISIONS O-SELF); tests/walk/editor.spec.ts pins what the app says about it.
+import { readFileSync } from 'node:fs';
+import { describe, expect, test } from 'vitest';
+import { readBreedMesh } from '../../src/assets/readBreedMesh';
+import { listForBreed, loadCatalogue, type IndexEntry } from '../../src/catalogue/loadCatalogue';
+import { resolveMorphWeights } from '../../src/engine/fit/applyFit';
+import { runExportPipeline } from '../../src/engine/export/runExportPipeline';
+import { validateGeometry } from '../../src/engine/export/validateGeometry';
+import { boundsTolMm, DEFAULT_TARGET_HEIGHT_MM, GOLDEN_DRIFT_TOL_M } from '../../src/engine/limits';
+import type { PoseDocument } from '../../src/engine/pose/composePose';
+import { resolveDogState } from '../../src/engine/resolveDogState';
+
+const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
+const readGlb = (file: string) => {
+  const bytes = readFileSync(file);
+  return readBreedMesh(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+};
+const catalogue = loadCatalogue(readJson('catalogue/index.json').items as IndexEntry[], (path) => readJson(`catalogue/${path}`));
+const breeds = Object.entries(readJson('breeds/breeds.json') as Record<string, { live: string }>);
+
+test('breeds.json lists at least one breed', () => {
+  expect(breeds.length).toBeGreaterThan(0);
+});
+
+describe.each(breeds)('%s', (id, entry) => {
+  const dir = `breeds/${id}/${entry.live.slice(0, 12)}`;
+  const manifest = readJson(`${dir}/manifest.json`);
+  const poses = listForBreed(catalogue, manifest).filter((item) => item.kind === 'pose');
+
+  test('preview and detail carry the same bones and the shape keys the manifest lists', async () => {
+    const [preview, detail] = [await readGlb(`${dir}/preview.glb`), await readGlb(`${dir}/detail.glb`)];
+    expect(preview.skeleton.names).toEqual(detail.skeleton.names);
+    expect(detail.morphs.map((morph) => morph.name)).toEqual(manifest.shapeKeys ?? []);
+    expect(preview.morphs.map((morph) => morph.name)).toEqual(manifest.shapeKeys ?? []);
+    expect(preview.positions.length).toBeLessThan(detail.positions.length);
+  });
+
+  test('the evaluator reproduces the authored rest of both meshes', async () => {
+    for (const file of ['preview.glb', 'detail.glb']) {
+      const mesh = await readGlb(`${dir}/${file}`);
+      const { positions, liftM } = resolveDogState(mesh, mesh.morphs.map(() => 0), null);
+      const worst = positions.reduce((most, value, i) => Math.max(most, Math.abs(value - mesh.positions[i])), 0);
+      // Float32 joint matrices carry about a micrometre of noise on a metre-long dog; the evaluator's own
+      // drift tolerance is the bound, not the tighter Babylon parity one.
+      expect(worst, file).toBeLessThan(GOLDEN_DRIFT_TOL_M);
+      expect(Math.abs(liftM), file).toBeLessThan(GOLDEN_DRIFT_TOL_M);
+    }
+  });
+
+  test('the default dog exports Printable at the default size (R23)', async () => {
+    const mesh = await readGlb(`${dir}/detail.glb`);
+    const { report } = runExportPipeline(mesh, {
+      appVersion: '0.0.0',
+      breed: { id, assetRevision: entry.live },
+      fit: {},
+      morphWeights: {},
+      pose: null,
+      colour: { baseHex: null, lightness: 0, lighterBelly: true },
+      export: { printProfile: 'resin', format: 'stl', size: { kind: 'target', dimension: 'height', mm: DEFAULT_TARGET_HEIGHT_MM } },
+    });
+    expect(report.failing).toEqual([]);
+    expect(report.label).toBe('printable');
+    expect(Math.abs(report.sizeMm[1] - DEFAULT_TARGET_HEIGHT_MM)).toBeLessThanOrEqual(boundsTolMm(DEFAULT_TARGET_HEIGHT_MM));
+  });
+
+  test('the catalogue offers this breed at least the four launch body poses', () => {
+    expect(poses.length).toBeGreaterThanOrEqual(4);
+  });
+
+  test.each(poses.map((item) => [item.id, item] as const))('pose %s: a closed, finite, one-piece surface resting on the floor', async (_, item) => {
+    const mesh = await readGlb(`${dir}/preview.glb`);
+    const weights = resolveMorphWeights(mesh.morphs.map((morph) => morph.name), {});
+    const state = resolveDogState(mesh, weights, item.pose as PoseDocument);
+    const report = validateGeometry({ positions: state.positions, indices: mesh.indices });
+    expect(report.nonFiniteCoords).toBe(0);
+    expect(report.boundaryEdges).toBe(0);
+    expect(report.partCount).toBe(1);
+    expect(report.signedVolume).toBeGreaterThan(0);
+    // Paws (or whatever is lowest) on the floor the rest dog stood on.
+    expect(report.bounds.min[1]).toBeCloseTo(Math.min(...mesh.positions.filter((_, i) => i % 3 === 1)), 5);
+  });
+});

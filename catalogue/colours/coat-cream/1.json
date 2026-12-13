@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-cream",
+  "version": 1,
+  "name": {
+    "en": "Cream"
+  },
+  "hex": "#ecdcb4"
+}

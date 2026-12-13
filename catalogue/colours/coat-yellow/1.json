@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "colour",
+  "id": "coat-yellow",
+  "version": 1,
+  "name": {
+    "en": "Yellow"
+  },
+  "hex": "#d9b56d"
+}

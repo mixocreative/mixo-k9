@@ -44,10 +44,14 @@ test('breeds.json fits its schema and every revision it names is a package in br
   }
 });
 
-test('every catalogue item loads and is usable by the fixture breed', () => {
+test('every catalogue item loads; a breed lists the items it has the bones for and no others, with no error', () => {
   const catalogue = loadCatalogue(index, readItem);
   expect(catalogue.diagnostics).toEqual([]);
-  expect(listForBreed(catalogue, fixtureBreed)).toEqual(catalogue.items);
+  // The fixture breed has two bones: a pose that turns a leg is hidden from it, not broken by it (rule 4).
+  const offered = listForBreed(catalogue, fixtureBreed);
+  const hasBones = (item: (typeof catalogue.items)[number]) => (item.needs?.bones ?? []).every((bone) => bone in fixtureBreed.boneMap);
+  expect(offered).toEqual(catalogue.items.filter(hasBones));
+  expect(offered.length).toBeGreaterThan(0);
 });
 
 test('adding a second item changes no other index entry and no other loaded item', () => {
