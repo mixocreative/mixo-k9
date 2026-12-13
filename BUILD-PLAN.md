@@ -8,8 +8,10 @@ Every pass condition below refers to these names. Empty cells block Gate A.
 
 | Item | Value |
 | --- | --- |
-| Slicer and version | |
-| Printer and resin | |
+| Resin slicer and version | |
+| Resin printer and resin | |
+| FDM slicer, printer, nozzle and filament | |
+| Mimaki full-colour printer and its preparation software version | |
 | Integrated-graphics device | |
 | High-end desktop | |
 | Browsers (R16) | Chrome, Edge, Firefox, Safari: current and previous major |
@@ -56,18 +58,23 @@ Create a 100 mm cube, a 100 mm bone chain and a mesh with skinning, morphs, tran
 
 **Entry conditions:** the full rig contract (controls, limits, mask precedence, FK/IK ownership and switching) in `schemas/rig-0.x.json`; `k9 build` and `k9 check` working end to end (ASSET-PIPELINE.md).
 
-Delivers Labrador and Dachshund with closed mouths: portable semantic poses, Rotate joints and Drag paws, posed self-intersection handling, browser export, save and reopen, autosave recovery, slicer re-import and a physical sample print.
+Delivers Labrador and Dachshund with closed mouths: the guided flow (Breed → Fit → Colour → Collar → Pose → Export) with fit controls, coat colour and markings presets, one collar type, portable semantic poses, Rotate joints and Drag paws, posed self-intersection handling, browser export for the resin and FDM profiles, save and reopen, autosave recovery, slicer re-import and physical sample prints.
 
 | Test | Fixture and measurement | Pass condition |
 | --- | --- | --- |
 | P1: smooth print | Labrador and Dachshund, closed mouth; standing and sitting; browser export; re-import; named slicer; sample resin print | Sitting poses go through the §07 self-intersection path (prevent, detect, resolve; or accept only where P0s allows). No manual mesh repair in the slicer, no unintended components, no detected self-intersections unless P0s permits them, and the physical sample passes documented visual and dimensional inspection. Record orientation, supports, resin, scale and which self-intersection path was used. |
+| P1f: FDM print | Labrador standing with a flat collar and tag; FDM profile; named FDM slicer and printer | Slices without repair; the coat relief, collar and tag text survive at the profile's minimum sizes or were warned; calibrates the FDM values in `limits.ts`. |
 | P3: portable pose | One saved semantic pose on Labrador and Dachshund, including locked paw contact and a Rotate/Drag edit | JSON round-trip reproduces semantic controls and targets; switching breeds preserves target intent and physical scale; neither solver silently overwrites an explicit edit. |
 
 Also passes T02, T10 and the goldens for every P1 pose.
 
-## Gate C: face
+## Gate C: face and full colour
 
-Jaw, mouth interior, tongue-out poses (with the §05 tongue print checks), Pug and its brachycephalic correctives, and measured artist repair time per breed.
+Jaw, mouth interior, tongue-out poses (with the §05 tongue print checks), Pug and its brachycephalic correctives, and measured artist repair time per breed. Full-colour Mimaki export, painting, all collar types and name tags.
+
+| Test | Fixture and measurement | Pass condition |
+| --- | --- | --- |
+| P4: full-colour print | A colour test dog (tricolour markings, painted patch, collar and tag) plus a swatch card of the real-coat colours; Mimaki profile; named printer and preparation software | The chosen format (DECISIONS O-MIMAKI) imports without repair with textures attached; printed colours match the on-screen swatches within a tolerance fixed before the print; seams and markings land where the screen shows them; sets the texture DPI. |
 
 ## Gate D: short and medium coats
 
@@ -81,9 +88,9 @@ Plus physical prints per released coat category (T04).
 
 Only where the named devices and print process pass the P2 budgets.
 
-## Gate F: colour and breed library
+## Gate F: breed library
 
-Optional colour 3MF against the named slicer (T09) and the expanded breed library.
+The launch breed set (DECISIONS O-BREEDS) released through the asset pipeline, each passing T13 and T14; optional textured 3MF for slicers beyond Mimaki (T09).
 
 ## Prototype matrix
 

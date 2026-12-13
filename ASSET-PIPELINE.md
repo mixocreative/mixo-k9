@@ -19,6 +19,18 @@ The **deformation cage** is an authoring aid only: a clean low-poly mesh used to
 
 The **preview LOD** (optional) is a build output, never hand-edited. Trap: Blender will not apply a Decimate modifier to a mesh that has shape keys (unverified), so the build decimates a basis-only copy of the detail mesh, then transfers weights and each morph target from the detail mesh by closest-surface projection. Coat roots are stored as surface positions on the detail mesh and re-projected onto the preview mesh at build time; the preview coat is labelled approximate, and export always evaluates the detail mesh. P0 verifies the transferred morphs against the detail mesh within a fixture-defined tolerance.
 
+### What every breed package must carry for customisation
+
+The editor's fit, colour and collar steps (spec §04B) work on every breed only if every breed ships the same pieces:
+
+- **Fit controls** (size, build, leg length, muzzle length), each authored as a morph target on the detail mesh **and** a matching set of rest-bone offsets, tested together at both extremes.
+- **Ear and tail choices** the breed supports, as morph or bone presets on the same mesh (never separate meshes that would need joining).
+- **Region masks** for the named body regions (muzzle, mask, eyebrows, ears, chest, belly, back/saddle, legs, paws, tail, tail tip), painted on the breed's UVs, used by every markings preset.
+- **UVs** laid out for print-resolution colour: no overlapping islands, seams on the underside where possible.
+- **Standard coat colours** for the breed, and neck circumference for collar fitting.
+
+The validator rejects a package missing any of these, so a new breed cannot ship half-customisable.
+
 ### AI-assisted authoring stages
 
 - Import and normalize transforms without changing physical size; retain original sculpt. Retopologize or create a deformation cage; preserve silhouette and joint loops. Transfer cage weights to the detail mesh and clean them. Automated remeshing is not guaranteed to produce animation-quality topology.

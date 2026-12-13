@@ -21,6 +21,10 @@ Each entry: decision, reason, rejected options. Decided by the owner on 2026-12-
 | D-SCALE-1 | Target dimension is measured on the posed body without coat or base; coat and base come after scale (§07). Debate. | Removes any need to iterate scale against coat growth. | Including coat in the target and converging iteratively. |
 | D-CANCEL-1 | Cancel = terminate the worker and start a fresh one (§08A). Debate. | Nothing to acknowledge; no half-cancelled state. | A cancel message with acknowledgement. |
 | D-DOCS-1 | Four documents now (spec, build plan, decisions, asset pipeline); START-HERE at Gate 0; no ADR folder; handoff in project memory, not the repo. Debate. | Smallest split that separates contracts, order and reasons; one handoff copy. | ADR per decision; repo HANDOFF file. |
+| D-PROFILE-1 | Three print profiles: resin, FDM, full-colour Mimaki; each has its own limits, checks and formats (§07). Owner, 2026-12-13. | The owner prints on all three; one set of limits would be wrong for at least two. | One generic "printable" check. |
+| D-FIT-1 | Mixed breeds start from the nearest launch breed plus shared fit controls (size, build, legs, muzzle, ears, tail); no free sculpting, no photo-to-model (§04B). Proposed to the owner's "fool-proof, don't over-complicate" brief. | Fit morphs on one topology keep every result printable and the coat attached; a parts kit of joinable heads and bodies would need mesh joining. | Separate mixed-breed models; swappable body parts; photo reconstruction. |
+| D-COLOUR-1 | Colour in three optional layers: breed colour (+ shade), markings preset on shared named regions, painted patches (§04B). Proposed, same brief. | One tap gives a correct dog; regions make markings work on every breed; paint covers the rest. | Paint-only colouring; per-breed marking textures. |
+| D-ACC-1 | Collars are generated rings weighted to the neck bones, from a small catalogue (flat, rolled, chain, bandana) with an optional name tag (§04B). Proposed, same brief. | Follows any pose with no extra rigging; fits every breed from one neck measurement. | Hand-modelled collars per breed; user-imported accessories. |
 | D-TOKENS-1 | Contrast is guarded by hash-matching copied tokens, plus contrast checks only on k9's own palette roles (§04A). Debate. | The skill owns token contrast; re-measuring copied values duplicates it. | Re-measuring every token in this repo. |
 
 ## Open
@@ -38,9 +42,14 @@ Each entry: what must be decided, the gate it blocks, and the default until then
 | O-EXPORT | If P0s shows union is required: Manifold union vs volumetric/SDF remesh vs hybrid on the same valid fixtures (detail loss, peak memory, cancellation, runtime); whether a category must be simplified to stay client-side. | Gate B | Manifold union. |
 | O-SELF | SDF voxel size (final print mm) and region restriction for the resolve step, from P1 sitting poses; which poses get Blender corrective morphs instead. | Gate B | Whole-body resolve. |
 | O-OBJECT | (a) Base: none, flattened paw contacts, or optional plinth and how it joins the paws; (b) stability: centre-of-mass check and warning; (c) hollowing: wall thickness and drain holes above a size threshold, or solid with a warning. | Gate B | Flattened paw contacts, stability warning only, no hollowing. |
-| O-FORMATS | 3MF units and optional colour with the named slicer; texture compression; GLB size; dependency licences. | Gate F (colour); Gate A (units) | STL primary. |
+| O-BREEDS | The launch breed list and its source (registration and ownership data for English-speaking markets, Taiwan and Japan), and how many breeds launch. Candidates to check against data: Labrador, Golden Retriever, French Bulldog, Toy Poodle, Chihuahua, Dachshund, Shiba Inu, Pomeranian, Maltese, Shih Tzu, Yorkshire Terrier, Corgi, Beagle, Border Collie, Husky, Schnauzer, Bichon Frisé, Jack Russell, Pug, German Shepherd. | Gate F (list); Gate B (first two) | Labrador and Dachshund. |
+| O-MIMAKI | Which textured format the Mimaki preparation software accepts best (OBJ + MTL + PNG, VRML or textured 3MF), its unit handling, and the texture DPI. | Gate C | OBJ + MTL + PNG (unverified). |
+| O-FDM | FDM minimum feature, relief and text sizes, and whether a base is always added or only offered. | Gate B | 0.8 mm features, 0.4 mm relief, base always on. |
+| O-FORMATS | 3MF units with the named slicers; texture compression; GLB size; dependency licences. | Gate A (units); Gate F (textured 3MF beyond Mimaki) | STL for resin and FDM. |
 
 ## History
+
+v0.8 (2026-12-13): owner's product brief added — resin, FDM and full-colour Mimaki print profiles (R19); breed coverage and fit controls for mixed breeds (R20); three-layer colouring with markings on named regions (R21); collars and name tags (R22); the fool-proof guided flow (R23); P1f and P4 prints; O-BREEDS, O-MIMAKI, O-FDM.
 
 v0.7 (2026-12-13): split into four documents after the Codex–Fable debate; added R13–R18, §04A editor UI contract (mixo-app-style), §08A runtime contracts, §11 code organisation (human-code), reopening rules and autosave locking, manifest-hash `assetRevision`, export order (scale from body, coat after, validate the re-imported file, three result classes), Gate 0 walking skeleton, environment table, synthetic fixture breed.
 
