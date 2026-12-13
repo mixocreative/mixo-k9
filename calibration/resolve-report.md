@@ -9,7 +9,8 @@ The code: `src/engine/export/resolveSelfIntersection.ts`, `voxeliseSolid.ts`; th
 budget's rows are that budget run on the desktop, which says what the file is, not whether a phone can make it
 (BUILD-PLAN P5). In the browser the same export runs in the worker; `npm run walk` exports a sitting dog in
 headless Chromium and WebKit and is the only browser evidence: the whole test (load, pose, export, download)
-took 34 to 36 s in Chromium and 45 to 58 s in WebKit, with four browsers and the stage walk running at once.
+took 34 to 47 s in Chromium and 45 to 66 s in WebKit over two runs, with four browsers and the stage walk
+running at once.
 
 ## Sit, at two sizes
 
