@@ -21,7 +21,8 @@ function editor(page: Page, touch: boolean) {
     async exportDog() {
       await this.press('shell.steps.export.setup');
       await this.press('export.setup.primary');
-      await expect(ui('export.result.label')).toBeVisible({ timeout: 120_000 });
+      // A folded dog is rebuilt, which is the slow case: tens of seconds in a headless browser.
+      await expect(ui('export.result.label')).toBeVisible({ timeout: 200_000 });
       return ui('export.result.label').getAttribute('data-label');
     },
   };
@@ -57,20 +58,29 @@ test('a fitted, standing dog exports a Printable STL and downloads it', async ({
   expect(pageErrors).toEqual([]);
 });
 
-// DECISIONS O-SELF, still open: sitting folds the skin into itself (thigh into belly, the knee and hock
-// creases) and nothing resolves that yet, so the file is not a solid and the label must say Failed.
-// This test pins the honest answer. When the resolve step ships (spec §07 step 6) it must change to
-// `printable` with a download, which is the Gate B pass condition (BUILD-PLAN P1).
-test('a sitting dog is Failed, with the reason, until O-SELF is resolved', async ({ page }, testInfo) => {
+// DECISIONS D-SELF-2: sitting folds the skin into itself (thigh into belly, the knee and hock creases), so the
+// worker rebuilds the dog as one solid (spec §07 "Posed self-intersection") and the result says at what voxel.
+// This is the Gate B pass condition (BUILD-PLAN P1) and the one browser proof that the Manifold WASM loads
+// from the built site: every other test of the rebuild runs in Node, where the file is found without help.
+test('a sitting dog is rebuilt as one solid: Printable, and it downloads', async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
   const app = editor(page, testInfo.project.use.hasTouch === true);
   await app.open();
   await app.press('shell.steps.pose');
   await app.press('pose.preset.sit');
 
-  expect(await app.exportDog()).toBe('failed');
-  await expect(app.ui('export.result.label')).toHaveText('Failed');
-  await expect(app.ui('export.result.reasons')).toContainText('passes through itself');
-  await expect(app.ui('export.result.download')).toHaveCount(0);
+  expect(await app.exportDog()).toBe('printable');
+  await expect(app.ui('export.result.label')).toHaveText('Printable');
+  await expect(app.ui('export.result.reasons')).toHaveCount(0);
+  await expect(app.ui('export.result.rebuilt')).toContainText(/\d\.\d\d mm/);
+  const [download] = await Promise.all([page.waitForEvent('download'), app.press('export.result.download')]);
+  const stl = readFileSync(await download.path());
+  const triangles = stl.readUInt32LE(STL_HEADER_BYTES - 4);
+  expect(triangles).toBeGreaterThan(1000);
+  expect(stl.byteLength).toBe(STL_HEADER_BYTES + triangles * STL_TRIANGLE_BYTES);
+  expect(pageErrors).toEqual([]);
 });
 
 test('a project survives a reload, and a saved file opens again', async ({ page }, testInfo) => {

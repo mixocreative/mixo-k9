@@ -21,9 +21,9 @@ down) and swings a thing that points down backward (a leg's paw goes toward the 
 parent's turn, so its own value is what is added on top. List every bone the pose turns in `needs.bones`, or a
 breed without them is offered a pose it cannot take. `pose.controls` presets the Pose sliders (`tailLift`…).
 
-Trap: a folded pose passes through itself on the detail mesh and exports Failed until the resolve step exists
-(DECISIONS O-SELF). `tests/unit/breed-evaluation.test.ts` checks each pose is a closed one-piece surface on the
-floor, not that it is free of self-intersection.
+Trap: a folded pose passes through itself on the detail mesh, so its export is rebuilt as one solid and loses
+detail finer than the voxel (DECISIONS D-SELF-2). `tests/unit/breed-evaluation.test.ts` checks each pose is a
+closed one-piece surface on the floor; `npm run test:slow` exports each at every fit corner and must say Printable.
 
 **Writing a coat colour.** `baseHex` is sRGB; it replaces the breed's own coat colour and keeps the mesh's
 darker features (nose, eyes) and its lighter belly (`src/engine/colour/mixCoatColour.ts`).

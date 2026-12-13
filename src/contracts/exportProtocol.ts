@@ -5,10 +5,10 @@ import type { SolidCheckCode } from '../engine/export/decideExportLabel';
 import type { ExportSnapshot } from './exportSnapshot';
 
 /** Bump when a message changes shape. Page and worker ship in one build, so a mismatch is a stale cached chunk. */
-export const EXPORT_PROTOCOL_VERSION = 1;
+export const EXPORT_PROTOCOL_VERSION = 2;
 
-/** The steps the person sees named while they wait, in order. */
-export type ExportPhase = 'read' | 'shape' | 'write' | 'check';
+/** The steps the person sees named while they wait, in order. `rebuild` happens only for a dog that folds into itself. */
+export type ExportPhase = 'read' | 'shape' | 'write' | 'check' | 'rebuild';
 
 export interface ExportFile { path: string; mediaType: string; sha256: string; bytes: ArrayBuffer }
 
@@ -20,6 +20,11 @@ export interface ExportReport {
   /** Width (X), height (Y), length (Z) of the exported body, millimetres. */
   sizeMm: [number, number, number];
   triangleCount: number;
+  /**
+   * null when the file is the posed mesh itself. Otherwise the dog passed through itself and was rebuilt as
+   * one solid on a grid of this spacing (spec §07 "Posed self-intersection"): detail finer than this is gone.
+   */
+  rebuiltVoxelMm: number | null;
 }
 
 interface Envelope { protocolVersion: number; jobId: number }

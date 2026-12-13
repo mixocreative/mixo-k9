@@ -1,5 +1,5 @@
 // The export result (`export.result`): Printable or Failed as a word beside a status dot, why and what to do
-// when Failed, the size made, and the Download key. The label is the report's (decideExportLabel, D-LABEL-1):
+// when Failed, the size made, the grid a folded dog was rebuilt at, and the Download key. The label is the report's (decideExportLabel, D-LABEL-1):
 // nothing here decides it. A Failed export offers no file: it is not a solid.
 import { useExportJob } from '../state/exportJob';
 import { downloadFile } from '../ui/downloadFile';
@@ -31,6 +31,15 @@ export function ExportResultPanel() {
           <span className="label">{t('result.size')}</span>
           <span className="value">{report.sizeMm.map((mm) => mm.toFixed(1)).join(' × ')} {t('unit.mm')}</span>
         </p>
+      )}
+      {report?.rebuiltVoxelMm != null && (
+        <>
+          <p className="readout" data-ui="export.result.rebuilt">
+            <span className="label">{t('result.rebuilt')}</span>
+            <span className="value">{report.rebuiltVoxelMm.toFixed(2)} {t('unit.mm')}</span>
+          </p>
+          <p className="controls-note">{t('result.rebuiltNote')}</p>
+        </>
       )}
       {printable && file && (
         <div className="choices">

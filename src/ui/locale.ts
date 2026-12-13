@@ -93,12 +93,15 @@ const en = {
   'phase.shape': 'Shaping the dog',
   'phase.write': 'Writing the file',
   'phase.check': 'Checking the solid',
+  'phase.rebuild': 'Rebuilding as one solid',
 
   'result.printable': 'Printable',
   'result.failed': 'Failed',
   'result.printableLine': 'A valid solid. How it prints depends on your printer.',
   'result.failedLine': 'The file is not a valid solid, so there is nothing to download. Your dog is unchanged.',
   'result.size': 'Width, height, length',
+  'result.rebuilt': 'Rebuilt at',
+  'result.rebuiltNote': 'This pose folds the dog into itself, so it was rebuilt as one solid. Detail finer than this is smoothed.',
   // Why an export Failed, by solid check code (src/engine/export/decideExportLabel.ts), each with what to do.
   'solid.SOLID-NONFINITE': 'The shape has a broken point. Open Fit and move the sliders nearer the middle, then export again.',
   'solid.SOLID-DEGENERATE': 'The shape has a triangle squeezed flat. Open Fit or Pose and ease the sliders, then export again.',

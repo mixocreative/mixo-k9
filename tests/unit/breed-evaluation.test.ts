@@ -1,8 +1,8 @@
 // Every released breed against the engine (T14, R17): its meshes read, the evaluator reproduces the authored
 // rest, the default dog exports Printable (R23), and every catalogue pose the breed can take evaluates to a
 // closed, finite, one-piece surface. A new breed or pose can fail only its own row.
-// Not checked here: that a POSED dog is free of self-intersection. It is not, for any folded pose, until the
-// resolve step exists (DECISIONS O-SELF); tests/walk/editor.spec.ts pins what the app says about it.
+// Not checked here: that a POSED dog exports Printable. A folded pose passes through itself and is rebuilt as
+// one solid (DECISIONS D-SELF-2), which takes seconds a row: tests/slow/pose-export.slow.ts, `npm run test:slow`.
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { readBreedMesh } from '../../src/assets/readBreedMesh';
@@ -53,7 +53,7 @@ describe.each(breeds)('%s', (id, entry) => {
 
   test('the default dog exports Printable at the default size (R23)', async () => {
     const mesh = await readGlb(`${dir}/detail.glb`);
-    const { report } = runExportPipeline(mesh, {
+    const { report } = await runExportPipeline(mesh, {
       appVersion: '0.0.0',
       breed: { id, assetRevision: entry.live },
       fit: {},

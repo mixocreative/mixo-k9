@@ -21,8 +21,8 @@ const along = (bones: string[], axis: readonly [number, number, number], totalDe
 
 export const RIG_CONTROLS: Record<string, RigControl> = {
   // Positive looks to the dog's left (+X). 45° in all: past it the skin of the neck crease passes through itself
-  // on every draft sculpt so far, and near 45° it still can on some (measured 3 to 14 triangle pairs), so a
-  // full head turn may export Failed until the resolve step exists (DECISIONS O-SELF).
+  // on every draft sculpt so far, and near 45° it still can on some (measured 3 to 14 triangle pairs); such an
+  // export is rebuilt as one solid and loses fine detail (DECISIONS D-SELF-2).
   headTurn: { min: -1, max: 1, turns: along(['neck.01', 'neck.02', 'head'], Y, 45) },
   // Positive raises the tail (it points back, so a turn about +X lifts its tip).
   tailLift: { min: -1, max: 1, turns: along(['tail.01', 'tail.02', 'tail.03', 'tail.04', 'tail.05'], X, 90) },
