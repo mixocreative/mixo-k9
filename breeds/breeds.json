@@ -1,4 +1,11 @@
 {
+  "golden-retriever": {
+    "title": "Golden Retriever (draft)",
+    "live": "04ee4ba628b1fb151bed646a2296f1af2261ea111be99aac1fd8343f430f92c6",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "labrador-placeholder": {
     "title": "Labrador (draft base mesh)",
     "live": "e1cfbd01b19cb803cb95d7963bb1bcc1ccfe13dc910a947ca47576876c50ee7a",

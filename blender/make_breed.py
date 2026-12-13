@@ -101,6 +101,7 @@ def make_breed(name, reference_path, force=False, package=True):
         if obj.name in bpy.data.objects:
             obj.hide_render = was
     rig.hide_render = False
+    cage.thin_reference(reference)
     bpy.ops.wm.save_mainfile()
     report["check"] = k9.check_dog(coll)
     exported = k9.export_dogs([coll], k9.DEFAULT_OUT)

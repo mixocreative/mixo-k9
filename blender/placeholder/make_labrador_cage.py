@@ -900,6 +900,21 @@ def fit_to_reference(body, rig, reference):
     return report
 
 
+def thin_reference(reference, triangles=40000):
+    """Decimate the kept reference: at full size each is ~7 MB inside dogs.blend, and the file is in git."""
+    for obj in reference:
+        home = obj.users_collection[0]
+        md = obj.modifiers.new("thin", "DECIMATE")
+        md.ratio = min(1.0, triangles / max(1, len(obj.data.polygons)))
+        home.hide_viewport = False                           # Trap: a hidden collection is not evaluated at all
+        bpy.context.view_layer.update()
+        thin = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        home.hide_viewport = True
+        obj.modifiers.clear()
+        old, obj.data = obj.data, thin
+        bpy.data.meshes.remove(old)
+
+
 def render_comparison(body, rig, reference, folder):
     """For the owner: the raw reference, the cage and the finished dog from the same camera, side and
     three-quarter, each as its own PNG and joined left to right as compare_<view>.png."""
@@ -940,6 +955,7 @@ def shrinkwrap_dog(path):
     folder = os.path.join(os.path.dirname(os.path.abspath(path)), "compare")
     render_comparison(body, rig, reference, folder)
     rig.hide_render = False
+    thin_reference(reference)
     bpy.ops.wm.save_mainfile()
     print(json.dumps({"k9": "cage-shrinkwrap", "ok": not report["crossings"], "reference": path, "backup": backup, **report,
                       "compare": folder, "check": k9.check_dog(coll),
