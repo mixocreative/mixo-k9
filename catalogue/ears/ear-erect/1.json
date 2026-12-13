@@ -4,7 +4,9 @@
   "id": "ear-erect",
   "version": 1,
   "name": {
-    "en": "Erect ears"
+    "en": "Erect ears",
+    "zh-Hant": "立耳",
+    "ja": "立ち耳"
   },
   "needs": {
     "chains": [

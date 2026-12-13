@@ -4,7 +4,9 @@
   "id": "ear-button",
   "version": 1,
   "name": {
-    "en": "Button ears"
+    "en": "Button ears",
+    "zh-Hant": "鈕扣耳",
+    "ja": "ボタン耳"
   },
   "needs": {
     "chains": [

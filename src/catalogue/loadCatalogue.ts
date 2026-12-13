@@ -1,11 +1,10 @@
 // Loads the catalogue: checks each item on its own, and lists the items a breed can use (spec §01 Extension points).
 // One bad item is left out with a diagnostic and the rest load (rule 6). Code never names an item (rule 3):
 // everything here works on whatever the index lists.
-// shortcut: nothing serves catalogue/ to the browser yet; the stage that first lists items (Gate B) fetches the
-// index and the item files and passes them in. Until then only tests call this.
+// The build bundles the item files and calls this once (shippedCatalogue.ts); tests call it on the folders.
 import { validateSchema } from '../assets/validateSchema';
 
-export type CatalogueKind = 'pose' | 'colour' | 'markings' | 'pattern' | 'collar';
+export type CatalogueKind = 'pose' | 'colour' | 'markings' | 'pattern' | 'collar' | 'ear' | 'tail';
 
 /** One line of the generated catalogue/index.json. */
 export interface IndexEntry { kind: CatalogueKind; id: string; version: number; path: string }

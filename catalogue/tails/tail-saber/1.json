@@ -4,7 +4,9 @@
   "id": "tail-saber",
   "version": 1,
   "name": {
-    "en": "Saber tail"
+    "en": "Saber tail",
+    "zh-Hant": "軍刀尾",
+    "ja": "サーベル尾"
   },
   "needs": {
     "chains": [

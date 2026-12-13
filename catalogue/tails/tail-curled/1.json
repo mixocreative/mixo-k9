@@ -4,7 +4,9 @@
   "id": "tail-curled",
   "version": 1,
   "name": {
-    "en": "Curled tail"
+    "en": "Curled tail",
+    "zh-Hant": "捲尾",
+    "ja": "巻き尾"
   },
   "needs": {
     "chains": [

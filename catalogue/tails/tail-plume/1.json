@@ -4,7 +4,9 @@
   "id": "tail-plume",
   "version": 1,
   "name": {
-    "en": "Plume tail"
+    "en": "Plume tail",
+    "zh-Hant": "羽狀尾",
+    "ja": "飾り尾"
   },
   "needs": {
     "chains": [

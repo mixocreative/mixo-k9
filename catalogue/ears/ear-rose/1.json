@@ -4,7 +4,9 @@
   "id": "ear-rose",
   "version": 1,
   "name": {
-    "en": "Rose ears"
+    "en": "Rose ears",
+    "zh-Hant": "玫瑰耳",
+    "ja": "ローズ耳"
   },
   "needs": {
     "chains": [

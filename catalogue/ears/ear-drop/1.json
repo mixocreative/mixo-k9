@@ -4,7 +4,9 @@
   "id": "ear-drop",
   "version": 1,
   "name": {
-    "en": "Drop ears"
+    "en": "Drop ears",
+    "zh-Hant": "垂耳",
+    "ja": "垂れ耳"
   },
   "needs": {
     "chains": [

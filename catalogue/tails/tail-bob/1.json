@@ -4,7 +4,9 @@
   "id": "tail-bob",
   "version": 1,
   "name": {
-    "en": "Bob tail"
+    "en": "Bob tail",
+    "zh-Hant": "短尾",
+    "ja": "ボブテール"
   },
   "needs": {
     "chains": [

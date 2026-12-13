@@ -4,7 +4,9 @@
   "id": "tail-otter",
   "version": 1,
   "name": {
-    "en": "Otter tail"
+    "en": "Otter tail",
+    "zh-Hant": "水獺尾",
+    "ja": "オッターテール"
   },
   "needs": {
     "chains": [

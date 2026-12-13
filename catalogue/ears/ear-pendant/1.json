@@ -4,7 +4,9 @@
   "id": "ear-pendant",
   "version": 1,
   "name": {
-    "en": "Long pendant ears"
+    "en": "Long pendant ears",
+    "zh-Hant": "長垂耳",
+    "ja": "長い垂れ耳"
   },
   "needs": {
     "chains": [
