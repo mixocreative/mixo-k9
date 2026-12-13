@@ -33,3 +33,13 @@ export function boundsTolMm(sizeMm: number): number {
 
 /** CI fails if `breeds/` in the working tree is larger. A starting guess; Gate A2's measured package replaces it. */
 export const BREEDS_BUDGET_MB = 700;
+
+/** Millimetres in a metre: the one unit change of the export, applied once to the export copy (spec §03A). */
+export const MM_PER_M = 1000;
+
+/**
+ * validateGeometry: a triangle is degenerate when the sine of the angle between two of its edges is at or
+ * below this. A ratio, so it reads the same in metres and millimetres. Float32 coordinates carry about 1e-7
+ * of noise, so three points meant to be in a line still measure up to that; 1e-6 sits just above it.
+ */
+export const DEGENERATE_TRIANGLE_SIN_TOL = 1e-6;
