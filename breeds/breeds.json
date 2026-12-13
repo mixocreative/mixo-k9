@@ -83,6 +83,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "greyhound": {
+    "title": "Greyhound (draft)",
+    "live": "28eca8b3e00d2ec3d6ff55a25e1e080bacf44752ebefafb198e1f4f045e7cd1f",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "labrador-placeholder": {
     "title": "Labrador (draft base mesh)",
     "live": "e1cfbd01b19cb803cb95d7963bb1bcc1ccfe13dc910a947ca47576876c50ee7a",
