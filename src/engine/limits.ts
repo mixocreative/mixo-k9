@@ -43,3 +43,20 @@ export const MM_PER_M = 1000;
  * of noise, so three points meant to be in a line still measure up to that; 1e-6 sits just above it.
  */
 export const DEGENERATE_TRIANGLE_SIN_TOL = 1e-6;
+
+// ---- Look numbers (spec §04B "Composition rule"). ----
+// debt: the spec keeps these two in look-<ver>.json so they change only with a lookVersion. look-0.1.0 is a
+// vocabulary stub with no values; move them there when the look is frozen, and never change them in place after.
+
+/** A full Lightness slider moves the base colour's OKLab L (0…1) by this much, either way. */
+export const LIGHTNESS_RANGE_L = 0.18;
+/** The lighter belly is the base colour with its OKLab L raised by this much. */
+export const BELLY_LIFT_L = 0.12;
+
+// ---- Saved projects (spec §08 "Opened files are untrusted input"). ----
+
+/** A project file larger than this is refused before it is parsed. A real one is a few kilobytes. */
+export const PROJECT_MAX_BYTES = 1_000_000;
+
+/** The default print size, as a target height: DECISIONS O-SIZE's default until Gate B prints record one. */
+export const DEFAULT_TARGET_HEIGHT_MM = 80;
