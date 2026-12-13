@@ -67,6 +67,7 @@
     "collar": {
       "type": "object"
     },
+    "photos": { "type": "object", "description": "The owner's photos of their own dog, by view (side, front, back, top): a scaled-down JPEG data URL and how it is laid over the dog. Additive: a file without it has none. Read field by field in src/state/projectFile.ts." },
     "pose": {
       "$ref": "pose.schema.json"
     },

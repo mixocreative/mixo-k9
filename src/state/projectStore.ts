@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import type { ExportSettings } from '../contracts/exportSnapshot';
 import type { Coat, CoatPattern } from '../engine/colour/composeCoat';
 import type { PaintLayer } from '../engine/colour/paintLayer';
+import type { PhotoPlace, ViewName } from '../engine/colour/photoProjection';
 import { DEFAULT_TARGET_HEIGHT_MM } from '../engine/limits';
 import type { PoseDocument } from '../engine/pose/composePose';
 
@@ -16,6 +17,21 @@ export interface ProjectBreed { id: string; assetRevision: string; topologyRevis
 export interface ProjectColour extends Coat {
   /** The catalogue swatch `baseHex` came from, as `id@version`, or null. The hex is what counts (spec §01 rule 5). */
   base: string | null;
+}
+
+/**
+ * A photo the owner added of their own dog, for one view (spec §04B). It lives in the project and nowhere else:
+ * never sent to a server. `dataUrl` is the picture scaled down (a JPEG data URL), `aspect` its width / height.
+ */
+export interface ProjectPhoto {
+  dataUrl: string;
+  aspect: number;
+  /** How strongly it is drawn over the dog, 0…1. */
+  opacity: number;
+  /** Where it sits on the dog (engine/colour/photoProjection.ts). */
+  place: PhotoPlace;
+  /** White balance: a gain per channel, from a spot the owner said is neutral; null is the photo as taken. */
+  balance: [number, number, number] | null;
 }
 
 export interface Project {
@@ -29,6 +45,8 @@ export interface Project {
    */
   parts: Record<string, string>;
   colour: ProjectColour;
+  /** The owner's photos of their dog, at most one per view. */
+  photos: Partial<Record<ViewName, ProjectPhoto>>;
   /** null is the rest pose. */
   pose: PoseDocument | null;
   export: ExportSettings;
@@ -42,6 +60,7 @@ export function makeProject(): Project {
     fit: {},
     parts: {},
     colour: { baseHex: null, base: null, lightness: 0, lighterBelly: true, pattern: null, paint: null },
+    photos: {},
     pose: null,
     export: { printProfile: null, format: 'stl', size: { kind: 'target', dimension: 'height', mm: DEFAULT_TARGET_HEIGHT_MM } },
   };
@@ -78,6 +97,18 @@ export function setBaseColour(change: Partial<ProjectColour>): void {
 /** Puts a pattern on the coat (its stencil copied in, so a later edit of the catalogue never changes this dog), changes its colours or seed, or takes it off (null). The paint stays. */
 export function setPattern(pattern: CoatPattern | null): void {
   setBaseColour({ pattern });
+}
+
+/** Adds, replaces or (null) removes the photo of one view. */
+export function setPhoto(view: ViewName, photo: ProjectPhoto | null): void {
+  const { [view]: _, ...others } = useProject.getState().photos;
+  commit({ photos: photo ? { ...others, [view]: photo } : others });
+}
+
+/** Changes how a photo is laid over the dog: its opacity, place or white balance. Does nothing for a view with no photo. */
+export function adjustPhoto(view: ViewName, change: Partial<Omit<ProjectPhoto, 'dataUrl' | 'aspect'>>): void {
+  const photo = useProject.getState().photos[view];
+  if (photo) setPhoto(view, { ...photo, ...change });
 }
 
 /**

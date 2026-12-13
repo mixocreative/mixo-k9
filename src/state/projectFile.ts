@@ -4,9 +4,10 @@ import { validateSchema } from '../assets/validateSchema';
 import type { ExportFormat, PrintProfile } from '../contracts/exportSnapshot';
 import type { CoatPattern } from '../engine/colour/composeCoat';
 import { decodePaint, encodePaint, type SavedPaint } from '../engine/colour/paintLayer';
-import { DEFAULT_TARGET_HEIGHT_MM, PROJECT_MAX_BYTES } from '../engine/limits';
+import { VIEW_NAMES } from '../engine/colour/photoProjection';
+import { DEFAULT_TARGET_HEIGHT_MM, PHOTO_MAX_CHARS, PROJECT_MAX_BYTES } from '../engine/limits';
 import type { PoseDocument } from '../engine/pose/composePose';
-import { makeProject, type Project, type ProjectBreed } from './projectStore';
+import { makeProject, type Project, type ProjectBreed, type ProjectPhoto } from './projectStore';
 
 const SCHEMA_VERSION = '0.1.0';
 /** The catalogue kinds a project can swap a part of, and the shape of the reference it stores (`id@version`). */
@@ -24,6 +25,7 @@ interface ProjectFile {
   breed: ProjectBreed;
   fit?: { proportions?: Record<string, number>; parts?: Record<string, string> };
   colour?: { baseHex?: string | null; base?: string | null; lightness?: number; lighterBelly?: boolean; pattern?: CoatPattern | null; paint?: SavedPaint | null };
+  photos?: unknown;
   pose?: PoseDocument;
   export?: { printProfile?: PrintProfile; format?: ExportFormat; ratio?: number; targetHeightMm?: number };
 }
@@ -43,6 +45,7 @@ export function writeProjectFile(project: Project & { breed: ProjectBreed }, app
     fit: { proportions: project.fit, parts: project.parts },
     // The paint is packed (colour/paintLayer.ts: `k9-paint-1`); a file without `pattern` or `paint` is a dog without them.
     colour: { ...project.colour, paint: project.colour.paint && encodePaint(project.colour.paint) },
+    ...(Object.keys(project.photos).length > 0 && { photos: project.photos }),
     ...(project.pose && { pose: project.pose }),
     export: {
       ...(project.export.printProfile && { printProfile: project.export.printProfile }),
@@ -62,6 +65,29 @@ function readPattern(raw: unknown): CoatPattern | null {
   if (!pattern || typeof pattern.ref !== 'string' || validateSchema('catalogue-pattern.schema.json#/$defs/stencil', pattern.stencil)) return null;
   const colours = Object.entries(pattern.colours ?? {}).filter((entry): entry is [string, string] => isHex(entry[1]));
   return { ref: pattern.ref, stencil: pattern.stencil!, colours: Object.fromEntries(colours), seed: isNumber(pattern.seed) ? Math.trunc(pattern.seed) : 0 };
+}
+
+/**
+ * The owner's photos, each checked field by field: a picture is kept only if it is a JPEG data URL of a sane
+ * size (it is handed to an <img>, never run), and its numbers are numbers. Added after the first saved files:
+ * a file without `photos` has none.
+ */
+function readPhotos(raw: unknown): Project['photos'] {
+  const photos: Project['photos'] = {};
+  for (const view of VIEW_NAMES) {
+    const photo = (raw as Partial<Record<string, Partial<ProjectPhoto>>> | undefined)?.[view];
+    if (!photo || typeof photo.dataUrl !== 'string' || !photo.dataUrl.startsWith('data:image/jpeg;base64,') || photo.dataUrl.length > PHOTO_MAX_CHARS) continue;
+    const { place, balance } = photo;
+    if (!isNumber(photo.aspect) || photo.aspect <= 0 || !place || ![place.u, place.v, place.height].every(isNumber) || place.height <= 0) continue;
+    photos[view] = {
+      dataUrl: photo.dataUrl,
+      aspect: photo.aspect,
+      opacity: isNumber(photo.opacity) ? Math.min(1, Math.max(0, photo.opacity)) : 0.5,
+      place: { u: place.u, v: place.v, height: place.height },
+      balance: Array.isArray(balance) && balance.length === 3 && balance.every((gain) => isNumber(gain) && gain > 0) ? [balance[0], balance[1], balance[2]] : null,
+    };
+  }
+  return photos;
 }
 
 /**
@@ -101,6 +127,7 @@ export function readProjectFile(text: string): { project: Project & { breed: Pro
         pattern: readPattern(colour?.pattern),
         paint: decodePaint(colour?.paint),
       },
+      photos: readPhotos(file.photos),
       pose: file.pose ?? null,
       export: {
         printProfile: (['resin', 'fdm', 'fullColour'] as const).find((profile) => profile === saved?.printProfile) ?? null,

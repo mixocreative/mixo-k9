@@ -115,5 +115,15 @@ export const PAINT_TRANSFER_REACH_M = 0.012;
 /** The brush's radius on the dog itself, centimetres: the least is under one edge of the detail mesh (so one vertex), the most covers a flank. */
 export const BRUSH_MIN_CM = 0.2;
 export const BRUSH_MAX_CM = 8;
+/**
+ * The owner's photos (spec §04B): the longest side a photo is scaled down to before it goes in the project, its
+ * JPEG quality, and the most characters one may take there. 1024 px shows a dog's markings at the size a
+ * vertex can hold them; four such photos are about a megabyte of project.
+ * Trap: 4 × PHOTO_MAX_CHARS plus the paint must stay under PROJECT_MAX_BYTES, or a project the app saved
+ * itself would be refused on open.
+ */
+export const PHOTO_MAX_SIDE_PX = 1024;
+export const PHOTO_JPEG_QUALITY = 0.85;
+export const PHOTO_MAX_CHARS = 600_000;
 /** How many strokes Undo keeps. */
 export const PAINT_UNDO_STEPS = 40;

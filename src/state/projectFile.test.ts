@@ -77,3 +77,26 @@ test('a pattern or paint that is not what the engine reads is dropped; the rest 
   const read = readProjectFile(JSON.stringify(file));
   expect('project' in read && read.project.colour).toEqual(project().colour);
 });
+
+test("the owner's photos are saved and read back; one that is not a JPEG picture, or has no place, is dropped", () => {
+  const photo = { dataUrl: 'data:image/jpeg;base64,/9j/4AAQ', aspect: 1.5, opacity: 0.4, place: { u: 0.1, v: -0.05, height: 0.8 }, balance: [1.1, 1, 0.9] as [number, number, number] };
+  const text = writeProjectFile(project({ photos: { side: photo, top: { ...photo, balance: null } } }), '0.0.0');
+  const read = readProjectFile(text);
+  if (!('project' in read)) throw new Error(read.error);
+  expect(read.project.photos).toEqual({ side: photo, top: { ...photo, balance: null } });
+  // A project with no photos has no `photos` in its file: older builds and the saved-data fixture stay the same.
+  expect(JSON.parse(writeProjectFile(project({}), '0.0.0'))).not.toHaveProperty('photos');
+
+  // Untrusted: a URL that would fetch from elsewhere, a script, bad numbers. Each is dropped, the project opens.
+  const file = JSON.parse(text);
+  file.photos = {
+    side: { ...photo, dataUrl: 'https://elsewhere.test/track.jpg' },
+    front: { ...photo, dataUrl: 'data:text/html;base64,PHNjcmlwdD4=' },
+    back: { ...photo, place: { u: 0, v: 0, height: 0 } },
+    top: { ...photo, aspect: 'wide' },
+    under: photo, // not a view
+  };
+  const bad = readProjectFile(JSON.stringify(file));
+  if (!('project' in bad)) throw new Error(bad.error);
+  expect(bad.project.photos).toEqual({});
+});
