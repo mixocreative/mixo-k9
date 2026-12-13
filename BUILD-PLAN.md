@@ -1,108 +1,179 @@
 # mixo-k9: Build plan
 
-Gates in build order, each with what it delivers and how it is passed. Requirements and contracts are in [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md) (cited as §NN); decisions are in [DECISIONS.md](DECISIONS.md). A gate's thresholds are fixed and written here **before** its experiment runs; a result never moves its own threshold.
+Gates in build order, each with what it delivers and how it is passed. Requirements and contracts are in [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md) (cited as §NN); decisions in [DECISIONS.md](DECISIONS.md). A gate's thresholds are written here **before** it runs; a result never moves its own threshold. Gates marked *measurement* set a number from their own result instead of passing against one, and say so.
 
-## Environment (fill before Gate A)
+**Order:** 0 → A → A2 → B → C → D → **launch** → after-launch gates. Gate 0 and Gate A may run in parallel (A needs nothing from 0 except the repo). Every gate's results go into `calibration/gate-<x>-report.md` (fixture, tool versions, measured values, pass/fail, who checked the physical items), and every O-TOOLS claim it settles is marked verified or refuted in DECISIONS with its source.
 
-Every pass condition below refers to these names. Empty cells block Gate A.
+Every gate uses one template: **Delivers · Entry · Tests · Pass.**
 
-| Item | Value |
-| --- | --- |
-| Resin slicer and version | |
-| Resin printer and resin | |
-| FDM slicer, printer, nozzle and filament | |
-| Mimaki full-colour printer and its preparation software version | |
-| Integrated-graphics device | |
-| High-end desktop | |
-| Browsers (R16) | Chrome, Edge, Firefox, Safari: current and previous major |
-| CI runner and whether headless software WebGL works | settled in Gate 0 |
-| First breed sculpt (Labrador) and its licence | |
-| Second breed sculpt (Dachshund) and its licence | |
-| Pinned Blender and glTF exporter versions | |
+## Environment
 
-Numeric tolerances (vertex parity, bounds, golden drift) live in `src/engine/limits.ts` as test tolerances, kept separate from runtime limits and from measured results. This plan points at them by name.
+Each row blocks the gate in its "Needed by" column until filled.
+
+| Item | Value | Needed by |
+| --- | --- | --- |
+| Blender | 5.2.0 LTS (D-BLENDER-1) | A |
+| Resin slicer and version | | A |
+| Resin printer and resin | | A2 |
+| FDM slicer, printer, nozzle, filament | | B |
+| Mimaki printer and preparation software version (or the print service that runs it) | | A (P0c) |
+| Desktop for development and P2 | | B |
+| Named Android phone (a low-to-mid model) | | B |
+| Named iPhone (oldest supported model) | | B |
+| CI runner and whether headless software WebGL works | settled in Gate 0 | 0 |
+| Labrador sculpt and licence | | A2 |
+| Sculpts and licences for the other seven breeds | | C (per breed) |
+
+## Toolchain (pinned in Gate 0)
+
+| Tool | Version rule | Used for | npm script |
+| --- | --- | --- | --- |
+| Node | 24 LTS | everything | |
+| npm | bundled with Node; `package-lock.json` committed | installs | |
+| TypeScript, Vite, React | latest stable at Gate 0, exact in lockfile | app | `dev`, `build` |
+| Vitest | latest stable | unit tests, goldens | `test` |
+| Playwright | latest stable; Chromium, and WebKit as an iPhone proxy | stage walk, T06/T07 | `walk` |
+| ajv | latest stable, JSON Schema 2020-12 | schemas, fixtures | `check:schemas` |
+| zustand | latest stable | projectStore, sessionStore | |
+| Babylon.js (`@babylonjs/core`, `@babylonjs/loaders`) | latest stable | viewport | |
+| manifold-3d | latest stable | union, `levelSet` | |
+| glTF-Transform, gltfpack | latest stable | `k9 package`, LOD | |
+| Guards | plain Node scripts in `tests/guards/` | §04A and §11 guards | `guard` (runs all) |
+
+Exact versions are whatever the lockfile records at Gate 0 and are listed in START-HERE.
+
+## Named tolerances
+
+In `src/engine/limits.ts` (test tolerances kept apart from runtime limits), written before the gates that use them:
+
+| Name | Starting value | Used by |
+| --- | --- | --- |
+| `VERTEX_PARITY_TOL_M` | 1e-6 | P0, goldens |
+| `BOUNDS_TOL_MM` | max(0.1 %, 0.02 mm) | P0, §07 step 8 |
+| `GOLDEN_DRIFT_TOL_M` | 1e-5 | goldens |
+| `FIT_JOINT_TOL_M` | 1e-3 | fitted goldens |
+| `LOD_LANDMARK_TOL_M` | 2e-3 | T07 |
+| `CONTACT_TOL_MM` | 0.5 at print size | T01 |
 
 ## Gate 0: walking skeleton
 
-Delivers the empty but compliant app, so every later gate adds to something that already passes its guards.
+**Delivers** an empty app that already passes its guards, on desktop and phone widths.
 
-- Vite + React + TypeScript app deployed to a GitHub Pages subpath; the `breeds/` size-budget check (placeholder 700 MB) in CI.
-- The look decided (DECISIONS.md D-UI-1); `tokens.css`, `base.css` copied at a pinned skill commit; k9 palette; bundled fonts; generated wordmark; `locale.ts` with en, zh-Hant, ja.
-- `src/stages/registry.ts` with every §11 stage, `goTo`, the move log, `?where=1`; stages may show placeholders.
-- Guards green and each seen failing once: import scan, no colour literals or inline styles, token hash match, palette completeness, one primary per stage, counted stage walk, schema validation of the spec's JSON examples, `commits-check.mjs`, `folder-maps.mjs`.
-- `breeds/_fixture/`: a tiny synthetic breed (a few bones, one morph) so CI and agents run without the asset repo; `k9 check` runs one cube golden against it.
-- Settle whether the CI runner can run WebGL; if not, write the required local pre-push checks into START-HERE.
-- START-HERE.md with glossary, state map and change recipes; `SIZE-DEBT.md` (empty).
+Tasks, in order (each commit builds alone):
 
-**Pass:** a fresh clone builds, deploys to a subpath, and passes every guard; the stage walk visits every registered stage in all three languages.
+1. Scaffold Vite + React + TS; pin the toolchain; `npm run build` and `npm test` green.
+2. Deploy with `.github/workflows/deploy.yml` (Pages from Actions) to `https://mixocreative.github.io/mixo-k9/`; Vite `base: "/mixo-k9/"`.
+3. Guards, each with a committed failing fixture in `tests/guards/<guard>.bad/` and a test that expects it to fail: import scan; no colour literal or inline style; skill hashes against `vendor/skill-pins.json` (pinned skill commit `4efe2765dd3b2dfdf524adafe4028acda4de9b0f`); schema check of `tests/fixtures/`; one primary per stage; vendored `commits-check.mjs` and `folder-maps.mjs`; `breeds/` size under `BREEDS_BUDGET_MB` (working tree, `_fixture` included).
+4. Industrial-minimal look (D-UI-1): copied `tokens.css`, `base.css`; k9 `palette.css`, `industrial.css`, `touch.css`; bundled fonts; wordmark from `python S:/ai/skills/mixo-app-style/wordmark/make_wordmark.py` into `public/wordmark.svg` with a generated-file header.
+5. `src/stages/registry.ts` with the §11 table and transitions, `goTo`, the move log, `?where=1`; stages show placeholders; wide and narrow layouts.
+6. `src/ui/locale.ts` over the copied `locale-base.ts`; English strings only.
+7. Stub schemas in `schemas/` (project, pose, manifest, breeds-index, rig, look): structural only, `0.1.0`.
+8. Stage walk (Playwright) at 1280×800 and 390×844, counted against `tests/stage-walk.count.json`.
+9. WebGL probe: a Playwright test that creates a Babylon engine and renders one frame on the CI runner. If it fails, START-HERE lists the local pre-push checks.
+10. START-HERE.md (glossary, state map, recipes, exact tool versions); `SIZE-DEBT.md` (records the spec).
+
+**Entry:** none.
+**Pass:** a fresh clone builds, deploys to the subpath, passes every guard, and each guard's failing fixture fails; the stage walk visits every shipped stage at both sizes.
 
 ## Gate A: calibration
 
-Delivers proof that scale and geometry survive Blender → GLB → evaluator → STL → slicer.
+**Delivers** proof that scale and geometry survive Blender → GLB → evaluator → STL → slicer, and early answers on tools and the Mimaki.
 
-- `schemas/rig-0.1.0.json`: bone ids, parents, anatomical frame and axes (§03).
-- `evaluateGeometry` in `src/engine/`, the STL writer and the re-import validator.
-- One hand-built package from the calibration fixtures; `k9 build` is not required yet.
-- Verify or refute every unverified hosting and tooling claim listed in DECISIONS.md O-TOOLS.
+- `schemas/rig-0.1.0.json`: calibration-fixture bones only (`root`, `chain_01`…`chain_03`), parents, frame and axes, plus the rig file's own schema.
+- `tests/fixtures/calibration/`: generated by `blender -b --python blender/fixtures/make_calibration.py` (committed in the site repo until the asset repo exists): a 100 mm cube, a 100 mm three-bone chain, and a skinned mesh with two morphs, translation animation and a non-identity parent, including one fixture with morph and skin together. `blender/fixtures/dump_reference.py` writes `<name>.reference.json` (evaluated vertex positions per pose, bounds, bone world matrices) for each.
+- `breeds/_fixture/`: the skinned fixture packaged by `k9 package`, with one cube golden.
+- `evaluateGeometry`, `writeStl(geometry): ArrayBuffer`, `validateGeometry(geometry, profile): ValidationReport` (Gate A subset: finite, degenerate, manifold, winding, components, volume, bounds; self-intersection and feature size come at Gate B); GLB parsing via glTF-Transform.
+- `k9 package` (`node tools/k9/cli.mjs package <dir>`; npm `k9`): manifest, file hashes, `topologyRevision`, `assetRevision`.
+- Babylon harness `tests/harness/calibration.html` (run by `npm run walk -- harness`): loads a GLB with `useRightHandedSystem` set and reports `__root__` and timings; also opened manually on the named phones when they are known.
 
-### Calibration fixtures
-
-Create a 100 mm cube, a 100 mm bone chain and a mesh with skinning, morphs, translation animation and a nonidentity parent transform in Blender at Unit Scale 1.0. Include a fixture that exercises morph and skinning at the same time. Test two differently sized breeds and verify switching never changes their physical scale. Record the Blender exporter profile and its measured unit behaviour; do not infer that behaviour from settings alone.
-
-| Test | Fixture and measurement | Pass condition |
-| --- | --- | --- |
-| P0: scale and geometry parity | The calibration fixtures above; GLB load; STL at 1:1 and 1:10 | GLB dimensions are 0.100 m; slicer dimensions are 100 mm and 10 mm within max(0.1%, 0.02 mm) — a pure percentage at 1:10 would demand 0.01 mm, at the limit of slicer display precision; evaluated vertices and bounds match the Blender reference within the `limits.ts` vertex tolerance; orientation is correct; the loader's `__root__` carries no handedness flip. Also measures a representative detail GLB (target triangle count, full morph set, textures): file size with and without compression (Draco does not cover morph targets, meshopt may; unverified), download and parse time on the named devices. Sets the per-breed byte budget and replaces the 700 MB placeholder. |
-| P0s: slicer overlap behaviour | Two overlapping closed cubes, one self-intersecting closed shell (a bent tube pushed into itself) and one cube with an internal void; the named slicer; one small print | Records whether the slicer slices overlapping shells and self-intersecting shells as their filled union without repair and without hollow artefacts. The result decides, per slicer profile, whether §07 must union and resolve in the browser or may export overlapping shells. |
-
-## Gate B: two smooth breeds
-
-Base policy per profile (DECISIONS O-OBJECT, O-FDM) and the qualified default print sizes are decided before Gate B starts. The eight-breed list (DECISIONS O-BREEDS) is frozen before Gate B too, so sculpting runs in parallel with Gate B.
-
-**Entry conditions:** the full rig contract (controls, limits, mask precedence, FK/IK ownership and switching) in `schemas/rig-0.x.json`; `k9 build` and `k9 check` working end to end (ASSET-PIPELINE.md).
-
-Delivers Labrador and Dachshund with closed mouths: the guided flow (Breed → Fit → Colour → Collar → Pose → Export) with fit controls, base colour, lighter belly, markings presets and region colours, the flat collar, portable semantic poses, Rotate joints and Drag paws, posed self-intersection handling, the print-method choice, browser export for the resin and FDM profiles, save and reopen, autosave recovery, slicer re-import and physical sample prints.
+**Entry:** Environment rows for A.
 
 | Test | Fixture and measurement | Pass condition |
 | --- | --- | --- |
-| P1: smooth print | Labrador and Dachshund, closed mouth; standing and sitting; browser export; re-import; named slicer; sample resin print | Sitting poses go through the §07 self-intersection path (prevent, detect, resolve; or accept only where P0s allows). No manual mesh repair in the slicer, no unintended components, no detected self-intersections unless P0s permits them, and the physical sample passes documented visual and dimensional inspection. Record orientation, supports, resin, scale and which self-intersection path was used. |
-| P1f: FDM print | Labrador standing with a flat collar; FDM profile; named FDM slicer and printer; FDM acceptance coupons (feature, gap, connection) | Slices without repair; the collar prints connected; coupons fix the FDM feature values in `limits.ts`. Separate warning fixtures prove the FDM refusals fire. Relief is calibrated at Gate D and tag text at Gate C, by coupon. |
-| P3: portable pose | One saved semantic pose on Labrador and Dachshund, including locked paw contact and a Rotate/Drag edit | JSON round-trip reproduces semantic controls and targets; switching breeds preserves target intent and physical scale; neither solver silently overwrites an explicit edit. |
+| P0: scale and parity | calibration fixtures; STL at 1:1 and 1:10 | GLB dimensions are 0.100 m; slicer shows 100 mm and 10 mm within `BOUNDS_TOL_MM`; evaluated vertices match the Blender reference within `VERTEX_PARITY_TOL_M`; orientation correct; `__root__` has no handedness flip. |
+| P0t: tools | the skinned fixture | gltfpack keeps morphs and weights and its vertices are a subset of the source (D-STACK-6); Manifold carries a UV and a component-id vertex property through a union; meshopt compression of morph targets loads in Babylon. Each claim verified or refuted. |
+| P0c: Mimaki probe | a textured cube, and two overlapping textured cubes, as OBJ + MTL + PNG and as 3MF; the named preparation software; one small print | *Measurement:* records which bundle imports with texture, at the right size, whether overlapping textured shells are unioned by the software, and the printed colour of four swatches. Feeds O-MIMAKI. |
 
-Also passes T02, T10 and the goldens for every P1 pose.
+## Gate A2: Blender-only Labrador print
 
-## Gate C: face and full colour
+**Delivers** a real posed Labrador printed without the browser, and the numbers that decide what ships per breed. *Measurement gate.* Creates the asset repo.
 
-Jaw, mouth interior, tongue-out poses (with the §05 tongue print checks), Pug and its brachycephalic correctives, and measured artist repair time per breed. Full-colour Mimaki export (colour atlas baked after geometry processing), painting, the rolled collar and name tags with text coupons per profile.
+1. Labrador sculpt into the asset repo (Git LFS; `blender/`, `pins.json`).
+2. Rig it: try Rigify's quadruped metarig, then Auto-Rig Pro's dog preset (O-RIG); record which worked and the hours.
+3. Author the three fit controls (min and max morph each, with joint offsets), one ear and one tail shape, standing, sitting and lying.
+4. Self-intersection trials for sit and lie (O-SELF): (a) corrective rest shapes, (b) Manifold `levelSet` narrow band at three voxel sizes, (c) overlapping limb and torso shells. Record detail loss, time and peak memory for each.
+5. Export the chosen result as STL; slice; print on resin at the default size; inspect.
+6. Export two package candidates (O-MESH): (a) full detail with all morphs, meshopt-compressed; (b) mid-resolution mesh plus displacement map. Record size, and load and export memory in the Gate A harness on the named phones (or the nearest available device).
+7. Record hours for every step (O-AUTHOR).
+
+**Entry:** Gate A P0 passed; Environment rows for A2.
+**Pass:** a sitting Labrador prints from Blender without slicer repair; O-MESH, O-SELF, O-AUTHOR and the byte budget are decided in DECISIONS from the recorded numbers; O-BREEDS is confirmed or cut.
+
+## Gate B: first usable editor (Labrador)
+
+**Delivers** the guided flow for one breed on desktop and phones: Breed (Labrador) → Fit → Colour (base colour, lighter belly) → Pose (launch presets and sliders) → Export (resin and FDM STL, download), with self-intersection resolve, Printable/Failed, save, reopen, autosave and recovery. English only. `k9 build` → `k9 package` → `k9 check` working for one breed.
+
+**Entry:** Gate A2 passed; canine `rig-1.0.0.json` (from the A2 rig), `look-0.x.json` with Labrador's fit and colour ids; O-OBJECT decided; Environment rows for B.
 
 | Test | Fixture and measurement | Pass condition |
 | --- | --- | --- |
-| P4: full-colour print | A colour test dog (tricolour markings, painted patch, collar and tag) plus a swatch card of the real-coat colours; Mimaki profile; named printer and preparation software | The chosen format (DECISIONS O-MIMAKI) imports without repair with textures attached; markings land where the screen shows them, including across seams and onto collar and remeshed areas; the owner judges the printed swatch card against the screen in daylight and accepts it (one card per material batch); Mimaki feature coupons pass; sets the texture DPI. Runs once here; T13 adds one re-imported colour golden per coat category later. |
+| P1: resin print | Labrador, closed mouth, standing and sitting, default colours, browser export on desktop | Self-intersection path as O-SELF decided; no slicer repair, one component, Printable; the print passes visual and dimensional inspection. |
+| P1f: FDM print | Labrador standing; FDM coupons (feature, gap, connection) | Slices without repair; coupons set the FDM values in `limits.ts`; warning fixtures prove each FDM refusal fires. |
+| P2: desktop budgets | smooth Labrador at two print sizes on the named desktop | *Measurement:* frame rate, peak memory, export time, cancel latency, output size; sets the desktop budgets. |
+| P5: phones | the same export on the named Android phone and iPhone | Edit, export and download complete with no tab crash, or the memory guard stops with "Too detailed for this device" before the limit; *measurement:* sets the phone budgets and `SDF_MAX_VOXELS`. |
 
-## Gate D: short and medium coats
+**Pass:** P1, P1f, P2, P5; T02, T05, T06, T07, T08; goldens for every launch preset; O-SIZE recorded from the prints. From this deploy schemas are 1.0.0 (D-MIGRATE-1).
+
+## Gate C: breeds, markings and collars
+
+**Delivers** the breed list with filters and breed switching; Dachshund, Pug (closed mouth) and every further breed as its package passes; markings presets, patterns and region colours; collars none, flat and rolled with a Latin-text tag; the Collar step; all three languages.
+
+**Entry:** Gate B passed; each breed's sculpt and licence; ASSET-PIPELINE's colour requirements in force for every package.
 
 | Test | Fixture and measurement | Pass condition |
 | --- | --- | --- |
-| P2: coat union and resource use | A small set of medium clumps and a dense-lock stress fixture on both named devices; smooth fixture as baseline; two print scales | Every intended input solid passes preflight; output passes mesh checks and slicer import. Measured on each device: preview frame rate, peak browser and worker memory, export time, cancellation latency, output size and detail loss. Set and approve resource budgets and production triangle caps from these measurements before committing to a coat category. |
+| P3: portable pose | each launch preset on Labrador, Dachshund and Pug | switching keeps scale and pose intent (T01); contacts within `CONTACT_TOL_MM`. |
+| P1c: collar and tag print | flat and rolled collar with a tag, resin and FDM; text coupons per profile | prints connected; coupons set text minimums; too-small text fails with fixes. |
+| Usability | five people who have not seen the app, each on their own phone, re-create their dog uncoached | every stuck point fixed or logged before launch. |
 
-Plus physical prints per released coat category (T04).
+**Pass:** P3, P1c, T01, T09 (three languages), T11 colour half, T12 on the breeds released so far.
 
-## Gate E: long, curly and corded coats
+## Gate D: full colour
 
-Only where the named devices and print process pass the P2 budgets.
+**Delivers** the Full colour profile: colour transfer (§07), the textured bundle per O-MIMAKI, Print preview for colour.
 
-## Gate F: breed library
+**Entry:** Gate C passed; P0c recorded; Mimaki row filled.
 
-The launch breed set (DECISIONS O-BREEDS) released through the asset pipeline, each passing T13 and T14; optional textured 3MF for slicers beyond Mimaki (T09).
+| Test | Fixture and measurement | Pass condition |
+| --- | --- | --- |
+| P4: full-colour print | a tricolour dog with collar and tag, plus a swatch card of the real coat colours; Mimaki profile | imports with texture and correct size; markings land where the screen shows them, across seams and on the collar; the owner accepts the swatch card against the screen in daylight (one card per material batch); Mimaki coupons pass; sets the atlas DPI. |
 
-## Prototype matrix
+**Pass:** P4 and T10.
+
+## Launch
+
+All eight breeds (or the O-BREEDS list as confirmed) released through the asset pipeline, each passing T11 and T12; O-HOST decided; the full T11 matrix green.
+
+## After launch
+
+Each is its own gate with the template above, in the owner's order:
+
+| Gate | Delivers | Pass |
+| --- | --- | --- |
+| Face | open mouth, teeth, tongue presets; brachycephalic correctives | T13; a tongue-out resin print passes |
+| Manual posing | Rotate joints, Drag paws, FK/IK ownership in the rig file | T02 extended; a manually posed print passes |
+| Paint | `colour.paint` with region-masked dabs | paint survives save, reopen and breed switch; P4 rerun |
+| Coat: short and medium | procedural relief and clumps as new package ids (D-COATSHAPE-2) | P2 rerun with coat fixtures on every device class; coupon and print per category (T04) |
+| Coat: long, curly, corded | per O-COAT | its own P2 numbers and prints, written before it starts |
+| More output | 3MF; CJK tag text with a subset font | named slicers import it; CJK coupons pass |
+
+## Breed matrix
 
 | Breed | Tests | Enters at |
 | --- | --- | --- |
-| Labrador | Baseline short coat | Gate B |
-| Dachshund | Extreme leg/spine proportions | Gate B |
-| Pug | Short muzzle, curled tail, brachycephalic correctives | Gate C |
-| Golden Retriever | Long coat | Gate E (parked until then) |
-| Poodle | Curls | Gate E (parked until then) |
-| Komondor | Corded coat | Gate E (parked until then) |
-
-Begin with Labrador and Dachshund, closed mouth, in standing, sitting, lying and raised-paw poses. Mouth-open and tongue-out poses enter at Gate C; running where supported. Do not scale asset production until the rig, schema, smooth-print and resource gates stabilize.
+| Labrador | baseline short coat; first rig and fit | A2, B |
+| Dachshund | extreme leg and spine proportions | C |
+| Pug | short muzzle, curled tail, brachycephalic correctives | C |
+| Chihuahua, Shiba Inu | small and medium smooth breeds | C, as their packages pass |
+| Golden Retriever, Toy Poodle, Pomeranian | sculpted long and curly silhouettes | C, as their packages pass |
+| Komondor | corded coat fixture only | coat gate (not a launch breed) |
