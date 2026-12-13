@@ -28,7 +28,7 @@ npm run build      # type-check, then the production build
 npm test           # unit tests (Vitest); also shows every guard failing on its .bad fixture
 npm run guard      # every guard on the repo (tests/guards/README.md lists them)
 npm run walk       # browser tests on the built site (run `npm run build` first)
-npm run test:slow  # every pose at every fit corner through the whole export; about five minutes
+npm run test:slow  # every pose at a sample of fit corners, and every part, through the whole export
 ```
 
 `npm run test:slow` (`tests/slow/`) is not part of `npm test`: each row rebuilds a folded dog, which takes
@@ -236,7 +236,8 @@ characters of the file's sha256 (`tests/unit/catalogue-extension.test.ts` prints
 **Add a catalogue item:** one file, `catalogue/<kind folder>/<id>/<version>.json` (`catalogue/README.md`). A
 pose, a coat colour, an ear or a tail part appears in its step with no code change; `npm test` evaluates every
 pose on every breed, and `npm run test:slow` exports every part on every breed. A part is written by
-`blender/parts/make_parts.py`, not by hand (`catalogue/README.md`).
+`blender/parts/make_parts.py` and a pose by `blender/poses/make_poses.py` (`blender/poses/README.md`), not by
+hand (`catalogue/README.md`).
 
 **Add a fit slider:** nothing in `src/`. Package a breed whose GLB has the shape keys `fit.<name>.min` and
 `fit.<name>.max` (`listFitControls` finds the pair); add its word to `src/ui/locale.ts` as
@@ -293,8 +294,10 @@ The first wiring of Gate B. Each is a choice to confirm or change, or a piece no
    - Nobody has looked at a rebuilt dog in a slicer or printed one (BUILD-PLAN P1).
 2. **The draft Labrador's Build slider passes through itself at rest** at −1 and from about +0.5, and Head turn
    can at its ends. Those exports are now rebuilt and Printable like a folded pose, at the same loss of detail.
-   It is still the asset's to fix (spec §04B: "ranges are authored so every fit corner passes"). Every pose at
-   every fit corner is exported by `npm run test:slow`; the pose sliders' ends are not in that grid. Leg, body
+   It is still the asset's to fix (spec §04B: "ranges are authored so every fit corner passes"). `npm run
+   test:slow` exports every pose at the default fit, at both all-slider ends and at two single-slider corners
+   (dealt out in turn so every slider end is in at least one pose; not the full grid); the pose sliders'
+   ends are not in it. Leg, body
    and muzzle length pass untouched across their range (measured on revision `3d90529271eb`).
 3. **A bone turn is written in model axes at rest** (`solveSkeleton.ts`), so one preset means the same on every
    breed whatever roll its bones have. The spec says "rest-relative quaternion delta" without naming the frame.
