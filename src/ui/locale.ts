@@ -37,6 +37,10 @@ const en = {
   'placeholder.body': 'Placeholder. This part is built in a later gate.',
   'placeholder.viewport': '3D view. The dog appears here from Gate B.',
 
+  'viewport.label': '3D view of the dog',
+  'viewport.noWebgl': 'This browser cannot show the 3D view (WebGL is off or missing). Your work is not affected. Open the page in another browser or on another device.',
+  'viewport.failed': 'The 3D view could not load. Your work is not affected. Reload the page to try again.',
+
   'key.export': 'Export',
   'key.exportAgain': 'Export again',
   'key.done': 'Done',

@@ -69,7 +69,9 @@ current stage id and every `data-ui` name on screen.
 | `project.open`, `project.recover`, `diagnostics` | dialogs | over the current stage |
 | `dev.assetPreview` | stage | development builds only |
 
-At Gate 0 every stage is a placeholder drawn by `src/stages/Shell.tsx`.
+At Gate 0 every stage is a placeholder drawn by `src/stages/Shell.tsx`. The 3D viewport under them is real
+(`src/render/`): open the app with `?dev=1` (or run the dev server) to see the stand-in model in it; without the
+flag a production page shows an empty studio and the placeholder words.
 
 ## Module map
 
@@ -83,7 +85,7 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | `src/catalogue/` | loading content | `loadCatalogue.ts` |
 | `src/state/` | stores | `sessionStore.ts` |
 | `src/stages/` | stages, moves, the shell | `README.md`, then `registry.ts` |
-| `src/render/` | the Babylon side | `probeWebgl.ts` |
+| `src/render/` | the Babylon side: the 3D viewport | `README.md`, then `renderScene.ts` |
 | `src/ui/` | shared components, words, styles | `locale.ts`, `styles/index.css` |
 | `schemas/`, `tests/fixtures/` | JSON schemas and one valid fixture each | |
 | `catalogue/`, `breeds/` | content as data | their `README.md` |
@@ -136,6 +138,7 @@ export job) is spec §11 "State ownership"; add a row here when the store is bui
 | current stage, open dialog | `sessionStore`, written only by `goTo` | no | page load |
 | move log | `sessionStore` | no | page load; keeps the last `MOVE_LOG_MAX` |
 | open gates | `sessionStore` | no | page load (Gate B: on breed switch) |
+| camera view, the dog on show | the `Viewport` of `src/render/renderScene.ts`, outside React | no | page load; not by a stage move |
 
 ## Recipes
 

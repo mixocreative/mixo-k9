@@ -4,6 +4,7 @@
 // The layout (wide or narrow) is CSS only: src/ui/styles/shell.css. Trap: the parts are siblings on purpose, so
 // the CSS grid can move the step list from the header (wide) to the bottom dock (narrow) without new markup.
 import { useEffect } from 'react';
+import { ViewportCanvas } from '../render/ViewportCanvas';
 import { useSession } from '../state/sessionStore';
 import type { IconName } from '../ui/Icon';
 import { Key } from '../ui/Key';
@@ -77,9 +78,10 @@ export function Shell() {
         ))}
       </nav>
 
-      {/* The 3D view: everything under the header. Gate B puts the Babylon canvas here. */}
+      {/* The 3D view: everything under the header. Trap: this <main> and the canvas in it must stay the same
+          elements for every stage (only data-ui changes), or a move would throw the scene away and rebuild it. */}
       <main className="viewport" data-ui={rootHandle(stage)}>
-        <p className="viewport-note">{t('placeholder.viewport')}</p>
+        <ViewportCanvas />
       </main>
 
       <aside className="controls" data-ui={`${stage}.controls`} aria-label={t('shell.controls')}>
