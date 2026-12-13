@@ -8,7 +8,7 @@
   },
   "units": "m",
   "restBoundsM": [
-    0.11093493551015854,
+    0.11075376346707344,
     0.2875310092304062,
     0.35575437545776367
   ],
@@ -98,17 +98,17 @@
     "fit.tail-set.max"
   ],
   "regions": [],
-  "topologyRevision": "3f4ee776997d00406953528256f3c4c19c1b2d19e8be28027d7b1c318b2f1865",
+  "topologyRevision": "10fae57e45e5adea3f456e1371e37dcd647649d1de421d73026a0e746a33f9a2",
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "b17570020b2d452995fff77d15b0006091da9c4b7270ee9a5179168ff2df001e",
-      "bytes": 6818180
+      "sha256": "ef63e04c38712932779a3382a21d5be281f3253e514d67e7199024fefb846b95",
+      "bytes": 8300404
     },
     {
       "path": "preview.glb",
-      "sha256": "faf5da14404706001b40594c2a8d61f598391b024264dd316fe0905ba1d23192",
-      "bytes": 3150460
+      "sha256": "015e964cfac915b97e616cff82a718cf14637cd135eeeab7eadbaee8ae7feb5d",
+      "bytes": 3150472
     }
   ],
   "licence": "All rights reserved"
