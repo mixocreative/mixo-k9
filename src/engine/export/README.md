@@ -14,6 +14,8 @@ The order the export worker (Gate B) will call them in:
 | `validateGeometry.ts` | measures a mesh against the solid checks (finite, degenerate, holes, edges, winding, volume, parts, self-intersection); profile warnings are a stub until coupons set minimums |
 | `countSelfIntersections.ts` | counts triangle pairs that cut through each other; touching does not count |
 | `decideExportLabel.ts` | Printable or Failed from that report, with the failing `SOLID-*` codes; the only place a label is assigned |
+| `writeStl.ts` | binary STL, millimetres |
+| `readStl.ts` | reads a binary STL back and welds corners by exact position, for the re-import check |
 
 Units: metres until `scaleToPrintMm`, millimetres after. Parameter names say which (`meshM`, `meshMm`).
 Every tolerance is in `../limits.ts`.
