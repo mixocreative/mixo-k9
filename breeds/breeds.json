@@ -69,6 +69,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "great-dane": {
+    "title": "Great Dane (draft)",
+    "live": "4cc559fae8db10d167c45371b9e52cd922c3f1405ab424a58478ba81fbb74d3f",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "labrador-placeholder": {
     "title": "Labrador (draft base mesh)",
     "live": "e1cfbd01b19cb803cb95d7963bb1bcc1ccfe13dc910a947ca47576876c50ee7a",
