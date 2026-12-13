@@ -1,4 +1,11 @@
 {
+  "labrador-placeholder": {
+    "title": "Labrador (draft base mesh)",
+    "live": "e1cfbd01b19cb803cb95d7963bb1bcc1ccfe13dc910a947ca47576876c50ee7a",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "beagle": {
     "title": "Beagle (draft)",
     "live": "0af295922fd271a79880f7fc9508589522bcdadf6e091cd7137590402e743b26",
@@ -71,7 +78,7 @@
   },
   "golden-retriever": {
     "title": "Golden Retriever (draft)",
-    "live": "0155a6cf215ffc238507b4e5ad8f6ce0f35313dda9fc93f38bcdf3a842345af2",
+    "live": "9f131ff31d96f5f3311532ad675cdb4fc87beca75d2c8c2fa0e0ddbf4f5fbd5f",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
@@ -86,13 +93,6 @@
   "greyhound": {
     "title": "Greyhound (draft)",
     "live": "28eca8b3e00d2ec3d6ff55a25e1e080bacf44752ebefafb198e1f4f045e7cd1f",
-    "rigVersion": "0.1.0",
-    "lookVersion": "0.1.0",
-    "retired": false
-  },
-  "labrador-placeholder": {
-    "title": "Labrador (draft base mesh)",
-    "live": "e1cfbd01b19cb803cb95d7963bb1bcc1ccfe13dc910a947ca47576876c50ee7a",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false

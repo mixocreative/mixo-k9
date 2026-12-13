@@ -102,12 +102,12 @@
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "0556a938e7cd9327ae5456ba01fc0b7996a82eb5beb8adcb05de03414e8bf39f",
-      "bytes": 6829420
+      "sha256": "4d8ec22cc7fee176b7aaf279dbcf4eed24b14e02f35adb6c41760cc110252e35",
+      "bytes": 8296360
     },
     {
       "path": "preview.glb",
-      "sha256": "d68fc8444823a19b7ef07307f2dfffde544f6fc6f2a61ac0b657d8fcbd97345e",
+      "sha256": "7cca2bacc2ad7a2590686c6fbbf0ecda67791759f3c10a24ac8b40d276f22e22",
       "bytes": 3150512
     }
   ],
