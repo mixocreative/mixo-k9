@@ -149,33 +149,33 @@ FRONT_LEG = [
     (0.470, -0.260, -0.132, 0.032, 0.114),
     (0.410, -0.290, -0.120, 0.038, 0.126),   # point of shoulder
     (0.360, -0.282, -0.116, 0.044, 0.128),   # upper arm and triceps
-    (0.310, -0.262, -0.134, 0.050, 0.127),   # elbow, its point at the back
+    (0.310, -0.262, -0.130, 0.050, 0.127),   # elbow, its point at the back
     (0.275, -0.250, -0.156, 0.056, 0.125),
     (0.200, -0.245, -0.174, 0.058, 0.123),   # forearm: strong bone
     (0.135, -0.243, -0.180, 0.061, 0.121),
     (0.108, -0.247, -0.176, 0.059, 0.123),   # carpus (wrist)
-    (0.070, -0.250, -0.187, 0.061, 0.121),   # pastern, sloping a little
-    (0.040, -0.257, -0.195, 0.059, 0.123),
-    (0.012, -0.264, -0.200, 0.057, 0.125),
+    (0.070, -0.256, -0.193, 0.061, 0.121),   # pastern, sloping a little
+    (0.040, -0.266, -0.204, 0.059, 0.123),
+    (0.012, -0.272, -0.208, 0.057, 0.125),
 ]
 HIND_LEG = [
     (0.520, 0.200, 0.290, 0.020, 0.092),     # rump
     (0.460, 0.150, 0.336, 0.024, 0.126),     # hip, point of buttock behind
     (0.400, 0.120, 0.340, 0.022, 0.133),     # thigh at its broadest: wide from behind too
     (0.345, 0.106, 0.332, 0.032, 0.134),
-    (0.295, 0.098, 0.318, 0.046, 0.130),     # stifle (knee) in front, well bent
-    (0.255, 0.136, 0.300, 0.052, 0.126),     # gaskin (second thigh), muscled
-    (0.215, 0.186, 0.316, 0.055, 0.123),
-    (0.175, 0.236, 0.340, 0.058, 0.119),     # Achilles tendon runs to the hock
-    (0.140, 0.268, 0.360, 0.058, 0.119),     # hock, let down low, its point at the back
-    (0.110, 0.281, 0.348, 0.060, 0.117),
-    (0.065, 0.283, 0.338, 0.060, 0.116),     # rear pastern, short and upright
+    (0.295, 0.090, 0.318, 0.046, 0.130),     # stifle (knee) in front, well bent
+    (0.255, 0.140, 0.300, 0.052, 0.126),     # gaskin (second thigh), muscled, sloping back
+    (0.215, 0.196, 0.316, 0.055, 0.123),
+    (0.170, 0.246, 0.342, 0.058, 0.119),     # Achilles tendon runs to the hock
+    (0.130, 0.270, 0.366, 0.058, 0.119),     # hock, let down low, its point at the back
+    (0.100, 0.282, 0.346, 0.060, 0.117),
+    (0.060, 0.284, 0.338, 0.060, 0.116),     # rear pastern, short and upright
     (0.040, 0.276, 0.336, 0.057, 0.119),
     (0.012, 0.266, 0.332, 0.055, 0.121),
 ]
 # Otter tail: thick at the root, tapering, carried just below the top line.  (x, y, z), radius
-TAIL = [((0, 0.300, 0.490), 0.047), ((0, 0.370, 0.484), 0.042), ((0, 0.450, 0.466), 0.033),
-        ((0, 0.520, 0.440), 0.026), ((0, 0.585, 0.410), 0.018), ((0, 0.625, 0.390), 0.011)]
+TAIL = [((0, 0.300, 0.492), 0.047), ((0, 0.350, 0.492), 0.043), ((0, 0.410, 0.488), 0.036),
+        ((0, 0.470, 0.480), 0.029), ((0, 0.525, 0.468), 0.020), ((0, 0.572, 0.456), 0.010)]
 
 EYE = (0.041, -0.452, 0.697)    # where the eye opens on the skin; the builder snaps it to the real surface
 EYE_AXIS = (0.72, 0.62, 0.30)   # inner corner to outer corner: out, back and a little up
@@ -193,8 +193,30 @@ EAR = [((0.060, -0.350, 0.704), 0.020), ((0.072, -0.352, 0.706), 0.031), ((0.083
 # under two remesh cells in all.
 EAR_THICK = [0.011, 0.011, 0.007, 0.005, 0.005, 0.005]
 # Paws: (centre of the pad mound, toe-tip y for inner and outer pairs)
-FRONT_PAW = ((0.091, -0.248, 0.031), -0.298, -0.288)
+FRONT_PAW = ((0.091, -0.258, 0.031), -0.308, -0.298)
 HIND_PAW = ((0.088, 0.296, 0.030), 0.246, 0.256)
+
+
+# Short-coupled: the tables above were typed with a loin about 3 cm too long. Everything behind the
+# ribs (rows, hind legs, tail, joints, brush landmarks) is slid forward here, in one place, so the
+# numbers above still agree with each other. Trap: a new rear landmark must go through couple() too.
+COUPLING = 0.030
+
+
+def couple(y):
+    t = np.clip((np.asarray(y, float) + 0.06) / 0.20, 0, 1)
+    return y - COUPLING * t * t * (3 - 2 * t)
+
+
+def coupled(point):
+    return (point[0], float(couple(point[1])), point[2])
+
+
+BODY = [(float(couple(row[0])),) + row[1:] for row in BODY]
+HIND_LEG = [(z, float(couple(yf)), float(couple(yb)), xi, xo) for z, yf, yb, xi, xo in HIND_LEG]
+TAIL_TYPED = TAIL          # the joints table couples every point itself, so it reads the typed tail
+TAIL = [(coupled(p), r) for p, r in TAIL]
+HIND_PAW = (coupled(HIND_PAW[0]), float(couple(HIND_PAW[1])), float(couple(HIND_PAW[2])))
 
 
 def body_part():
@@ -260,8 +282,9 @@ def carve_base(co, normals):
 def detail_parts(eyeball):
     ear = tube([p for p, _ in EAR], [w for _, w in EAR], EAR_THICK, wide=(0, -1, 0), n=3.0, count=32)
     dewclaw = ellipsoid((FRONT_LEG[8][3] + 0.002, -0.208, 0.088), (0.0065, 0.008, 0.012), 12)   # inside of the front pastern
-    left = [ear, ellipsoid(eyeball, (EYE_R,) * 3, 20), dewclaw]
-    left += paw_details(FRONT_PAW, -0.214) + paw_details(HIND_PAW, 0.324)
+    carpal_pad = ellipsoid((0.091, -0.181, 0.100), (0.008, 0.0065, 0.009), 12)   # the stopper pad behind the wrist
+    left = [ear, ellipsoid(eyeball, (EYE_R,) * 3, 20), dewclaw, carpal_pad]
+    left += paw_details(FRONT_PAW, -0.224) + paw_details(HIND_PAW, float(couple(0.324)))
     return [ellipsoid(NOSE, NOSE_R, 20)] + left + [mirror(p) for p in left]
 
 
@@ -279,7 +302,7 @@ def both_sides(point):
 def push(co, centre, radius, move):
     """Grab-brush dab: move everything within `radius` of `centre` by `move`, fading to the edge.
     `move` is typed for the left side; its X flips on the right."""
-    for c in both_sides(centre):
+    for c in both_sides(coupled(centre)):
         flip = [-1, 1, 1] if c[0] < 0 else [1, 1, 1]
         co += falloff(np.linalg.norm(co - c, axis=1) / radius)[:, None] * (np.array(move, float) * flip)
 
@@ -287,7 +310,7 @@ def push(co, centre, radius, move):
 def crease(co, normals, line, width, depth):
     """Draw-brush stroke along a polyline: sink (depth > 0) or raise the surface along its normal."""
     for sign in ((1, -1) if any(abs(p[0]) > 1e-9 for p in line) else (1,)):
-        pts = np.array(line, float) * [sign, 1, 1]
+        pts = np.array([coupled(p) for p in line], float) * [sign, 1, 1]
         # Snap the typed line onto the skin: a stroke typed a few millimetres off the surface would
         # otherwise fade out and leave a gap (the lip line did).
         pts = np.array([co[np.linalg.norm(co - p, axis=1).argmin()] for p in pts])
@@ -337,17 +360,17 @@ def sculpt(co, normals):
     # -- front leg
     push(co, (0.128, -0.215, 0.440), 0.060, (0.004, 0, 0))      # shoulder muscle
     push(co, (0.122, -0.150, 0.385), 0.050, (0.004, 0.004, 0))  # triceps
-    push(co, (0.106, -0.148, 0.302), 0.022, (0, 0.007, -0.002)) # point of the elbow, bone under the skin
+    push(co, (0.106, -0.144, 0.304), 0.022, (0, 0.010, -0.002)) # point of the elbow, bone under the skin
     push(co, (0.091, -0.180, 0.112), 0.016, (0, 0.004, 0))      # pisiform: the knob behind the carpus
     crease(co, normals, [(0.124, -0.200, 0.250), (0.122, -0.205, 0.150)], 0.012, 0.0015)  # between the forearm muscles
     # -- hind leg
     push(co, (0.134, 0.225, 0.400), 0.070, (0.004, 0, 0))       # thigh muscle
-    push(co, (0.092, 0.100, 0.295), 0.030, (0, -0.006, 0))      # stifle
+    push(co, (0.092, 0.092, 0.295), 0.030, (0, -0.007, 0))      # stifle
     crease(co, normals, [(0.131, 0.285, 0.300), (0.128, 0.265, 0.460)], 0.030, 0.002)    # between the thigh muscles
     push(co, (0.126, 0.225, 0.240), 0.035, (0.004, 0, 0))       # gaskin muscle
     push(co, (0.122, 0.300, 0.190), 0.024, (-0.004, 0, 0))      # hollow before the Achilles tendon, both sides
     push(co, (0.056, 0.300, 0.190), 0.024, (0.003, 0, 0))
-    push(co, (0.088, 0.358, 0.145), 0.020, (0, 0.005, 0))       # point of the hock, bone under the skin
+    push(co, (0.088, 0.364, 0.134), 0.020, (0, 0.006, 0))       # point of the hock, bone under the skin
     np.maximum(co[:, 2], 0.0, out=co[:, 2])                     # paws stand flat on the plate
 
 
@@ -364,7 +387,7 @@ def own_masks(co):
                        & (co[:, 0] * sign > EAR[0][0][0] - 0.004)).astype(float)
     tail = dense_rows(np.column_stack([arc_length([p for p, _ in TAIL]), [p for p, _ in TAIL], [r for _, r in TAIL]]), 0.004, 0.006)
     near = np.linalg.norm(co[:, None, :] - tail[None, :, 1:4], axis=2)
-    masks["tail-own"] = ((near.min(axis=1) < tail[near.argmin(axis=1), 4] + 0.005) & (co[:, 1] > 0.335)).astype(float)
+    masks["tail-own"] = ((near.min(axis=1) < tail[near.argmin(axis=1), 4] + 0.005) & (co[:, 1] > couple(0.335))).astype(float)
     return masks
 
 
@@ -372,7 +395,7 @@ def own_masks(co):
 # The joints of this anatomy: where each bone of the K9 master rig sits in THIS dog.
 #   name: (head, tail). ".L" lines are mirrored to ".R" by the builder, like the panel's table.
 # ----------------------------------------------------------------------------------------
-_tail = np.array([p for p, _ in TAIL])
+_tail = np.array([p for p, _ in TAIL_TYPED])
 _tail_at = lambda f: tuple(np.array([np.interp(f, np.linspace(0, 1, len(_tail)), _tail[:, i]) for i in range(3)]).round(4))
 JOINTS = {
     "root": ((0, 0, 0), (0, -0.10, 0)),
@@ -400,13 +423,14 @@ JOINTS = {
     "scapula.L": ((0.050, -0.185, 0.535), (0.091, -0.272, 0.412)),       # to the point of shoulder
     "upper_arm.L": ((0.091, -0.272, 0.412), (0.091, -0.188, 0.305)),     # to the elbow
     "forearm.L": ((0.091, -0.188, 0.305), (0.091, -0.210, 0.112)),       # to the carpus
-    "front_pastern.L": ((0.091, -0.210, 0.112), (0.091, -0.228, 0.042)),
-    "front_paw.L": ((0.091, -0.228, 0.042), (0.091, -0.290, 0.012)),
-    "thigh.L": ((0.070, 0.235, 0.465), (0.088, 0.135, 0.295)),           # hip to stifle
-    "shin.L": ((0.088, 0.135, 0.295), (0.088, 0.320, 0.148)),            # to the hock
-    "hind_pastern.L": ((0.088, 0.320, 0.148), (0.088, 0.310, 0.042)),
+    "front_pastern.L": ((0.091, -0.210, 0.112), (0.091, -0.238, 0.042)),
+    "front_paw.L": ((0.091, -0.238, 0.042), (0.091, -0.300, 0.012)),
+    "thigh.L": ((0.070, 0.235, 0.465), (0.088, 0.130, 0.295)),           # hip to stifle
+    "shin.L": ((0.088, 0.130, 0.295), (0.088, 0.325, 0.138)),            # to the hock
+    "hind_pastern.L": ((0.088, 0.325, 0.138), (0.088, 0.310, 0.042)),
     "hind_paw.L": ((0.088, 0.310, 0.042), (0.088, 0.250, 0.012)),
 }
+JOINTS = {name: (coupled(head), coupled(tail)) for name, (head, tail) in JOINTS.items()}
 
 
 if __name__ == "__main__":   # self-check without Blender: python labrador_anatomy.py
