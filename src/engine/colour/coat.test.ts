@@ -52,10 +52,14 @@ test('an axis mask ramps across the body box, either way round', () => {
   expect(evaluateStencilLayer({ slot: 's', mask: { axis: 'y', from: -1, to: 1 } }, rigMesh, 1)[0]).toBeCloseTo(0.5, 6);
 });
 
-test('a near mask is a soft ball round a bone, mirrored with `both`', () => {
-  // The knee is at (0, 0.5, 0); the corner (0.1, 1, 0.1) is 0.52 m from it. Radius and offset are in body heights (1 m here).
-  expect(cover({ near: 'knee', radius: 0.4 })).toEqual(isTop.map(() => 0));
-  expect(cover({ near: 'knee', radius: 0.6, soft: 0 })).toEqual(isTop.map(() => 1));
+test('a near mask is a soft ball on the skin nearest a bone, mirrored with `both`', () => {
+  // The knee is at (0, 0.5, 0), 0.52 m from every corner. Radius and offset are in body heights (1 m here).
+  // The ball's middle is the nearest vertex, so even a ball far smaller than that distance marks the dog:
+  // a place tuned on one breed still lands on the next (the white chest that missed four breeds, 2026-12-14).
+  const small = cover({ near: 'knee', radius: 0.4 });
+  expect(Math.max(...small)).toBe(1);
+  expect(small).toContain(0);
+  expect(cover({ near: 'knee', radius: 2, soft: 0 })).toEqual(isTop.map(() => 1));
   const oneSide = cover({ near: 'knee', offset: [0.1, 0.5, 0.1], radius: 0.05 });
   expect(oneSide.filter((value) => value === 1)).toHaveLength(1);
   expect(cover({ near: 'knee', offset: [0.1, 0.5, 0.1], radius: 0.05, both: true }).filter((value) => value === 1)).toHaveLength(2);

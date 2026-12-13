@@ -13,8 +13,8 @@ import { fractalNoise } from './noise';
  *   ramped from `from` (0) to `to` (1). Default 0.35…0.65.
  * - axis: a place in the body's box, ramped the same way. `y` 0 floor … 1 top; `z` 0 tail end … 1 nose end;
  *   `x` −1 right … 1 left; `side` 0 the midline … 1 the widest point. `from` above `to` covers the low side.
- * - near: a ball round a bone's origin plus `offset`, in body heights; `both` adds its mirror in X. 1 inside
- *   radius × (1 − soft), 0 at the radius.
+ * - near: a ball on the skin: its middle is the vertex nearest a bone's origin plus `offset` (body heights);
+ *   `both` adds its mirror in X. 1 inside radius × (1 − soft), 0 at the radius.
  * - noise: seeded fractal noise, `scale` features per body height (each axis times `stretch`), ramped.
  * - all: every one (multiplied). any: the most of them. not: the rest.
  */
@@ -107,7 +107,17 @@ function compileMask(mask: Mask, mesh: StencilMesh, seed: number): Sampler {
     const bone = mesh.boneNames.indexOf(mask.near);
     if (bone < 0) return () => 0; // a breed without the bone has no such place (the item's `needs` should say so)
     const [ox, oy, oz] = mask.offset ?? [0, 0, 0];
-    const [cx, cy, cz] = [mesh.boneOrigins[bone * 3] + ox * height, mesh.boneOrigins[bone * 3 + 1] + oy * height, mesh.boneOrigins[bone * 3 + 2] + oz * height];
+    const aim = [mesh.boneOrigins[bone * 3] + ox * height, mesh.boneOrigins[bone * 3 + 1] + oy * height, mesh.boneOrigins[bone * 3 + 2] + oz * height];
+    // The ball sits ON the skin: its middle is the vertex nearest the place aimed at. A place fixed in the air
+    // was tuned on one breed and missed the next one's chest altogether (a Labrador's forechest is not where a
+    // French Bulldog's is); this way a marking may land a little off on a new breed, but it always lands.
+    let [cx, cy, cz, nearest] = [aim[0], aim[1], aim[2], Infinity];
+    for (let at = 0; at < mesh.positions.length; at += 3) {
+      const d = Math.hypot(mesh.positions[at] - aim[0], mesh.positions[at + 1] - aim[1], mesh.positions[at + 2] - aim[2]);
+      if (d < nearest) [cx, cy, cz, nearest] = [mesh.positions[at], mesh.positions[at + 1], mesh.positions[at + 2], d];
+    }
+    // A place aimed at the midline stays on it, so a chest patch or a blaze is the same on both sides.
+    if (Math.abs(aim[0]) < height * 1e-4) cx = 0;
     const radius = mask.radius * height;
     const inner = radius * (1 - (mask.soft ?? 0.5));
     return (_, x, y, z) => {
