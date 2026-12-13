@@ -10,7 +10,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "guard": "node tests/guards/run-all.mjs",
+    "check:schemas": "node tests/guards/schema-check.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "9.39.0",

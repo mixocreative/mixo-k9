@@ -1,0 +1,8 @@
+{
+  "skills": {
+    "mixo-app-style": {
+      "commit": "4efe2765dd3b2dfdf524adafe4028acda4de9b0f",
+      "files": [{ "source": "tokens.css", "copy": "src/tokens.css", "sha256": "f85d185ad87e141ec078201f0715e786109c2c9071fd80f8bd6727deac1b0467" }]
+    }
+  }
+}

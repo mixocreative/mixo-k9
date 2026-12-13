@@ -18,8 +18,12 @@ npm run dev        # http://localhost:5173/mixo-k9/
 
 ```sh
 npm run build      # type-check, then the production build
-npm test           # unit tests (Vitest)
+npm test           # unit tests (Vitest); also shows every guard failing on its .bad fixture
+npm run guard      # every guard on the repo (tests/guards/README.md lists them)
 ```
+
+`npm run guard` ends with `commits-check`, which builds every commit not yet on `origin/main` in a scratch
+worktree: slow before a push of many commits, instant after it.
 
 ## Deploy
 
@@ -61,3 +65,10 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
    `functions` and `extensions` packages are added by the gate that first needs them.
 2. **`BOUNDS_TOL_MM` is the function `boundsTolMm(sizeMm)`** in `src/engine/limits.ts`, because its value
    (max of 0.1 % and 0.02 mm) depends on the size being checked.
+3. **"One primary per stage" is checked in two halves.** The guard is static: the `primary` class is written
+   in one component and drawn in one place. The stage walk checks that exactly one is visible on screen.
+4. **The skill's `locale.ts` is copied as `src/ui/locale-base.ts`** (the name the spec uses); the pin records
+   both names. The human-code scripts are pinned at that skill's current commit, `4a89af02`, since the spec
+   names no commit for them.
+5. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
+   `schemas/<name>.schema.json`.
