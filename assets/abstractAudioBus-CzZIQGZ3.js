@@ -1,0 +1,1 @@
+import{hn as e}from"./renderScene-DBMzw8Vq.js";var t=class extends e{constructor(e,t){super(e,t,3)}};export{t};
