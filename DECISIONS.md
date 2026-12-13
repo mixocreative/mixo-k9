@@ -47,6 +47,7 @@ Each entry: decision, reason, rejected options. "Owner" means the owner decided 
 | D-STACK-3 | Vite, static build, GitHub Pages. | Static hosting matches D-OUTPUT-1; no server to run. | A backend or serverless functions; another static host (see O-HOST). |
 | D-STACK-4 | Manifold (`manifold-3d` wasm) for Booleans and, first, for the SDF resolve (`levelSet`). | Guaranteed-manifold output, carries vertex properties, one library for both jobs. | CGAL in wasm (size, licence); a bespoke Rust mesher. |
 | D-STACK-5 | Single-threaded wasm in Web Workers. | Pages cannot send the cross-origin-isolation headers that threads need. | wasm threads. |
+| D-CI-1 | **No GitHub Actions.** Every check runs on the owner's machine; `npm run deploy` runs build, test, guard and walk, then pushes `dist/` to the `gh-pages` branch that Pages serves. Wherever these docs say "CI", read "the local check run" (`npm run deploy`, or the START-HERE pre-push list). The repo is public (owner, 2026-12-14). Owner, 2026-12-14. | Actions minutes run out. | A Pages-from-Actions workflow (built in Gate 0, removed the same day). |
 | D-STACK-6 | glTF-Transform for reading and writing GLB in Node and the worker; gltfpack (meshoptimizer) for the preview LOD and compression. Both unverified for skinned, morphed meshes until Gate A. | Existing tools replace a custom decimate-and-transfer step and keep LOD vertices a subset of the detail mesh. | Custom LOD morph transfer in Blender (v0.9). |
 
 ## Recommended, awaiting the owner

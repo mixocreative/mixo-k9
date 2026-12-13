@@ -20,7 +20,7 @@ Each row blocks the gate in its "Needed by" column until filled.
 | Desktop for development and P2 | | B |
 | Named Android phone (a low-to-mid model) | | B |
 | Named iPhone (oldest supported model) | | B |
-| CI runner and whether headless software WebGL works | settled in Gate 0 | 0 |
+| Check runner: this machine (no GitHub Actions, D-CI-1); headless software WebGL works | settled in Gate 0 | 0 |
 | Labrador sculpt and licence | | A2 |
 | Pug and Dachshund blockouts (rough sculpts) | | A2 |
 | Sculpts and licences for the other seven breeds | | C (per breed) |
@@ -64,14 +64,14 @@ In `src/engine/limits.ts` (test tolerances kept apart from runtime limits), writ
 Tasks, in order (each commit builds alone):
 
 1. Scaffold Vite + React + TS; pin the toolchain; `npm run build` and `npm test` green.
-2. Deploy with `.github/workflows/deploy.yml` (Pages from Actions) to `https://mixocreative.github.io/mixo-k9/`; Vite `base: "/mixo-k9/"`.
+2. Deploy with `npm run deploy` (local checks, then `dist/` force-pushed to the `gh-pages` branch; no GitHub Actions, D-CI-1) to `https://mixocreative.github.io/mixo-k9/`; Vite `base: "/mixo-k9/"`.
 3. Guards, each with a committed failing fixture in `tests/guards/<guard>.bad/` and a test that expects it to fail: import scan; no colour literal or inline style; skill hashes against `vendor/skill-pins.json` (pinned skill commit `4efe2765dd3b2dfdf524adafe4028acda4de9b0f`); schema check of `tests/fixtures/`; one primary per stage; vendored `commits-check.mjs` and `folder-maps.mjs`; `breeds/` size under `BREEDS_BUDGET_MB` (working tree, `_fixture` included).
 4. Industrial-minimal look (D-UI-1): copied `tokens.css`, `base.css`; k9 `palette.css`, `industrial.css`, `touch.css`; bundled fonts; wordmark from `python S:/ai/skills/mixo-app-style/wordmark/make_wordmark.py` into `public/wordmark.svg` with a generated-file header.
 5. `src/stages/registry.ts` with the §11 table and transitions, `goTo`, the move log, `?where=1`; stages show placeholders; wide and narrow layouts.
 6. `src/ui/locale.ts` over the copied `locale-base.ts`; English strings only.
 7. Stub schemas in `schemas/` (project, pose, manifest, breeds-index, rig, look, and one per catalogue kind): structural only, `0.1.0`. `catalogue/` with one fixture pose and one fixture colour; the generated index; `loadCatalogue`; the guard that fails on a catalogue id literal in `src/`; the T14 extension test against `breeds/_fixture/` (adding a second fixture item changes no other file and no golden).
 8. Stage walk (Playwright) at 1280×800 and 390×844, counted against `tests/stage-walk.count.json`.
-9. WebGL probe: a Playwright test that creates a Babylon engine and renders one frame on the CI runner. If it fails, START-HERE lists the local pre-push checks.
+9. WebGL probe: a Playwright test that creates a Babylon engine and renders one frame on the check runner (this machine).
 10. START-HERE.md (glossary, state map, recipes, exact tool versions); `SIZE-DEBT.md` (records the spec).
 
 **Entry:** none.

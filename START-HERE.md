@@ -35,7 +35,7 @@ worktree: slow before a push of many commits, instant after it.
 
 ### Before every push
 
-CI runs the same checks on every push to main and deploys only if they pass (see "Deploy"); run them locally first, in this order:
+There is no GitHub CI (DECISIONS D-CI-1): these checks run only on this machine, so they are required before every push, in this order:
 
 ```sh
 npm ci && npm run build && npm test && npm run guard && npm run walk
@@ -43,8 +43,7 @@ npm ci && npm run build && npm test && npm run guard && npm run walk
 
 `npm run walk` includes the WebGL probe (`tests/walk/webgl-probe.spec.ts`, or open `?probe=webgl` in any
 browser): a Babylon engine renders one frame. It passes locally in headless Chromium (software GL) and WebKit;
-whether it passes on the CI runner is recorded in `calibration/gate-0-report.md` once the workflow first runs.
-If it fails there, this list stays required before every push (spec §09).
+this machine is the only check runner (D-CI-1), so that settles it (`calibration/gate-0-report.md`).
 
 ## Stages
 
@@ -204,8 +203,10 @@ with colour values; `industrial.css` is k9's own (the skill ships none) and says
 
 The site is built for the subpath `/mixo-k9/` (Vite `base`), for `https://mixocreative.github.io/mixo-k9/`.
 
-- **Live.** The repo is public and Pages serves from GitHub Actions (owner, 2026-12-14). Every push to `main`
-  runs `.github/workflows/deploy.yml`: build, test, guard, walk, then deploy. A failing check means no deploy.
+- **Live.** The repo is public and Pages serves the `gh-pages` branch (owner, 2026-12-14). No GitHub Actions
+  (D-CI-1). To publish: commit, then `npm run deploy` (`tools/deploy.mjs`), which refuses a dirty tree, runs
+  build, test, guard and walk, and force-pushes `dist/` to `gh-pages`. A failing check means nothing is pushed.
+  `gh-pages` keeps no history; the deploy commit names the `main` commit it was built from.
 - Check the subpath build locally before pushing: `npm run build && npm run preview`, open
   `http://localhost:4173/mixo-k9/`.
 

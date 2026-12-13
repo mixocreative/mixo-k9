@@ -14,7 +14,7 @@ Nothing here needed a physical check.
 | Every guard fails on its `.bad` fixture | `npm test` (`tests/guards/guards.test.ts`) | pass |
 | Stage walk, 1280×800 and 390×844 | `npm run walk` | pass in Chromium and WebKit; check counts in `tests/stage-walk.count.json` |
 | WebGL probe | `npm run walk` (`tests/walk/webgl-probe.spec.ts`) | pass, see below |
-| Deploy to `https://mixocreative.github.io/mixo-k9/` | `.github/workflows/deploy.yml` | **not run**: Pages is not enabled and the repo is private; waits for the owner |
+| Deploy to `https://mixocreative.github.io/mixo-k9/` | `npm run deploy` (`tools/deploy.mjs`) | owner made the repo public 2026-12-14; Pages serves `gh-pages`; no GitHub Actions (D-CI-1) |
 
 ## WebGL probe
 
@@ -28,10 +28,8 @@ A Babylon engine was created and one frame rendered in each headless browser Pla
 
 **What this settles and what it does not.** Headless Chromium drew the frame with SwiftShader, a software
 renderer: the same path a CI runner without a GPU takes, so headless software WebGL works with this toolchain
-on this machine. **The BUILD-PLAN Environment row "CI runner and whether headless software WebGL works" is not
-settled yet**: the probe has not run on a GitHub runner, because the workflow is manual-only until the owner
-allows it. The first run of `deploy.yml` settles it; record the runner's renderer line here. Until then the
-checks in START-HERE "Before every push" are required locally.
+on this machine. This machine is the only check runner (DECISIONS D-CI-1: no GitHub Actions), so the BUILD-PLAN Environment
+row is settled: headless software WebGL works here, and `npm run deploy` runs the probe before every publish.
 
 ## Not done
 
