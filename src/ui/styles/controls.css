@@ -10,7 +10,7 @@
 .choices { display: flex; flex-wrap: wrap; gap: var(--gap); }
 
 /* Slider row: word | track | value. The track takes what is left. */
-.slider { display: grid; grid-template-columns: 9ch minmax(0, 1fr) 5ch; align-items: center; gap: 8px; min-height: var(--row); font-size: var(--small-size); }
+.slider { display: grid; grid-template-columns: 12ch minmax(0, 1fr) 5ch; align-items: center; gap: 8px; min-height: var(--row); font-size: var(--small-size); }
 .slider input { width: 100%; min-width: 0; margin: 0; accent-color: var(--ink); }
 .slider-value { text-align: right; color: var(--muted); }
 
@@ -39,6 +39,9 @@ input.colour-well, .field-row input[type='color'] { width: calc(var(--row) + 6px
 button.part-tile { flex-direction: column; gap: 2px; width: 100%; height: auto; min-height: 96px; padding: 4px; font-size: var(--small-size); line-height: 1.2; white-space: normal; text-align: center; }
 .part-thumb { display: block; width: 64px; height: 64px; overflow: hidden; }
 .part-thumb img { display: block; width: 100%; height: 100%; transform: scale(2); }
+/* A pose's picture is the whole dog drawn to the edge: no zoom, or the paws and tail are cropped. */
+.part-tile-whole .part-thumb img { transform: none; object-fit: cover; }
+.row-note { margin: 0; color: var(--muted); font-size: var(--small-size); }
 
 /* The ways out of a stage that are not steps (dialogs, Save): one row under the stage's own controls. */
 .controls-exits { display: flex; flex-wrap: wrap; gap: var(--gap); padding-top: var(--section); border-top: 1px solid var(--line); }
