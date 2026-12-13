@@ -14,6 +14,16 @@
       "tail"
     ]
   },
+  "thumbnail": "1.png",
+  "groundContact": {
+    "touches": [
+      "front paws",
+      "hind paws",
+      "rump"
+    ],
+    "freeStanding": true,
+    "note": "Sitting."
+  },
   "pose": {
     "schemaVersion": "0.1.0",
     "rigVersion": "0.1.0",
