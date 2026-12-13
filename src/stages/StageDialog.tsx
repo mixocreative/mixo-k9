@@ -1,10 +1,12 @@
 // Draws a dialog stage as a modal module over the current stage. Close and Esc both go back to that stage.
+// `project.open` has a body of its own (ProjectOpenPanel); the other dialogs are still placeholders.
 import { useEffect, useRef } from 'react';
 import { useSession } from '../state/sessionStore';
 import { Key } from '../ui/Key';
 import { t } from '../ui/locale';
 import { goTo } from './goTo';
 import { closeHandle, rootHandle } from './handles';
+import { ProjectOpenPanel } from './ProjectOpenPanel';
 import { entryOf, type StageId } from './registry';
 
 export function StageDialog({ id }: { id: StageId }) {
@@ -27,7 +29,7 @@ export function StageDialog({ id }: { id: StageId }) {
     >
       <h2 className="dialog-title">{t(entryOf(id).titleKey)}</h2>
       <div className="dialog-body">
-        <p>{t('placeholder.body')}</p>
+        {id === 'project.open' ? <ProjectOpenPanel /> : <p>{t('placeholder.body')}</p>}
         <Key ui={closeHandle(id)} icon="close" label={t('key.close')} onPress={close} />
       </div>
     </dialog>

@@ -29,13 +29,16 @@ export function decidePrimary(id: StageId): PrimaryAction | null {
 }
 
 /**
- * The handles of the keys that perform a move: [] for boot (it moves on by itself), the dialog's Close, the step
- * list and/or the primary, and otherwise the move's own exit key. A move can have two keys (a step key and the
- * primary both lead to Export); it always has at least one unless it starts at boot.
+ * The handles of the keys that perform a move: [] for boot (it moves on by itself) and for the two moves the
+ * export job makes when it ends, the dialog's Close, the step list and/or the primary, and otherwise the move's
+ * own exit key. A move can have two keys (a step key and the primary both lead to Export); every move a person
+ * makes has at least one.
  */
 export function keysForMove(move: Move): string[] {
   const from = entryOf(move.from);
   if (move.from === 'boot') return [];
+  // The export job makes these two itself when the worker ends (src/state/exportJob.ts); no key does.
+  if (move.reason === 'exportDone' || move.reason === 'exportFailed') return [];
   if (from.kind === 'dialog') return [closeHandle(move.from)];
   const keys: string[] = [];
   if (from.kind === 'stage' && move.reason === 'user' && STEP_ORDER.includes(move.to)) keys.push(stepHandle(move.to));

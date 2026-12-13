@@ -5,6 +5,8 @@
 // the pointer; under a coarse pointer it is at least 44 px each way; pressing it writes the expected move-log
 // line, shows the target's root, leaves exactly one primary where the view has one, and no data-ui name is on
 // screen twice.
+// Two moves have no key: the export job makes them itself when its worker ends (done, or failed). The walk
+// starts a real export and waits for each: a default dog for done, a size of zero for failed.
 // Trap: the count is the guard. A loop that silently runs fewer times still passes every check it makes; the
 // fixed total is what fails. Lower it only with the stage or key that was removed, in the same commit.
 import { readFileSync } from 'node:fs';
@@ -13,8 +15,8 @@ import { formatMove } from './format-move';
 import { closeHandle, decidePrimary, keysForMove, primaryHandle, rootHandle } from '../../src/stages/handles';
 import { entryOf, isOpen, MOVES, STAGE_IDS, type Gate, type Move, type StageId } from '../../src/stages/registry';
 
-// A production build with no breed loaded: both gates are closed, so `coat` and `dev.assetPreview` do not exist
-// and are skipped ("capability-gated stages are skipped", spec §11).
+// A production build, and no breed has a procedural coat: both gates are closed, so `coat` and `dev.assetPreview`
+// do not exist and are skipped ("capability-gated stages are skipped", spec §11).
 const OPEN_GATES: readonly Gate[] = [];
 const shipped = (id: StageId) => isOpen(id, OPEN_GATES);
 const SHIPPED_MOVES = MOVES.filter((move) => shipped(move.from) && shipped(move.to));
@@ -71,8 +73,24 @@ test('the stage walk visits every shipped stage by every key', async ({ page }, 
   let dialog: StageId | null = null;
   const visited = new Set<StageId>(['boot']);
 
-  /** Presses one key that performs `move` and checks everything listed in the header. */
-  const press = async (move: Move, handle: string) => {
+  // The export job fetches the detail mesh first, and the walk holds that request: a running export then stays
+  // running until the walk wants it to end, so Cancel is always there to press. Without the hold the export
+  // can finish while the walk is still measuring the Cancel key, and the app is one stage ahead of the walk.
+  let releaseDetail = () => {};
+  let detailGate = Promise.resolve();
+  const holdDetail = () => { detailGate = new Promise((resolve) => { releaseDetail = resolve; }); };
+  await page.route('**/detail.glb', async (route) => { await detailGate; await route.continue(); });
+  holdDetail();
+
+  /** Presses one key that performs `move`, or lets the export run and waits for the move the job makes itself, and checks everything listed in the header. */
+  const press = async (move: Move, handle: string | undefined) => {
+    if (handle) await pressKey(handle);
+    else releaseDetail();
+    await afterMove(move, handle ? undefined : { timeout: 120_000 });
+    if (!handle) holdDetail();
+  };
+
+  const pressKey = async (handle: string) => {
     const key = ui(handle);
     await check(`${handle} is on screen`, () => expect(key).toBeVisible());
     if (!touch) await key.hover();
@@ -84,11 +102,13 @@ test('the stage walk visits every shipped stage by every key', async ({ page }, 
       await check(`${handle} is a ${MIN_TOUCH_PX}px touch target`, () => expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(MIN_TOUCH_PX));
     }
     await (touch ? key.tap() : key.click());
+  };
 
+  const afterMove = async (move: Move, wait?: { timeout: number }) => {
     if (isDialog(move.to)) dialog = move.to; else { stage = move.to; dialog = null; }
     visited.add(move.to);
     const line = formatMove(move);
-    await check(`log: ${line}`, () => expect.poll(() => log.at(-1)).toBe(line));
+    await check(`log: ${line}`, () => expect.poll(() => log.at(-1), wait).toBe(line));
     await check(`${move.to} root is shown`, () => expect(ui(rootHandle(move.to))).toBeVisible());
     const primary = decidePrimary(stage);
     await check(`${stage} shows ${primary ? 'one primary' : 'no primary'}`, async () => {
@@ -126,8 +146,23 @@ test('the stage walk visits every shipped stage by every key', async ({ page }, 
   stage = 'breed';
   visited.add('breed');
   await check('breed root is shown', () => expect(ui(rootHandle('breed'))).toBeVisible());
+  // The dog loads behind the first stage. An export started before it is there has nothing to export.
+  await check('the dog is on show', () => expect(ui('viewport.canvas')).toHaveAttribute('data-state', 'dog', { timeout: 60_000 }));
 
   for (const move of SHIPPED_MOVES) {
+    if (move.from !== 'boot' && keysForMove(move).length === 0) {
+      // The export job's own moves. A size of zero cannot be made, so that export fails whatever the dog is.
+      const size = ui('export.setup.size');
+      await reach('export.setup');
+      if (move.reason === 'exportFailed') await size.fill('0');
+      await reach(move.from);
+      await press(move, undefined);
+      if (move.reason === 'exportFailed') {
+        await reach('export.setup');
+        await size.fill('80');
+      }
+      continue;
+    }
     for (const handle of keysForMove(move)) {
       if (isDialog(move.from)) {
         // A dialog is left back to the stage it is over: get there, open it, then press Close.

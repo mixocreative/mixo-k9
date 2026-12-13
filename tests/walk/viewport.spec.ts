@@ -1,4 +1,4 @@
-// The 3D viewport in a real browser (src/render/): the stand-in dog loads and is drawn, a key floating over the
+// The 3D viewport in a real browser (src/render/): the first breed of breeds.json loads and is drawn, a key floating over the
 // view still takes its press, and a browser without WebGL gets words, never a blank view.
 // The stage walk covers the view with no dog; this file covers what the walk cannot see.
 import { expect, test } from '@playwright/test';
@@ -6,21 +6,23 @@ import { rootHandle, stepHandle } from '../../src/stages/handles';
 
 const canvas = '[data-ui="viewport.canvas"]';
 
-test('?dev=1 loads the stand-in dog and draws it', async ({ page }) => {
+test('the breed loads and is drawn', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
-  await page.goto('./?dev=1');
-  await expect(page.locator(canvas)).toHaveAttribute('data-state', 'dog');
+  await page.goto('./');
+  await expect(page.locator(canvas)).toHaveAttribute('data-state', 'dog', { timeout: 60_000 });
   await expect(page.locator('.viewport-note')).toHaveCount(0);
 
   // Drawn means some pixel of the canvas is not the transparent clear colour. Read from a copy: the WebGL
-  // buffer itself is cleared after each frame is shown.
+  // buffer itself is cleared after each frame is shown. The scene draws on demand, so a still dog has an
+  // empty buffer: the drag event asks for a frame, and the copy is taken in that same frame.
   const drawn = () => page.locator(canvas).evaluate((node) => {
     const source = node as HTMLCanvasElement;
     const copy = document.createElement('canvas');
     copy.width = 64;
     copy.height = 64;
     const context = copy.getContext('2d')!;
+    source.dispatchEvent(new PointerEvent('pointermove', { buttons: 1 }));
     return new Promise<boolean>((resolve) => requestAnimationFrame(() => {
       context.drawImage(source, 0, 0, 64, 64);
       resolve(context.getImageData(0, 0, 64, 64).data.some((value, i) => i % 4 === 3 && value > 0));
@@ -48,7 +50,8 @@ test('without WebGL the view says so', async ({ page }) => {
       },
     });
   });
-  await page.goto('./?dev=1');
-  await expect(page.locator(canvas)).toHaveAttribute('data-state', 'noWebgl');
+  await page.goto('./');
+  // The scene's chunk is over a megabyte and four browsers load it at once: give it the time the dog gets.
+  await expect(page.locator(canvas)).toHaveAttribute('data-state', 'noWebgl', { timeout: 60_000 });
   await expect(page.locator('.viewport-note')).toContainText('WebGL');
 });

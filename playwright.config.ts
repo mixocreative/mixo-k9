@@ -14,6 +14,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: 'list',
   timeout: 180_000,
+  // Four browsers load a megabyte of 3D engine and a real dog at once, on the one machine that runs the checks
+  // (D-CI-1). An assertion waits this long before it fails; a passing one returns as soon as it is true.
+  expect: { timeout: 20_000 },
   use: {
     baseURL: 'http://localhost:4173/mixo-k9/',
     // Trap: keys fade between states in .12s. Contrast must be measured on the settled colours, and base.css

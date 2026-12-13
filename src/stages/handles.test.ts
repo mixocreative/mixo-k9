@@ -13,8 +13,9 @@ test('every stage and mode but boot has one primary, and it is an allowed move',
   }
 });
 
-test('every move but the one from boot has a key', () => {
-  for (const move of MOVES) expect(keysForMove(move).length > 0, exitHandle(move)).toBe(move.from !== 'boot');
+test('every move a person makes has a key; boot and the export job move by themselves', () => {
+  const bySelf = (reason: string) => reason === 'exportDone' || reason === 'exportFailed';
+  for (const move of MOVES) expect(keysForMove(move).length > 0, exitHandle(move)).toBe(move.from !== 'boot' && !bySelf(move.reason));
 });
 
 test('from one stage, no key performs two moves (a dialog\'s Close aside: it returns to whatever is under it)', () => {

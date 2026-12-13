@@ -1,25 +1,44 @@
 // Draws the app's frame around the current stage: a one-row header (wordmark, steps, the primary key) and the 3D
 // viewport filling everything under it, with the stage's controls and the status chip floating over the viewport.
-// At Gate 0 every stage is a placeholder, so this one view draws them all from the registry.
+// A stage with controls of its own names its panel in PANELS below; the rest are still placeholders.
 // The layout (wide or narrow) is CSS only: src/ui/styles/shell.css. Trap: the parts are siblings on purpose, so
 // the CSS grid can move the step list from the header (wide) to the bottom dock (narrow) without new markup.
-import { useEffect } from 'react';
+import { useEffect, type ComponentType } from 'react';
 import { ViewportCanvas } from '../render/ViewportCanvas';
+import { useBreeds } from '../state/breedStore';
 import { useSession } from '../state/sessionStore';
+import { startApp } from '../state/startApp';
 import type { IconName } from '../ui/Icon';
 import { Key } from '../ui/Key';
 import { t } from '../ui/locale';
 import { PrimaryKey } from '../ui/PrimaryKey';
 import { Wordmark } from '../ui/Wordmark';
+import { BreedPanel } from './BreedPanel';
+import { ColourPanel } from './ColourPanel';
+import { ExportResultPanel } from './ExportResultPanel';
+import { ExportRunningPanel } from './ExportRunningPanel';
+import { ExportSetupPanel } from './ExportSetupPanel';
+import { FitPanel } from './FitPanel';
 import { goTo } from './goTo';
 import { decidePrimary, exitHandle, keysForMove, primaryHandle, rootHandle, stepHandle } from './handles';
-import { entryOf, isOpen, MOVES, STEP_ORDER, type Move } from './registry';
+import { PosePanel } from './PosePanel';
+import { entryOf, isOpen, MOVES, STEP_ORDER, type Move, type StageId } from './registry';
+import { SaveKey } from './SaveKey';
 import { StageDialog } from './StageDialog';
 
-/** The word on a way-out key: what the running job's stand-in keys do, else the title of where it leads. */
+/** The controls each built stage draws in the panel. A stage not listed shows the placeholder line. */
+const PANELS: Partial<Record<StageId, ComponentType>> = {
+  'breed': BreedPanel,
+  'fit': FitPanel,
+  'colour': ColourPanel,
+  'pose': PosePanel,
+  'export.setup': ExportSetupPanel,
+  'export.running': ExportRunningPanel,
+  'export.result': ExportResultPanel,
+};
+
+/** The word on a way-out key: Cancel for the running job, else the title of where it leads. */
 function exitLabel(move: Move): string {
-  if (move.reason === 'exportDone') return t('key.placeholderDone');
-  if (move.reason === 'exportFailed') return t('key.placeholderFailed');
   if (move.reason === 'cancel') return t('key.cancel');
   return t(entryOf(move.to).titleKey);
 }
@@ -34,10 +53,15 @@ export function Shell() {
   const dialog = useSession((session) => session.dialog);
   const openGates = useSession((session) => session.openGates);
 
-  // Boot has nothing to load before Gate B, so it moves straight on. The check keeps a second run of this
-  // effect (StrictMode in development) from asking for a move the registry would refuse.
+  const breedStatus = useBreeds((breeds) => breeds.status);
+  const autosaveFailed = useSession((session) => session.autosaveFailed);
+
+  // Boot moves straight on and the data loads behind the first stage: the breed list, the autosaved project,
+  // the dog (startApp runs once however often this effect does). The check keeps a second run of this effect
+  // (StrictMode in development) from asking for a move the registry would refuse.
   useEffect(() => {
     if (useSession.getState().stage === 'boot') goTo('breed', 'restore');
+    void startApp();
   }, []);
 
   const entry = entryOf(stage);
@@ -47,6 +71,9 @@ export function Shell() {
   const steps = entry.kind === 'stage' && stage !== 'boot' ? STEP_ORDER.filter((step) => isOpen(step, openGates)) : [];
   // Every other allowed move gets its own key, so no way out exists only in the table.
   const exits = MOVES.filter((move) => move.from === stage && isOpen(move.to, openGates) && keysForMove(move).includes(exitHandle(move)));
+  const Panel = PANELS[stage];
+  const working = entry.kind === 'job' || breedStatus === 'loading';
+  const statusKey = entry.kind === 'job' ? 'status.working' : breedStatus === 'loading' ? 'status.loadingDog' : breedStatus === 'failed' ? 'status.noDog' : 'status.ready';
 
   return (
     <div className="shell">
@@ -86,15 +113,19 @@ export function Shell() {
 
       <aside className="controls" data-ui={`${stage}.controls`} aria-label={t('shell.controls')}>
         <h1 className="title">{title}</h1>
-        <p className="controls-note">{t('placeholder.body')}</p>
-        {exits.map((move) => (
-          <Key key={exitHandle(move)} ui={exitHandle(move)} icon={exitIcon(move)} label={exitLabel(move)} onPress={() => goTo(move.to, move.reason)} />
-        ))}
+        {Panel ? <Panel /> : <p className="controls-note">{t('placeholder.body')}</p>}
+        <div className="controls-exits">
+          {entry.kind !== 'job' && <SaveKey />}
+          {exits.map((move) => (
+            <Key key={exitHandle(move)} ui={exitHandle(move)} icon={exitIcon(move)} label={exitLabel(move)} onPress={() => goTo(move.to, move.reason)} />
+          ))}
+        </div>
       </aside>
 
       <footer className="status" data-ui="shell.status">
-        <span className="led" data-state={entry.kind === 'job' ? 'pending' : 'ready'} />
-        <span>{t(entry.kind === 'job' ? 'status.working' : 'status.ready')}</span>
+        <span className="led" data-state={working ? 'pending' : breedStatus === 'failed' ? 'failed' : 'ready'} />
+        <span data-ui="shell.status.word">{t(statusKey)}</span>
+        {autosaveFailed && <span data-ui="shell.status.autosave">{t('status.autosaveFailed')}</span>}
         <span className="readout">
           <span className="label">{t('status.step')}</span>
           <span className="value">{title}</span>

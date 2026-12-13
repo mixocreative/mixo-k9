@@ -1,0 +1,106 @@
+// The editor end to end in a real browser (Gate B): the dog loads, a fit slider moves it, a pose is applied,
+// Export runs the worker and the result says Printable with a file to download; a project survives a reload
+// (autosave) and a save-and-open round trip.
+// The stage walk proves every key moves; this file proves the keys make a dog and a file.
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+const STL_HEADER_BYTES = 84;
+const STL_TRIANGLE_BYTES = 50;
+
+function editor(page: Page, touch: boolean) {
+  const ui = (handle: string) => page.locator(`[data-ui="${handle}"]`);
+  return {
+    ui,
+    press: (handle: string) => (touch ? ui(handle).tap() : ui(handle).click()),
+    async open() {
+      await page.goto('./');
+      await expect(ui('viewport.canvas')).toHaveAttribute('data-state', 'dog', { timeout: 60_000 });
+    },
+    /** Presses Export and waits for the result. Output: the label on screen, `printable` or `failed`. */
+    async exportDog() {
+      await this.press('shell.steps.export.setup');
+      await this.press('export.setup.primary');
+      await expect(ui('export.result.label')).toBeVisible({ timeout: 120_000 });
+      return ui('export.result.label').getAttribute('data-label');
+    },
+  };
+}
+
+test('a fitted, standing dog exports a Printable STL and downloads it', async ({ page }, testInfo) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  const app = editor(page, testInfo.project.use.hasTouch === true);
+  await app.open();
+
+  await app.press('shell.steps.fit');
+  const heightBefore = await app.ui('fit.shoulderHeight').innerText();
+  // Leg length, because it must move the shoulder height readout.
+  const slider = app.ui('fit.slider.fit.leg-length');
+  await slider.fill('1');
+  await expect(slider).toHaveValue('1');
+  await expect(app.ui('fit.shoulderHeight')).not.toHaveText(heightBefore);
+
+  await app.press('shell.steps.pose');
+  await app.press('pose.preset.stand');
+  await expect(app.ui('pose.preset.stand')).toHaveAttribute('aria-pressed', 'true');
+
+  expect(await app.exportDog()).toBe('printable');
+  await expect(app.ui('export.result.label')).toHaveText('Printable');
+  const [download] = await Promise.all([page.waitForEvent('download'), app.press('export.result.download')]);
+  expect(download.suggestedFilename()).toMatch(/\.stl$/);
+  // A binary STL says how many triangles it holds, and its size must agree: a whole file, not a stub.
+  const stl = readFileSync(await download.path());
+  const triangles = stl.readUInt32LE(STL_HEADER_BYTES - 4);
+  expect(triangles).toBeGreaterThan(1000);
+  expect(stl.byteLength).toBe(STL_HEADER_BYTES + triangles * STL_TRIANGLE_BYTES);
+  expect(pageErrors).toEqual([]);
+});
+
+// DECISIONS O-SELF, still open: sitting folds the skin into itself (thigh into belly, the knee and hock
+// creases) and nothing resolves that yet, so the file is not a solid and the label must say Failed.
+// This test pins the honest answer. When the resolve step ships (spec §07 step 6) it must change to
+// `printable` with a download, which is the Gate B pass condition (BUILD-PLAN P1).
+test('a sitting dog is Failed, with the reason, until O-SELF is resolved', async ({ page }, testInfo) => {
+  const app = editor(page, testInfo.project.use.hasTouch === true);
+  await app.open();
+  await app.press('shell.steps.pose');
+  await app.press('pose.preset.sit');
+
+  expect(await app.exportDog()).toBe('failed');
+  await expect(app.ui('export.result.label')).toHaveText('Failed');
+  await expect(app.ui('export.result.reasons')).toContainText('passes through itself');
+  await expect(app.ui('export.result.download')).toHaveCount(0);
+});
+
+test('a project survives a reload, and a saved file opens again', async ({ page }, testInfo) => {
+  const app = editor(page, testInfo.project.use.hasTouch === true);
+  await app.open();
+  await app.press('shell.steps.fit');
+  const slider = page.locator('[data-ui^="fit.slider."]').first();
+  await slider.fill('-0.6');
+
+  // Autosave: the same dog after a reload.
+  await app.open();
+  await app.press('shell.steps.fit');
+  await expect(slider).toHaveValue('-0.6');
+
+  // Save, start a new dog, open the saved file: the value is back.
+  const [download] = await Promise.all([page.waitForEvent('download'), app.press('shell.save')]);
+  const saved = await download.path();
+  expect(JSON.parse(readFileSync(saved, 'utf8')).fit.proportions).toEqual(expect.objectContaining({ [(await slider.getAttribute('data-ui'))!.replace('fit.slider.', '')]: -0.6 }));
+  await app.press('fit.go.project.open');
+  await app.press('project.open.new');
+  await expect(slider).toHaveValue('0');
+  await app.press('fit.go.project.open');
+  await app.ui('project.open.file').setInputFiles(saved);
+  await expect(app.ui('project.open.root')).toHaveCount(0);
+  await expect(slider).toHaveValue('-0.6');
+
+  // A file that is not a project changes nothing and says so.
+  await app.press('fit.go.project.open');
+  await app.ui('project.open.file').setInputFiles({ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"hello": 1}') });
+  await expect(app.ui('project.open.error')).toBeVisible();
+  await app.press('project.open.close');
+  await expect(slider).toHaveValue('-0.6');
+});

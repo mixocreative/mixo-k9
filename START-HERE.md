@@ -2,9 +2,11 @@
 
 **What this is:** mixoK9, a browser editor where a person makes their own dog and exports it for 3D printing.
 Contracts are in [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md) (§NN), build order in
-[BUILD-PLAN.md](BUILD-PLAN.md), reasons in [DECISIONS.md](DECISIONS.md). The code is at **Gate 0**: an empty app
-that passes its guards, plus the pure export engine (`src/engine/export/`) with tests and no caller yet.
-Results: [calibration/gate-0-report.md](calibration/gate-0-report.md). Large files and their next cut:
+[BUILD-PLAN.md](BUILD-PLAN.md), reasons in [DECISIONS.md](DECISIONS.md). The code is **part of the way into Gate B**:
+the first usable editor for one breed. A breed loads from `breeds/breeds.json`; Fit, Colour, Pose and Export
+work; Export runs in a worker and says Printable or Failed; a project saves, opens and autosaves. What Gate B
+still lacks is under "The editor: assumptions and debt" below; the largest is that **only a standing dog exports
+Printable** (DECISIONS O-SELF). Gate 0 results: [calibration/gate-0-report.md](calibration/gate-0-report.md). Large files and their next cut:
 [SIZE-DEBT.md](SIZE-DEBT.md).
 
 ## Run it
@@ -29,7 +31,8 @@ npm run walk       # browser tests on the built site (run `npm run build` first)
 `vite preview` and runs `tests/walk/` in four projects: Chromium and WebKit, each at 1280×800 and at 390×844 as a
 touch phone. The stage walk presses every key of every shipped stage and counts its checks against
 `tests/stage-walk.count.json`; if you add or remove a stage or key, the count changes and you update that file
-in the same commit.
+in the same commit. `tests/walk/editor.spec.ts` is the editor end to end: fit, pose, a real export, the download,
+save, reload and open.
 
 `npm run guard` ends with `commits-check`, which builds every commit not yet on `origin/main` in a scratch
 worktree: slow before a push of many commits, instant after it.
@@ -69,9 +72,11 @@ current stage id and every `data-ui` name on screen.
 | `project.open`, `project.recover`, `diagnostics` | dialogs | over the current stage |
 | `dev.assetPreview` | stage | development builds only |
 
-At Gate 0 every stage is a placeholder drawn by `src/stages/Shell.tsx`. The 3D viewport under them is real
-(`src/render/`): open the app with `?dev=1` (or run the dev server) to see the stand-in model in it; without the
-flag a production page shows an empty studio and the placeholder words.
+`src/stages/Shell.tsx` draws the frame and, in the controls panel, the stage's own panel
+(`src/stages/<Name>Panel.tsx`, listed in `Shell.tsx`'s `PANELS`). Built: `breed`, `fit`, `colour`, `pose`,
+`export.setup`, `export.running`, `export.result` and the `project.open` dialog. Still placeholders: `collar`,
+`face`, the three modes, `project.recover`, `diagnostics`. The 3D viewport under them (`src/render/`) shows the
+first breed of `breeds/breeds.json` as soon as it has loaded.
 
 ## Module map
 
@@ -79,13 +84,18 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 
 | Folder | Holds | Read first |
 | --- | --- | --- |
-| `src/engine/` | pure code, no React, no Babylon | `limits.ts` (every tolerance and limit) |
-| `src/engine/export/` | scale, STL and 3MF writers, the solid checks, the label | `README.md`, then `validateGeometry.ts` |
-| `src/assets/` | hash and schema checks | `validateSchema.ts` |
-| `src/catalogue/` | loading content | `loadCatalogue.ts` |
-| `src/state/` | stores | `sessionStore.ts` |
+| `src/engine/` | pure code, no React, no Babylon: `resolveDogState.ts` (fit + pose → vertices, the one path preview and export share), `evaluateGeometry.ts` (morphs, skinning), `math3d.ts` | `resolveDogState.ts`, then `limits.ts` (every tolerance and limit) |
+| `src/engine/pose/` | `composePose` (pose document → bone turns), `solveSkeleton` (turns → joint matrices), `rigControls` (the four sliders) | `solveSkeleton.ts` (the frame a turn is written in) |
+| `src/engine/fit/` | `applyFit` (slider list from shape keys, values → morph weights), `measureShoulderHeight` | `applyFit.ts` |
+| `src/engine/colour/` | `mixCoatColour` (base colour, lightness, lighter belly → vertex colours) | `mixCoatColour.ts` |
+| `src/engine/export/` | scale, STL and 3MF writers, the solid checks, the label, and `runExportPipeline` that runs them in order | `README.md`, then `runExportPipeline.ts` |
+| `src/contracts/` | the types that cross a boundary: `MeshData`, `ExportSnapshot`, the worker protocol (spec §08A) | `exportProtocol.ts` |
+| `src/assets/` | `loadBreedPackage` (index, manifest and files, each hash-checked), `readBreedMesh` (GLB → `MeshData`), schema checks | `loadBreedPackage.ts` |
+| `src/catalogue/` | loading content; `shippedCatalogue.ts` is the catalogue bundled with the build | `loadCatalogue.ts` |
+| `src/state/` | stores and what runs on them: `projectStore` (the dog, changed only by its commands), `breedStore`, `sessionStore`, `exportJob`, `projectFile`, `autosave`, `startApp` | `projectStore.ts` |
+| `src/worker/` | `exportWorker.ts`: one export job off the page's thread | `exportWorker.ts` |
 | `src/stages/` | stages, moves, the shell | `README.md`, then `registry.ts` |
-| `src/render/` | the Babylon side: the 3D viewport | `README.md`, then `renderScene.ts` |
+| `src/render/` | the Babylon side: the 3D viewport, and `syncDog.ts` that keeps it the same as the project | `README.md`, then `renderScene.ts` |
 | `src/ui/` | shared components, words, styles | `locale.ts`, `styles/index.css` |
 | `schemas/`, `tests/fixtures/` | JSON schemas and one valid fixture each | |
 | `catalogue/`, `breeds/` | content as data | their `README.md` |
@@ -94,8 +104,12 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | `tools/` | generators (catalogue index, wordmark), deploy, and `tools/k9/`, the breed packager | `README.md` |
 | `vendor/` | pinned copies from the skills | `README.md` |
 
-Not there yet: `src/contracts/`, `src/worker/`, `goldens/`, and the `check` and `release` commands of `tools/k9/`
-(Gates A to B).
+Not there yet: `goldens/`, and the `check` and `release` commands of `tools/k9/` (Gates A to B).
+
+**How a change reaches the screen and the file.** A panel calls a command of `projectStore` (`setFit`,
+`applyPreset`, `setControl`, `setBaseColour`, `setExportSettings`). `src/render/syncDog.ts` hears the store,
+calls `resolveDogState` on the preview mesh and hands the result to the scene. Export freezes the same project
+into an `ExportSnapshot`; the worker calls `resolveDogState` on the detail mesh. One function, two meshes (R17).
 
 ## Glossary
 
@@ -127,17 +141,29 @@ One word per thing, the same on screen, in code and in docs. Engine words never 
 | role | CSS variables in `palette.css` | a colour by its meaning (`--primary`, `--signal`) |
 | module (on screen) | `.module` | a plate with the ink edge. A code module is a file |
 | guard, `.bad` fixture | `tests/guards/` | a rule that fails the build; the broken example that proves it can fail |
+| fit slider | `FitControl`, `listFitControls` | a pair of shape keys, `<id>.min` and `<id>.max`, driven by one value from −1 to 1 |
+| pose (preset) | a `pose` catalogue item; `applyPreset` | a body position (Stand, Sit…): one turn per bone, copied into the project when pressed |
+| pose slider | a control of `RIG_CONTROLS`; `setControl` | Head turn, Tail, Ears, Jaw: turns a few bones on top of the preset |
+| bone turn | `fkDelta`, `PoseDeltas` | a bone's rotation from rest, written in the model's axes (X across, Y up, Z forward), not the bone's own |
+| lift | `liftM` | how far the posed dog is moved up or down so its lowest point rests on the floor |
+| preview mesh / detail mesh | `preview.glb` / `detail.glb`, both read into `MeshData` | the light copy on screen / the full mesh that is exported |
+| snapshot | `ExportSnapshot` | the project frozen at the moment Export is pressed, as the worker gets it |
+| project | `Project`, `projectStore`; the file is `writeProjectFile` | every choice about one dog; never its geometry |
 
 ## State map
 
-At Gate 0 one store exists. The full table of who owns what (project, history, preferences, camera, packages,
-export job) is spec §11 "State ownership"; add a row here when the store is built.
+The stores that exist. The full table of who will own what (history, preferences) is spec §11 "State
+ownership"; add a row here when a store is built.
 
 | State | Owner | Persists | Resets |
 | --- | --- | --- | --- |
 | current stage, open dialog | `sessionStore`, written only by `goTo` | no | page load |
 | move log | `sessionStore` | no | page load; keeps the last `MOVE_LOG_MAX` |
-| open gates | `sessionStore` | no | page load (Gate B: on breed switch) |
+| open gates | `sessionStore` | no | page load (nothing opens `proceduralCoat` yet: no breed has such a coat) |
+| breed and its revisions, fit, colour, pose, export settings | `projectStore`, written only by its commands | the project file (Save); autosave in `localStorage` (`mixok9-autosave-v1`) after every change | New, Open |
+| the breed list, the loaded package, its preview mesh | `breedStore` | no (the browser's HTTP cache keeps the files) | page load; replaced when another breed loads |
+| export job: phase, progress, the last result and its file | `exportJob` | no | the next export; Cancel drops the job and keeps the last result |
+| "autosave failed" notice | `sessionStore.autosaveFailed` | no | the next autosave that succeeds |
 | camera view, the dog on show | the `Viewport` of `src/render/renderScene.ts`, outside React | no | page load; not by a stage move |
 
 ## Recipes
@@ -161,7 +187,8 @@ Each names every file the change touches. Finish with the "Before every push" li
 2. `src/ui/locale.ts`: its word.
 3. If it moves to another stage, it is a move: `buildMoves` in `registry.ts`; `handles.ts` then names its key
    and `Shell.tsx` draws it with no further change.
-4. If it changes the dog (Gate B on): a command in `src/state/` (spec §08A), never a direct store write.
+4. If it changes the dog: a command in `src/state/projectStore.ts` (spec §08A), never a direct store write.
+   If the choice must survive Save, also `src/state/projectFile.ts` (both directions) and its test.
 5. `tests/stage-walk.count.json` if the walk now presses one more key.
 
 **Add a string**
@@ -179,7 +206,15 @@ Each names every file the change touches. Finish with the "Before every push" li
 For the test breed: edit `breeds/_fixture/<rev12>/manifest.json`, then rename the folder to the first 12 hex
 characters of the file's sha256 (`tests/unit/catalogue-extension.test.ts` prints the mismatch).
 
-**Add a catalogue item:** one file, `catalogue/<kind folder>/<id>/<version>.json` (`catalogue/README.md`).
+**Add a catalogue item:** one file, `catalogue/<kind folder>/<id>/<version>.json` (`catalogue/README.md`). A
+pose or a coat colour appears in its step with no code change; `npm test` evaluates every pose on every breed.
+
+**Add a fit slider:** nothing in `src/`. Package a breed whose GLB has the shape keys `fit.<name>.min` and
+`fit.<name>.max` (`listFitControls` finds the pair); add its word to `src/ui/locale.ts` as
+`fitControl.fit.<name>`, or the slider shows its id.
+
+**Add a pose slider:** `src/engine/pose/rigControls.ts` (the bones, the axis, the full turn), its word in
+`src/ui/locale.ts` as `control.<id>`, a case in `src/engine/pose/pose.test.ts`.
 
 **Add a schema:** `schemas/<name>.schema.json` and one valid `tests/fixtures/<name>/ok.json`.
 
@@ -196,18 +231,63 @@ characters of the file's sha256 (`tests/unit/catalogue-extension.test.ts` prints
   has the cause and the wrapper that prevents it). The fix belongs in the human-code skill; then re-pin.
 - `validateSchema.ts` uses ajv's runtime compile, which a strict Content-Security-Policy blocks. Next step:
   ajv standalone validators, when the site first sets a CSP.
-- The narrow layout's sheet is a fixed half height; it should drag to full (spec §04A). Next step: with the
-  first stage whose controls do not fit, at Gate B.
+- The narrow layout's sheet is as tall as its rows, up to `--sheet-max` of the screen, and scrolls; it should
+  drag taller (spec §04A). Next step: when a step's controls need more than a scroll.
 - The wordmark's aspect ratio is written twice (the SVG's viewBox and `shell.css`). Nothing checks they match.
 - Fonts ship as woff2 with a woff fallback that no target browser needs. Next step: drop the woff copies if the
   size ever matters.
 - The stage walk takes about half a minute per browser and grows with the square of the step count.
   Next step if it passes two minutes: walk each step-to-step move once instead of from every step.
 
+## The editor: assumptions and debt
+
+The first wiring of Gate B. Each is a choice to confirm or change, or a piece not built, with its next step.
+
+1. **Only a standing dog exports Printable (DECISIONS O-SELF, open).** Sit, Lie down and Play bow fold the skin
+   into itself (thigh into belly, the knee, hock and elbow creases); the export detects it and says Failed with
+   the reason. Nothing resolves it: spec §07 step 6 is not built. `tests/walk/editor.spec.ts` pins the Failed
+   answer and must flip to Printable when the resolve ships (BUILD-PLAN P1's pass condition).
+2. **The draft Labrador's Build slider also fails the solid check** at −1 and from about +0.5 (the shape key
+   pushes skin through skin at rest). That is the asset's to fix (spec §04B: "ranges are authored so every fit
+   corner passes"); no test covers fit corners yet. Leg, body and muzzle length pass across their range.
+3. **A bone turn is written in model axes at rest** (`solveSkeleton.ts`), so one preset means the same on every
+   breed whatever roll its bones have. The spec says "rest-relative quaternion delta" without naming the frame.
+   Presets are bone turns, not the spec's portable intent (contacts, IK): a short-legged breed sits with the
+   Labrador's angles.
+4. **Paw contact is one number**: the posed dog is moved up or down until its lowest vertex is on the floor
+   (`resolveDogState.ts`). No IK, no per-paw contact, no pelvis solve.
+5. **Fit moves skin, not joints.** Packages carry no per-morph joint offsets, so inverse binds are not
+   recomputed (spec §04B `applyFit`): a long-legged dog bends at the authored knee. Shoulder height is
+   measured on the skin and shown; the shoulder-height control is not built.
+6. **The belly is read from brightness**: packages ship no `belly` region mask, so `mixCoatColour.ts` takes
+   the vertices brighter than the coat as belly and the darker ones as fixed features. Colour is per vertex
+   (the package has no UVs or textures yet); markings, region colours and paint are not built.
+7. **The pose sliders' table lives in code** (`rigControls.ts`) and the two look numbers in `limits.ts`; the
+   spec puts them in `rig-<ver>.json` and `look-<ver>.json`, which are still vocabulary stubs.
+8. **The print profile changes nothing in the file yet.** It is chosen, saved and shown; no profile warning
+   exists, FDM detail is not reduced, and Full colour exports the shape only (the Export step says so).
+   No coat, collar, base, hollowing or union: one body, one solid.
+9. **3MF is not re-imported**: it is written from the welded mesh the STL check passed (no 3MF reader).
+   Manifold is not used by the export (`checkManifoldStatus.ts` stays a Node-only second opinion), so there is
+   no WASM path to set in the browser yet.
+10. **Autosave is `localStorage`, one slot, restored without asking** (spec §08: IndexedDB by project id, a
+    Restore or Discard dialog). "Start a new dog" in the Open dialog is the discard. `decideProjectLoad` is not
+    built: an opened project goes onto the breed's live revision with no notice, and only a missing breed id is
+    refused. No undo (R14). The page always starts on the Breed step.
+11. **The detail mesh is fetched for every export** and hash-checked; the browser's HTTP cache answers after the
+    first. Cache Storage by `assetRevision` (spec §01) is not built. No memory guard before the heavy steps.
+12. **The catalogue is bundled, breeds are fetched.** Items are a few hundred bytes; `vite.config.ts` copies
+    `breeds/` into `dist/` and serves it on the dev server.
+13. **The first load grew** to about 470 kB (140 kB gzipped): ajv and the GLB reader arrive with the shell.
+    Next step: load `breedStore`'s reader on demand, and ajv standalone validators (also the CSP item above).
+14. **Presets are listed in catalogue order** (by id, so Lie down comes before Stand); the schema has no order
+    field. **The default print size is a body height of 80 mm**, standing in for O-SIZE's "80 mm shoulder height".
+15. **On a phone the dog is drawn in the part of the view the sheet leaves free** (`setCoveredBottom`); the
+    canvas itself still fills everything under the header.
+
 ## Export engine: assumptions and debt
 
-Built ahead of Gate A's fixtures (`src/engine/export/`, tests only; nothing in the app calls it yet). Each is a
-choice to confirm or change.
+Built ahead of Gate A's fixtures (`src/engine/export/`). Each is a choice to confirm or change.
 
 1. **Height is Y, length is Z, width is X** (`scale.ts`), from the glTF frame of spec §03: up +Y, forward +Z.
    The spec names the three dimensions but not their axes.
@@ -218,9 +298,10 @@ choice to confirm or change.
    the hollowing step (DECISIONS O-OBJECT) must settle that.
 4. **Self-intersection is counted now** (BUILD-PLAN puts it at Gate B) with two shortcuts written in
    `countSelfIntersections.ts`: triangles that share a vertex are skipped, and the search sweeps one axis. A
-   sphere of 300 000 triangles validates in about 3 s on this machine; a real dog is unmeasured.
+   sphere of 300 000 triangles validates in about 3 s on this machine; the draft Labrador (112 000 triangles)
+   evaluates and validates in about 1 s in Node.
 5. **Manifold is a second opinion, not the label** (`checkManifoldStatus.ts`): it is async and says nothing
-   about self-intersection or part count. It runs in Node; the browser worker still needs the WASM path set.
+   about self-intersection or part count. It runs in Node only; the export worker does not call it.
 6. **Not checked outside the tests:** no STL or 3MF from this code has been opened in a slicer (that is P0's
    other half), and there is no 3MF reader, so only STL is re-imported.
 7. **A malformed mesh throws** (`RangeError`: an index past the last vertex, a cut STL) rather than Failing:
@@ -331,10 +412,9 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
     "first run".
 12. **Dialogs open over any stage or mode except `boot`, and not over the running export.** With no header
     menu yet, their doors are placeholder keys in each stage's controls.
-13. **Not built, because they are features of later gates:** the header's New, Open, Save and language menu;
-    the "Print with" readout; view keys; dragging the narrow sheet to full height; `restore` and `capability`
-    moves. `export.running` has two stand-in keys for "export finishes" and "export fails" until a worker
-    exists.
+13. **Not built, because they are features of later gates:** the header's New, Open, Save and language menu
+    (Save is a key in every stage's controls; Open and New are in the `project.open` dialog); the "Print with"
+    readout; view keys; dragging the narrow sheet taller; `restore` and `capability` moves.
 14. **English only, and no language detection yet.** `src/ui/locale.ts` has the three-language structure
     (`t(key, locale)` falls back to English) and re-exports the skill's rule, but nothing calls `loadLocale`
     until the language menu and the zh-Hant and ja catalogs ship: `<html lang>` stays `en`.
@@ -346,8 +426,8 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
 17. **`breeds/_fixture/` is a manifest only** (no mesh until Gate A2 has an exporter) and **is not listed in
     `breeds/breeds.json`**; tests reach the fixture by path. The one listed breed is `labrador-placeholder`, a
     scripted draft sculpt, not approved (`breeds/README.md`).
-18. **`loadCatalogue` is not wired to the browser yet**: no stage lists content at Gate 0, so only tests call
-    it. It takes the index and a reader, so Gate B adds the fetch without changing it.
+18. **`loadCatalogue` takes the index and a reader**, so the browser's bundled catalogue
+    (`src/catalogue/shippedCatalogue.ts`) and the tests' files on disk go through the same checks.
 19. **The walk's count must match exactly**, not only "not drop": a higher count also fails, with a message
     saying to update `tests/stage-walk.count.json`. Presses made only to get to a stage are counted too.
 20. **The narrow size runs as a touch phone** (`hasTouch`, `isMobile`), so `(pointer: coarse)` matches and the
