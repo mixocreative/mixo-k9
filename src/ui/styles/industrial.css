@@ -48,6 +48,7 @@
 }
 :root[data-ui-style='industrial'] .led[data-state='ready'] { background: var(--success); }
 :root[data-ui-style='industrial'] .led[data-state='pending'] { background: var(--warning); }
+:root[data-ui-style='industrial'] .led[data-state='failed'] { background: var(--signal); }
 
 /* ---- Readouts: small number-face lines, label muted, value ink, in the screen's language. ---- */
 :root[data-ui-style='industrial'] .readout {

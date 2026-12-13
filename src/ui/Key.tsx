@@ -11,13 +11,15 @@ export interface KeyProps {
   onPress?: () => void;
   /** The item the person is on (a step in the step list). */
   current?: boolean;
+  /** A choice among several (a preset, a profile): true for the chosen one, false for the others. */
+  pressed?: boolean;
   className?: string;
 }
 
-export function Key({ ui, icon, label, onPress, current, className }: KeyProps) {
+export function Key({ ui, icon, label, onPress, current, pressed, className }: KeyProps) {
   const classes = [className, current && 'active'].filter(Boolean).join(' ') || undefined;
   return (
-    <button type="button" data-ui={ui} className={classes} aria-current={current ? 'step' : undefined} onClick={onPress}>
+    <button type="button" data-ui={ui} className={classes} aria-current={current ? 'step' : undefined} aria-pressed={pressed} onClick={onPress}>
       <Icon name={icon} />
       <span>{label}</span>
     </button>

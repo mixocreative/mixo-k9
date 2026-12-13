@@ -1,5 +1,5 @@
 /* The app's one stylesheet entry. THE ORDER IS THE CONTRACT (spec §04A, skill "New app"):
- *   fonts -> tokens -> palette -> base -> shell (k9 layout) -> industrial -> touch.
+ *   fonts -> tokens -> palette -> base -> shell (k9 layout) -> controls (k9 stage rows) -> industrial -> touch.
  * Later files win at equal specificity: industrial re-values what base draws, touch re-sizes last.
  * tokens.css and base.css are copies pinned by vendor/skill-pins.json; never edit them.
  * Fonts are the bundled Latin faces (licences in public/licences/); nothing loads from the network at runtime.
@@ -14,5 +14,6 @@
 @import './palette.css';
 @import './base.css';
 @import './shell.css';
+@import './controls.css';
 @import './industrial.css';
 @import './touch.css';

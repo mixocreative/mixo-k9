@@ -3,6 +3,6 @@
 // one-primary guard fails on a second of either. A stage that needs a main action changes decidePrimary.
 import { Key, type KeyProps } from './Key';
 
-export function PrimaryKey(props: Omit<KeyProps, 'className' | 'current'>) {
+export function PrimaryKey(props: Omit<KeyProps, 'className' | 'current' | 'pressed'>) {
   return <Key {...props} className="primary" />;
 }

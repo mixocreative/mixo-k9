@@ -21,6 +21,7 @@
    stage's controls float top-left as a narrow panel; the status chip sits bottom-left. ---- */
 .shell {
   --float-gap: var(--pad);
+  --sheet-max: 38dvh; /* narrow only: the most of the screen the controls sheet may cover */
   display: grid;
   height: 100dvh;
   /* Column 1 is the wordmark's width: the wordmark sits inside the header band, so the grid cannot measure it.
@@ -65,7 +66,7 @@
   overflow: auto; background: var(--paper); border: 1px solid var(--line);
 }
 .controls .title { font-size: 18px; margin: 0; }
-.controls-note { margin: 0 0 var(--gap); color: var(--muted); font-size: var(--small-size); }
+.controls-note { margin: 0; color: var(--muted); font-size: var(--small-size); }
 
 .status {
   grid-row: 2; grid-column: 1 / -1; justify-self: start; align-self: end; z-index: 1;
@@ -79,8 +80,7 @@
    a dock at the bottom holds the stage's keys in one scrolling row and the steps in another. The status chip
    floats top-left of the view. Two thin rows keep the dog on most of the screen.
    Trap: the two conditions are joined by a comma on purpose. A wide tablet with a coarse pointer is narrow.
-   shortcut: the stage's choices are one scrolling row; Gate B makes the dock a sheet that drags taller when a
-   stage has more than one row of choices. */
+   The steps are one scrolling row; the stage's controls are a sheet above it (below). */
 @media (max-width: 899px), (pointer: coarse) {
   .shell {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -90,14 +90,15 @@
   .viewport { grid-row: 2 / -1; }
   .controls, .steps {
     grid-column: 1 / -1; z-index: 1;
-    flex-direction: row; align-items: center; overflow-x: auto; scrollbar-width: none;
-    width: auto; max-height: none; margin: 0; padding: 6px var(--pad) 9px;
+    width: auto; margin: 0; padding: 6px var(--pad) 9px;
     background: color-mix(in srgb, var(--paper) 92%, transparent);
   }
-  .controls { grid-row: 3; justify-self: stretch; border-top: 1px solid var(--line); }
-  .steps { grid-row: 4; padding-top: 0; padding-bottom: calc(9px + env(safe-area-inset-bottom)); }
-  .controls button, .steps button { flex: none; }
-  .controls .title, .controls-note { display: none; }
+  /* The stage's controls are a sheet over the bottom of the view: as tall as its rows, never more than
+     --sheet-max of the screen, scrolling inside. debt: it does not drag taller (spec §04A). */
+  .controls { grid-row: 3; justify-self: stretch; max-height: var(--sheet-max); overflow-y: auto; border: 0; border-top: 1px solid var(--line); }
+  .steps { grid-row: 4; flex-direction: row; align-items: center; overflow-x: auto; scrollbar-width: none; padding-top: 0; padding-bottom: calc(9px + env(safe-area-inset-bottom)); }
+  .controls-exits button, .steps button { flex: none; }
+  .controls .title { display: none; }
   .status { align-self: start; margin: var(--float-gap); }
 }
 

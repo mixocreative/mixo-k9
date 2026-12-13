@@ -6,4 +6,7 @@
   :root { --row: 44px; --header-h: 52px; }
   button { min-width: 44px; }
   summary { min-height: 44px; }
+  /* Sliders, swatches and the tick box are pressed with a thumb too. */
+  .slider, .check { min-height: 44px; }
+  button.swatch { width: 44px; height: 44px; }
 }
