@@ -68,7 +68,7 @@ All requirements live in this table, and all ship at launch (D-SCOPE-2); section
 | R17 | Preview and export evaluate the same geometry; the plain-TypeScript evaluator is the reference. | §01 | T07 |
 | R18 | The UI follows mixo-app-style; the code follows human-code. | §04A, §11 | T09 |
 | R19 | Three print profiles — resin, FDM, full-colour Mimaki — each with its own minimums, detail and formats. | §07 | T10 |
-| R20 | Eight launch breeds as shape archetypes, plus fit controls so a mixed-breed dog starts from its nearest breed. | §04B | T11 |
+| R20 | About 22 base breeds as shape archetypes (O-BREEDS), plus fit controls and swappable ear and tail parts, so a mixed-breed dog is built from its nearest base (D-PARTS-1). | §04B | T11 |
 | R21 | Colour in optional layers: base colour with lighter belly, markings preset, region colours, painted patches, eye and nose colour. | §04B | T10, T11 |
 | R22 | Collars none, flat, rolled with colour and an optional tag; they fit the neck and follow the pose. | §04B | T12 |
 | R23 | Guided flow: every step has a default, and every default dog exports Printable with no profile warnings at the qualified size (DECISIONS O-SIZE) on every profile. Finer controls sit under More. | §04A | T09, T11 |
@@ -108,6 +108,7 @@ The product grows by adding content, so content is data in its own files, and ea
 | --- | --- | --- | --- |
 | Breed | its package `breeds/<id>/<rev12>/` + its `breeds.json` entry | releasing a package (ASSET-PIPELINE) | code, other breeds |
 | Breed variant (another coat, a show cut) | its own package id with `variantOf: <id>` | releasing a package | the breed it varies |
+| Ear or tail part (D-PARTS-1) | `catalogue/ears/<id>/<version>.json` + its solid `catalogue/ears/<id>/<version>.glb` (tails likewise) | two files | code, breeds |
 | Pose, tail, ear or expression preset | `catalogue/poses/<id>/<version>.json` | one file | code, breeds |
 | Coat colour swatch | `catalogue/colours/<id>/<version>.json` | one file | code, breeds |
 | Markings preset | `catalogue/markings/<id>/<version>.json` (slots and region → slot table) | one file | code, breeds |
@@ -270,13 +271,14 @@ R20–R23. Each step is one obvious choice with a good default; finer control is
 
 ### Breeds and fit
 
-- **Launch set:** eight breeds chosen as shape archetypes — Labrador, Golden Retriever, Dachshund, Pug, Chihuahua, Shiba Inu, Toy Poodle, Pomeranian (DECISIONS O-BREEDS). The set grows by releasing packages, never by code changes.
+- **Launch set:** about 22 base breeds chosen as shape archetypes, so every major silhouette has a base (DECISIONS O-BREEDS). The set grows by releasing packages, never by code changes.
+- **Ear and tail parts (D-PARTS-1).** Ears (erect, drop, rose, button, …) and tails (saber, curled, plume, bob, …) are catalogue parts usable on **any** breed, not shapes locked to one: about half of owners have a mixed breed, and a part swap turns one sculpted body into many believable mixes. A part is a closed solid authored once in a neutral pose, attached to the ear or tail chain every breed has (D-RIG-2) at the chain's root, scaled by that chain's fitted length, skinned to that chain's bones, and unioned into the export solid like the collar (§07). Each breed lists its default ear and tail; the breed's own sculpted ear or tail is hidden by a mask region when a part replaces it.
 - **Coat silhouette is part of the sculpt** for long and curly breeds (D-COATSHAPE-2).
 - **Mixed breed:** the breed list filters by size class, ear type and coat length, read from each manifest's `traits`; the user picks the closest and goes to Fit.
-- **Fit controls:** Build (slim ↔ stocky), Leg length, Muzzle length; Ear shape and Tail shape (the breed's supported shapes); Shoulder height under More.
+- **Fit controls:** Build (slim ↔ stocky, chest and muscle), Body length (normal ↔ long), Leg length, Muzzle length (flat ↔ long); Ear part and Tail part (any catalogue part, breed default first); Shoulder height under More.
 - **How fit works (`applyFit`).** A proportion value v ∈ [−1, 1] sets two morph weights, `max(0, −v)` on the control's "min" morph and `max(0, v)` on its "max" morph. The fitted rest joint positions are the authored positions plus the same weights times each morph's authored joint offsets (linear). Inverse bind matrices are recomputed from the fitted joints, once per committed change. Contact lengths, landmarks and attachment frames are recomputed from the fitted rest. Ear and tail shapes are the same mechanism with weight 0 or 1. Trap: moving rest joints without recomputing inverse binds deforms the mesh twice; with them, the joints move and no vertex does.
 - **Shoulder height** is a uniform scale of the fitted dog, shown in cm. Its default is the breed's authored shoulder height; its range is in the manifest. On a breed switch a value the user set is kept and clamped to the new breed's range, with a notice; an unset value takes the new breed's default. It changes life size and 1:N exports only; target-size exports are unaffected.
-- **Breed switch:** proportion values and region colours carry over; an unsupported ear or tail shape falls back to the breed default with a notice. Fixed topology guarantees regions and collar stay attached; ranges are authored so every fit corner passes (§09).
+- **Breed switch:** proportion values and region colours carry over; ear and tail parts carry over (they fit every breed). Fixed topology guarantees regions and collar stay attached; ranges are authored so every fit corner passes (§09).
 - **Reference photo:** session-only, beside the viewport; never saved in the project, autosave or diagnostic bundle.
 
 ### Colour
@@ -440,7 +442,7 @@ The asset repo owns `k9 build` (Blender export only). The site repo owns everyth
 | `landmarks` | id → metres | from `landmarks.json`, the independent source the validator also checks against |
 | `boneMap`, `capabilities`, `jointLimits` | | |
 | `fit` | control id → min/max morph names and joint offsets | |
-| `shapes` | ear and tail shape ids supported | |
+| `shapes` | default ear and tail part ids, and the mask regions that hide the breed's own ear and tail when a part replaces them | |
 | `shoulderHeightM` | default, min, max | |
 | `traits` | size class, ear type, coat length | the mixed-breed filter |
 | `coatColours`, `lighterBellyDefault` | sRGB hex list, bool | |
@@ -505,7 +507,7 @@ Values are illustrative, not anatomy.
 | --- | --- |
 | `schemaVersion`, `projectId`, `appVersion` | |
 | `breed` | id, plus the `assetRevision`, `topologyRevision`, `rigVersion` and `lookVersion` it was saved against |
-| `fit` | proportion values, ear and tail shape ids, shoulder height if set |
+| `fit` | proportion values, ear and tail part `id@version`, shoulder height if set |
 | `colour` | base colour and lightness, lighter belly, markings preset id@version with slot colours, pattern seed and version, region colours by region id and side, eye and nose colours, all sRGB hex; paint dabs per breed id with that breed's `topologyRevision`, inactive breeds included |
 | `coat` | type, generator version, parameters and seed, where the breed has a procedural coat |
 | `collar` | type id@version, position, colours, tag shape and text |

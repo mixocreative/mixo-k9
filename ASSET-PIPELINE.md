@@ -24,7 +24,7 @@ The editor's fit, colour and collar steps (spec §04B) work on every breed only 
 
 - **The full rig** (D-RIG-2): every bone in `rig-1.0.0.json`, including jaw, tongue chain, eyes and eyelids, and the mouth interior, teeth and tongue as closed solids, even before the features that use them are switched on.
 - **Fit controls** from `look-<ver>.json`: a min and a max morph per proportion control, each with its fitted rest-joint offsets. The validator checks each fitted joint against its landmark on the morphed mesh at every fit corner.
-- **Ear and tail shapes** the breed supports, authored the same way on the same mesh. A bob tail is an authored stub; the validator rejects degenerate or too-thin geometry under every shape.
+- **Default ear and tail** sculpted on the body, each covered by a mask region so a swapped part (D-PARTS-1) can hide it. Ear and tail **parts** are authored once, separately, as closed solids in `catalogue/ears/` and `catalogue/tails/` against the master rig's chains, never per breed.
 - **Shoulder height** default and range, and **traits** (size class, ear type, coat length).
 - **UVs** for print-resolution colour.
 - **Region masks** for the regions the breed has (the `belly` mask from Gate B, the rest from Gate C), soft 8-bit; missing regions fall back as `look-<ver>.json` says.
