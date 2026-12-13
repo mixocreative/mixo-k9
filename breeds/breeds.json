@@ -13,6 +13,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "boxer": {
+    "title": "Boxer (draft)",
+    "live": "6a99104903b44c96094faf386b6a9c477fd3382ebeccb9a87b06f6b1199d7beb",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "chihuahua": {
     "title": "Chihuahua (draft)",
     "live": "e9a8e62cf6fc5f1bf5514176ba96d0e955faa7bdecb05db8b6fec812b919101d",
