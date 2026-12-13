@@ -1,35 +1,21 @@
 """
-PLACEHOLDER LABRADOR (draft sculpt) - a scripted adult Labrador Retriever so the mixo-k9 pipeline
-can run end to end before the owner's own sculpt exists. It aims to look like the breed, but IT IS
-NOT THE APPROVED LABRADOR: nobody signed off its anatomy, weights or colours. Everything it makes
-is tagged k9_placeholder = True and named *_PLACEHOLDER_*; replace the whole of blender/placeholder/
-when the real breed exists.
+DRAFT LABRADOR - SHARED HELPERS. This file no longer builds a dog: the dense voxel sculpt it made was
+rejected (owner, 2026-12-14) and make_labrador_cage.py now seeds a low-poly cage instead. What is
+left is what that builder and blender/parts/make_parts.py both use:
+  fit_rig, skin, add_fit_morphs, add_regions_and_colour   the dog's rig, weights, morphs, regions
+  studio, render_views, VIEWS                             the render studio
+  remeshed, drop_inner_shells                             voxel union (parts' composite renders)
+  verify                                                  re-import the exported GLB and check it
+Debt: the name is wrong now (blender/parts imports it by this name; rename both together), and the
+studio wants its own file once a third script needs it.
 
-The measurements and the pure geometry are in labrador_anatomy.py (read that to change the dog);
-this file is the Blender side: remesh to one solid, fit the rig, skin, morphs, regions, renders.
-
-Build (writes dogs.blend, k9_out/labrador/detail.glb, labrador.placeholder.json, preview.png and
-renders/*.png, all next to this file):
-  "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup \
-      --python blender/placeholder/make_placeholder_labrador.py
-Look only (mesh and renders into a folder, nothing saved or exported; the fast loop for shape work):
-  ... --python blender/placeholder/make_placeholder_labrador.py -- --shape C:/some/folder
-Verify (fresh Blender, re-imports the GLB, prints one JSON line, exits non-zero on failure):
-  ... --python blender/placeholder/make_placeholder_labrador.py -- --verify
-
-The rig, Check and Export are the K9 panel's own code (blender/k9_panel.py), imported, never
-copied: the placeholder goes through exactly the door a real dog will.
+The rig, Check and Export are the K9 panel's own code (blender/k9_panel.py), imported, never copied.
 Same frame as the panel: metres, Z up, nose to -Y, left = +X, paws on Z = 0.
-
-Debt: this file is past 600 lines. Its next cut is the studio and render_views (they need nothing
-of the dog but an object to look at); take it when a second script wants the same renders.
 """
 
 import importlib.util
 import json
-import math
 import os
-import shutil
 import struct
 import sys
 
@@ -62,20 +48,18 @@ PREVIEW = os.path.join(HERE, "preview.png")
 RENDERS = os.path.join(HERE, "renders")
 
 WITHERS_M = 0.57              # breed standard, adult male
-VOXEL_M = 0.003               # remesh cell: fine enough for lips and nostrils; ears and tail tip stay over two cells thick
-FACE_Y = -0.42                # ahead of this (eyes to nose) the mesh is not thinned
-KEEP = 0.30                   # then Decimate keeps this share of the triangles, spending them where the form turns
+VOXEL_M = 0.003               # remesh cell of remeshed(): fine enough for lips and nostrils
 MAX_INFLUENCES = 4            # glTF's JOINTS_0 carries four
-TRIANGLES = (60000, 120000)
+TRIANGLES = (30000, 120000)   # of the exported surface: the cage's quads x 16 x 2 at subdivision 2
 
 # Fit morph names: look-0.1.0.json is still a stub with no ids, so these are this file's
 # proposal (kebab ids like the catalogue, "min"/"max" as spec 04B applyFit names the pair).
-FIT = {
-    "build":         ("fit.build.min", "fit.build.max"),
-    "leg-length":    ("fit.leg-length.min", "fit.leg-length.max"),
-    "muzzle-length": ("fit.muzzle-length.min", "fit.muzzle-length.max"),
-    "body-length":   ("fit.body-length.min", "fit.body-length.max"),   # D-PARTS-1: normal <-> long-backed
-}
+# The fit sliders, in the order the app shows them. Each id gets the shape keys <id>.min and <id>.max;
+# FIT_MORPHS below says what each one does.
+FIT_IDS = ("build", "body-length", "leg-length", "muzzle-length",     # the first four: spec 04B and D-PARTS-1
+           "head-size", "skull-width", "muzzle-depth", "ear-set", "neck-length", "neck-thickness",
+           "chest-depth", "chest-width", "belly-tuck", "topline", "tail-set")   # owner, 2026-12-14: "recreate their own dog"
+FIT = {control: (f"fit.{control}.min", f"fit.{control}.max") for control in FIT_IDS}
 # Region masks as vertex groups "region.<id>". The prefix keeps them apart from bone groups,
 # which is what makes them safe to leave out of weight normalisation. `body` and `belly` are
 # named by the spec (Gate B) and the `*-own` masks by D-PARTS-1; the rest fall out of the bone
@@ -92,19 +76,8 @@ COAT, BELLY, DARK = "#d2b27c", "#e8d6ad", "#17120f"   # a yellow Labrador; place
 
 
 # ----------------------------------------------------------------------------------------
-# Shape: anatomy lofts -> voxel remesh (one solid) -> details -> remesh -> sculpt.
+# Voxel union of closed meshes (used by blender/parts for its composite renders).
 # ----------------------------------------------------------------------------------------
-def parts_mesh(parts, name):
-    verts, faces, at = [], [], 0
-    for v, f in parts:
-        verts.append(v)
-        faces += [[i + at for i in face] for face in f]
-        at += len(v)
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(np.concatenate(verts), [], faces)
-    return mesh
-
-
 def modified(coll, mesh, add_modifiers):
     """A new mesh: `mesh` with the modifiers `add_modifiers(obj)` creates applied. `mesh` is removed."""
     src = bpy.data.objects.new("k9_tmp", mesh)
@@ -161,35 +134,6 @@ def drop_inner_shells(mesh):
     bm.to_mesh(mesh)
     bm.free()
     return len(shells) - 1
-
-
-def build_body(coll):
-    base = remeshed(coll, [parts_mesh(anatomy.base_parts(), "base")], 10)
-    co = coords(base)
-    eyeball = anatomy.carve_base(co, coords(base, "normal"))
-    base.vertices.foreach_set("co", co.ravel())
-    mesh = remeshed(coll, [base, parts_mesh(anatomy.detail_parts(eyeball), "details")], 2)
-    drop_inner_shells(mesh)
-    co = coords(mesh)
-    anatomy.sculpt(co, coords(mesh, "normal"))
-    mesh.vertices.foreach_set("co", co.ravel())
-    mesh.update()
-
-    def thin(obj):
-        # The face keeps its full density: eyes, nostrils and lips are only a few cells wide.
-        rest = obj.vertex_groups.new(name="thin_here")
-        rest.add([int(i) for i in np.nonzero(co[:, 1] > FACE_Y)[0]], 1.0, "REPLACE")
-        decimate = obj.modifiers.new("Decimate", "DECIMATE")
-        decimate.ratio, decimate.vertex_group, decimate.vertex_group_factor = KEEP, rest.name, 10.0
-        smooth = obj.modifiers.new("Smooth", "SMOOTH")       # takes the brush chatter off the creases
-        smooth.factor, smooth.iterations = 0.5, 1
-    mesh = modified(coll, mesh, thin)
-    mesh.name = BODY
-    mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))   # flat shading would split verts in the GLB
-    body = bpy.data.objects.new(BODY, mesh)
-    body["k9_eyeball"] = [float(x) for x in eyeball]   # the colouring needs to know where the ball ended up
-    coll.objects.link(body)
-    return body
 
 
 def fit_rig(rig):
@@ -251,7 +195,8 @@ def skin(body, rig):
         a, ab = np.array(bone.head_local), np.array(bone.tail_local - bone.head_local)
         t = np.clip((co - a) @ ab / (ab @ ab), 0, 1)
         dist = np.linalg.norm(co - (a + t[:, None] * ab), axis=1)
-        reach = max(np.sort(dist)[40], 1e-6)                # the 40 nearest vertices
+        # the nearest vertices: 40 of a dense skin, a handful of a low-poly cage
+        reach = max(np.sort(dist)[min(40, max(5, len(co) // 300))], 1e-6)
         w[:, i] = np.maximum(w[:, i], 0.6 * np.clip(1 - dist / reach, 0, 1))
     # Bone heat cannot know where the mouth is: it smears the jaw over the upper lip. Under the
     # lip line and ahead of the hinge the skin is the jaw's; above it, never.
@@ -304,33 +249,145 @@ def fit_back(p, k):      # stretch the back about its middle; the front end and 
     return out
 
 
-def add_fit_morphs(body, rig, bones, w):
+def ramp(v, a, b):
+    """0 at a, 1 at b, smooth between; a may be the larger."""
+    t = np.clip((np.asarray(v, float) - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# Landmarks of the draft Labrador the newer fits are written against. A breed fitted from another
+# reference passes its own (see FitFrame in make_breed.py when there is one); until then, these.
+HEAD_PIVOT = np.array((0, -0.345, 0.640))      # where the head meets the neck
+NECK_BASE = np.array((0, -0.215, 0.520))       # neck.01's head
+NECK_AXIS = np.array((0, -0.110, 0.112))       # from there to the head joint
+MUZZLE_MID_Z = 0.637
+
+
+def neck_station(p):
+    """How far along the neck a point is: 0 at its base, 1 at the head joint (less or more beyond)."""
+    return (p - NECK_BASE) @ NECK_AXIS / (NECK_AXIS @ NECK_AXIS)
+
+
+def fit_head_size(p, k):         # the whole head about the top of the neck
+    return p + (p - HEAD_PIVOT) * (k * ramp(p[:, 1], -0.30, -0.36))[:, None]
+
+
+def fit_skull_width(p, k):       # the skull and cheeks, not the muzzle; the ears ride out with it
+    out = p.copy()
+    out[:, 0] *= 1 + k * ramp(p[:, 1], -0.30, -0.345) * ramp(p[:, 1], -0.50, -0.455)
+    return out
+
+
+def fit_muzzle_depth(p, k):      # ahead of the stop, taller or shallower about its middle line
+    out = p.copy()
+    out[:, 2] = MUZZLE_MID_Z + (p[:, 2] - MUZZLE_MID_Z) * (1 + k * ramp(p[:, 1], -0.455, -0.48))
+    return out
+
+
+def fit_neck_length(p, k):       # slide the head along the neck; the neck stretches between
+    return p + NECK_AXIS / np.linalg.norm(NECK_AXIS) * (k * ramp(neck_station(p), 0, 1))[:, None]
+
+
+def fit_neck_thickness(p, k):    # out from the neck's axis, fading into the shoulders and the head
+    t = neck_station(p)
+    on_axis = NECK_BASE + np.outer(t, NECK_AXIS)
+    return p + (p - on_axis) * (k * ramp(t, -0.15, 0.25) * ramp(t, 1.15, 0.75))[:, None]
+
+
+def fit_chest_depth(p, k):       # the brisket drops between and behind the forelegs; the legs stay
+    leg = ramp(np.abs(p[:, 0]), 0.035, 0.060) * ramp(p[:, 2], 0.36, 0.29)
+    out = p.copy()
+    out[:, 2] -= k * ramp(p[:, 1], -0.31, -0.25) * ramp(p[:, 1], 0.08, 0.0) * ramp(p[:, 2], 0.42, 0.30) * (1 - leg)
+    return out
+
+
+def fit_chest_width(p, k):       # the ribs and the forelegs with them: a wide dog stands wide
+    out = p.copy()
+    out[:, 0] *= 1 + k * ramp(p[:, 1], -0.34, -0.30) * ramp(p[:, 1], 0.10, 0.02) * ramp(p[:, 2], 0.62, 0.54)
+    return out
+
+
+def fit_belly_tuck(p, k):        # the underline behind the ribs rises; the hind legs stay
+    leg = ramp(np.abs(p[:, 0]), 0.020, 0.045) * ramp(p[:, 2], 0.37, 0.31) * ramp(p[:, 1], 0.04, 0.08)
+    out = p.copy()
+    out[:, 2] += k * ramp(p[:, 1], -0.10, 0.0) * ramp(p[:, 1], 0.22, 0.14) * ramp(p[:, 2], 0.42, 0.30) * (1 - leg)
+    return out
+
+
+def fit_topline(p, k):           # the back falls away from the withers to the croup (k < 0: rises)
+    out = p.copy()
+    out[:, 2] -= k * ramp(p[:, 1], -0.15, 0.27) * ramp(p[:, 2], 0.38, 0.50)
+    return out
+
+
+def fit_tail_set(p, k):          # the tail's root, and the tail with it, higher or lower on the croup
+    out = p.copy()
+    out[:, 2] += k * ramp(p[:, 1], 0.27, 0.32) * ramp(p[:, 2], 0.40, 0.44)
+    return out
+
+
+# control: (what a slider value k does to points, k at .min, k at .max). All are continuous functions
+# of position, so the skin stays closed and the same function moves the joints.
+FIT_MORPHS = {
+    "body-length": (fit_back, -0.10, 0.25), "leg-length": (fit_legs, -0.15, 0.15), "muzzle-length": (fit_muzzle, -0.25, 0.25),
+    "head-size": (fit_head_size, -0.12, 0.12), "skull-width": (fit_skull_width, -0.14, 0.14),
+    "muzzle-depth": (fit_muzzle_depth, -0.16, 0.16), "neck-length": (fit_neck_length, -0.030, 0.035),
+    "neck-thickness": (fit_neck_thickness, -0.14, 0.16), "chest-depth": (fit_chest_depth, -0.018, 0.022),
+    "chest-width": (fit_chest_width, -0.12, 0.12), "belly-tuck": (fit_belly_tuck, -0.018, 0.022),
+    "topline": (fit_topline, -0.012, 0.035), "tail-set": (fit_tail_set, -0.020, 0.020),
+}
+EAR_SET_M = 0.010   # ear-set: how far the dog's own ears (region ear-own) move up or down
+
+
+def add_fit_morphs(body, rig, bones, w, own=None):
+    """Every FIT shape key on `body` (value 0), and {key: {bone: joint offset}}. `own` is the
+    {region: mask} of the dog's own ears and tail; without it ear-set has nothing to move."""
     mesh = body.data
     co, normal = coords(mesh), coords(mesh, "normal")
     trunk = w[:, [i for i, n in enumerate(bones) if n.startswith(TRUNK_BONES)]].sum(axis=1)
-    thicken = lambda p, metres: p + normal * (metres * (0.35 + 0.65 * trunk))[:, None]
-    morphs = {
-        FIT["build"][0]: lambda p: thicken(p, -0.008), FIT["build"][1]: lambda p: thicken(p, 0.014),
-        FIT["leg-length"][0]: lambda p: fit_legs(p, -0.15), FIT["leg-length"][1]: lambda p: fit_legs(p, 0.15),
-        FIT["muzzle-length"][0]: lambda p: fit_muzzle(p, -0.25), FIT["muzzle-length"][1]: lambda p: fit_muzzle(p, 0.25),
-        FIT["body-length"][0]: lambda p: fit_back(p, -0.10), FIT["body-length"][1]: lambda p: fit_back(p, 0.25),
-    }
+    # Trap: skin moved along its normal crosses itself wherever two skins lie close (ear leather,
+    # toes, lids, nostrils). No vertex goes further than a fifth of its shortest edge.
+    edges = np.array([e.vertices[:] for e in mesh.edges])
+    length = np.linalg.norm(co[edges[:, 0]] - co[edges[:, 1]], axis=1)
+    room = np.full(len(co), np.inf)
+    for end in (0, 1):
+        np.minimum.at(room, edges[:, end], length)
+    # The head keeps its size whatever the build (a fat dog has the same skull, and the cheek must not meet the ear).
+    head = w[:, [i for i, n in enumerate(bones) if n.startswith(REGION_BONES["head"] + ("ear",))]].sum(axis=1)
+    share = 0.35 * (1 - head) + 0.65 * trunk
+    thicken = lambda p, metres: p + normal * (np.sign(metres) * np.minimum(abs(metres) * share, 0.2 * room))[:, None]
+    # The ear's own skin, eased in over the first centimetres below its root so the root does not fold.
+    root = np.array(anatomy.EAR[0][0])
+    from_root = np.linalg.norm(np.column_stack([np.abs(co[:, 0]), co[:, 1], co[:, 2]]) - root, axis=1)
+    ears = np.zeros(len(co)) if own is None else (own["ear-own.L"] + own["ear-own.R"]) * ramp(from_root, 0.01, 0.05)
     heads = np.array([rig.data.bones[n].head_local for n in bones], dtype=np.float32)
+    ear_bones = np.array([n.startswith("ear.") for n in bones], dtype=float)
+    # Build moves skin along its normal, which a joint does not have, and ear-set moves the ears'
+    # own skin, which a position cannot say: each brings its own rule for the joints.
+    special = {"build": (lambda k: thicken(co, k), lambda k: heads, -0.008, 0.014),
+               "ear-set": (lambda k: co + np.outer(ears, (0, 0, k)), lambda k: heads + np.outer(ear_bones, (0, 0, k)), -EAR_SET_M, EAR_SET_M)}
     body.shape_key_add(name="Basis")
     offsets = {}
-    for name, fn in morphs.items():
-        key = body.shape_key_add(name=name)
-        key.data.foreach_set("co", fn(co).astype(np.float32).ravel())
-        # Trap: Blender 5 gives a new shape key value 1.0, and the glTF exporter writes the values
-        # as the mesh's default morph weights - the dog would load with every fit at full.
-        key.value = 0.0
-        # Build moves skin along its normal, which a joint does not have: its offsets are zero.
-        moved = np.zeros_like(heads) if ".build." in name else fn(heads) - heads
-        offsets[name] = {n: [round(float(x), 6) for x in d] for n, d in zip(bones, moved) if np.abs(d).max() > 1e-9}
+    for control, names in FIT.items():
+        if control in special:
+            skin_at, joints_at, lo, hi = special[control]
+        else:
+            fn, lo, hi = FIT_MORPHS[control]
+            skin_at, joints_at = (lambda k, fn=fn: fn(co, k)), (lambda k, fn=fn: fn(heads, k))
+        for name, k in zip(names, (lo, hi)):
+            key = body.shape_key_add(name=name)
+            key.data.foreach_set("co", skin_at(k).astype(np.float32).ravel())
+            # Trap: Blender 5 gives a new shape key value 1.0, and the glTF exporter writes the values
+            # as the mesh's default morph weights - the dog would load with every fit at full.
+            key.value = 0.0
+            moved = joints_at(k) - heads
+            offsets[name] = {n: [round(float(x), 6) for x in d] for n, d in zip(bones, moved) if np.abs(d).max() > 1e-9}
     return offsets
 
 
-def add_regions_and_colour(body, bones, w):
+def add_regions_and_colour(body, bones, w, own=None, dark=None):
+    """`own` ({region id: mask}) and `dark` (0..1 per vertex) replace the guesses from distance when
+    the caller knows them exactly (the cage builder does: it made those vertices)."""
     mesh = body.data
     co, normal = coords(mesh), coords(mesh, "normal")
     of = lambda prefixes: w[:, [i for i, n in enumerate(bones) if n.startswith(prefixes)]].sum(axis=1)
@@ -338,7 +395,7 @@ def add_regions_and_colour(body, bones, w):
              # soft: how much the skin faces the ground, on the trunk only
              "belly": np.clip(-normal[:, 2] / 0.7, 0, 1) * np.clip(of(TRUNK_BONES) * 1.5, 0, 1)}
     masks.update({region: of(prefixes) for region, prefixes in REGION_BONES.items()})
-    masks.update(anatomy.own_masks(co))
+    masks.update(anatomy.own_masks(co) if own is None else own)
     for region, mask in masks.items():
         group = body.vertex_groups.new(name="region." + region)
         for v in np.nonzero(mask > 1e-3)[0]:
@@ -352,9 +409,11 @@ def add_regions_and_colour(body, bones, w):
     ball = np.full(3, anatomy.EYE_R + 0.0012)
     spots = [(anatomy.NOSE, np.array(anatomy.NOSE_R) + 0.002, 1.0)]
     spots += [(eye * (s, 1, 1), radii, strength) for s in (1, -1) for radii, strength in ((ball * 1.25, 0.7), (ball, 1.0))]
-    for centre, radii, strength in spots:   # nose leather, eye rims, eyes; a soft edge, a hard one shows every triangle
-        dark = np.clip((1.1 - np.linalg.norm((co - np.array(centre)) / radii, axis=1)) / 0.12, 0, 1)[:, None] * strength
-        rgb = rgb + (linear(DARK) - rgb) * dark
+    for centre, radii, strength in spots if dark is None else ():   # nose leather, eye rims, eyes; a soft edge, a hard one shows every triangle
+        spot = np.clip((1.1 - np.linalg.norm((co - np.array(centre)) / radii, axis=1)) / 0.12, 0, 1)[:, None] * strength
+        rgb = rgb + (linear(DARK) - rgb) * spot
+    if dark is not None:
+        rgb = rgb + (linear(DARK) - rgb) * np.asarray(dark)[:, None]
     attr = mesh.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
     attr.data.foreach_set("color", np.hstack([rgb, np.ones((len(co), 1))]).astype(np.float32).ravel())
     mat = bpy.data.materials.new("K9_PLACEHOLDER_coat")
@@ -438,84 +497,23 @@ def render_views(folder, names=VIEWS, suffix="", rig=None):
     return cam, lights
 
 
+def self_hits(mesh, where=False):
+    """How many pairs of triangles that share no corner cross each other: 0 for a surface that does
+    not pass through itself (D-LABEL-1); `where` gives their places (to 1 cm) instead. The app rebuilds a dog that does, which costs seconds."""
+    from mathutils.bvhtree import BVHTree
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.faces.ensure_lookup_table()
+    tree = BVHTree.FromBMesh(bm)
+    hits = [a for a, b in tree.overlap(tree) if a < b and not set(bm.faces[a].verts) & set(bm.faces[b].verts)]
+    places = sorted({tuple(round(x, 2) for x in bm.faces[a].calc_center_median()) for a in hits})
+    bm.free()
+    return places if where else len(hits)
+
+
 def tri_count(mesh):
     return sum(len(p.vertices) - 2 for p in mesh.polygons)
-
-
-def start_dog():
-    units = bpy.context.scene.unit_settings
-    units.system, units.scale_length, units.length_unit = "METRIC", 1.0, "MILLIMETERS"   # D-UNIT-1
-    for obj in list(bpy.data.objects):          # factory cube, light, camera
-        bpy.data.objects.remove(obj)
-    k9.create_master()
-    coll = k9.new_dog(BREED)
-    rig = k9.dog_rig(coll)
-    fit_rig(rig)
-    body = build_body(coll)
-    co = coords(body.data)
-    height = withers_height(co)
-    assert abs(height - WITHERS_M) < 0.01, f"withers at {height:.3f} m, want {WITHERS_M}"
-    assert abs(co[:, 2].min()) < 0.004, f"paws at z = {co[:, 2].min():.4f}, want 0"
-    return coll, rig, body, co, height
-
-
-def shape_only(folder):
-    """The look loop: build the skin, colour it, render it. No skinning, nothing saved."""
-    coll, rig, body, co, height = start_dog()
-    add_regions_and_colour(body, [], np.zeros((len(co), 0)))
-    rig.hide_render = True
-    render_views(folder)
-    size = co.max(axis=0) - co.min(axis=0)
-    print(json.dumps({"k9": "placeholder-shape", "triangles": tri_count(body.data), "withersM": round(height, 4),
-                      "sizeM": [round(float(x), 4) for x in size]}))
-    return True
-
-
-def build():
-    coll, rig, body, co, height = start_dog()
-    bones, w, starved = skin(body, rig)
-    offsets = add_fit_morphs(body, rig, bones, w)
-    regions = add_regions_and_colour(body, bones, w)
-    for thing in (coll, rig, rig.data, body, body.data):
-        thing[TAG] = True
-
-    bpy.ops.wm.save_as_mainfile(filepath=BLEND, compress=True)
-    problems = k9.check_dog(coll)
-    report = k9.export_dogs([coll], os.path.dirname(os.path.dirname(GLB)))
-    info = {
-        "k9_placeholder": True,
-        "note": "Scripted draft Labrador made by make_placeholder_labrador.py. Not the owner's sculpt; nothing here is approved.",
-        "blender": bpy.app.version_string, "breed": BREED, "mesh": BODY, "voxelM": VOXEL_M,
-        "triangles": tri_count(body.data), "vertices": len(body.data.vertices), "bones": len(rig.data.bones),
-        "withersM": round(height, 4),
-        "restBoundsM": [round(float(x), 4) for x in co.max(axis=0) - co.min(axis=0)],
-        "fit": {control: {"min": lo, "max": hi, "jointOffsetsM": {lo: offsets[lo], hi: offsets[hi]}}
-                for control, (lo, hi) in FIT.items()},
-        "regions": regions, "regionGroupPrefix": "region.",
-        "skin": {"maxInfluences": MAX_INFLUENCES, "unskinnedBones": ["root"],
-                 "bonesGivenNearestSkin": starved},
-        "check": problems, "exported": report["ok"],
-    }
-    with open(INFO, "w", encoding="utf-8") as f:
-        json.dump(info, f, indent=1)
-
-    # After the save: the studio is not part of dogs.blend. Rest views, then the jaw a few
-    # degrees open and each fit morph at full, so a person can see the skin and the morphs behave.
-    rig.hide_render = True
-    studio_rig = render_views(RENDERS)
-    shutil.copyfile(os.path.join(RENDERS, "front34.png"), PREVIEW)
-    rig.pose.bones["jaw"].rotation_mode = "XYZ"
-    rig.pose.bones["jaw"].rotation_euler.x = math.radians(-10)
-    render_views(RENDERS, ("head", "head_side"), "_jaw_open", studio_rig)
-    rig.pose.bones["jaw"].rotation_euler.x = 0
-    for name in ("fit.build.max", "fit.leg-length.max", "fit.muzzle-length.max", "fit.body-length.max"):
-        body.data.shape_keys.key_blocks[name].value = 1.0
-        render_views(RENDERS, ("side",), "_" + name.replace(".", "-"), studio_rig)
-        body.data.shape_keys.key_blocks[name].value = 0.0
-    print(json.dumps({"k9": "placeholder-build", "ok": report["ok"] and not k9.errors_of(problems),
-                      "triangles": info["triangles"], "withersM": info["withersM"],
-                      "starved": starved, "check": problems}))
-    return report["ok"]
 
 
 # ----------------------------------------------------------------------------------------
@@ -580,6 +578,7 @@ def verify():
         bm.free()
         want("watertight", not any(edges.values()), edges)
         want("shells", shells == 1, shells)
+        want("selfIntersections", self_hits(mesh) == 0, self_hits(mesh))
         want("volumeLitres", volume > 0, round(volume * 1000, 2))
         want("triangles", TRIANGLES[0] <= tri_count(mesh) <= TRIANGLES[1], tri_count(mesh))
         out["vertices"] = len(mesh.vertices)
@@ -609,15 +608,3 @@ def verify():
     out["ok"], out["failed"] = not fails, fails
     print(json.dumps(out))
     return out["ok"]
-
-
-if __name__ == "__main__":
-    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    try:
-        ok = verify() if "--verify" in args else shape_only(args[args.index("--shape") + 1]) if "--shape" in args else build()
-    except Exception:
-        import traceback
-        traceback.print_exc()
-        ok = False
-    sys.stdout.flush()
-    sys.exit(0 if ok else 1)
