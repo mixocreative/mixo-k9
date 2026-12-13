@@ -41,7 +41,9 @@ touch phone. The stage walk presses every key of every shipped stage and counts 
 `tests/stage-walk.count.json`; if you add or remove a stage or key, the count changes and you update that file
 in the same commit. `tests/walk/editor.spec.ts` is the editor end to end: fit, pose, a real export of a standing
 dog and of a sitting one (the rebuild, and the only test that loads the Manifold WASM in a browser), of a dog
-with swapped ears and tail, the download, save, reload and open.
+with swapped ears and tail, the download, save, reload and open. `tests/walk/pose.spec.ts` poses a dog by hand: drags a
+front paw up and turns the head by their handles (a real finger on Chromium's phone), Undo and Redo, a reload,
+"Save as my pose", and a Printable STL. It finds a handle by reading `data-handles` of `viewport.pose`.
 
 `npm run guard` ends with `commits-check`, which builds every commit not yet on `origin/main` in a scratch
 worktree: slow before a push of many commits, instant after it.
