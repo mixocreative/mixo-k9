@@ -15,6 +15,13 @@ import { Slider } from '../ui/Slider';
 const CM_PER_M = 100;
 /** The part rows, in screen order: catalogue kind and the row's word. A new kind of part is one line here. */
 const PART_ROWS: [CatalogueKind, StringKey][] = [['ear', 'fit.ears'], ['tail', 'fit.tail']];
+/** The sliders grouped for reading, by fit control id; a control listed nowhere follows the groups, headless. */
+const FIT_SECTIONS: [StringKey, string[]][] = [
+  ['fit.section.body', ['fit.build', 'fit.body-length', 'fit.neck-length', 'fit.neck-thickness', 'fit.chest-depth', 'fit.chest-width', 'fit.belly-tuck', 'fit.topline']],
+  ['fit.section.head', ['fit.head-size', 'fit.skull-width', 'fit.muzzle-length', 'fit.muzzle-depth', 'fit.ear-set']],
+  ['fit.section.legs', ['fit.leg-length']],
+  ['fit.section.tail', ['fit.tail-set']],
+];
 type PartItem = CatalogueItem & { thumbnail?: string };
 
 export function FitPanel() {
@@ -27,11 +34,19 @@ export function FitPanel() {
     return measureShoulderHeightM(mesh, resolveMorphWeights(mesh.morphs.map((morph) => morph.name), fit));
   }, [loaded, fit]);
   if (!loaded) return null;
+  const offered = listFitControls(loaded.breed.manifest.shapeKeys ?? []).map(({ id }) => id);
+  const sections: { title?: string; ids: string[] }[] = FIT_SECTIONS.map(([title, ids]) => ({ title: t(title), ids: ids.filter((id) => offered.includes(id)) }));
+  sections.push({ ids: offered.filter((id) => !FIT_SECTIONS.some(([, ids]) => ids.includes(id))) });
 
   return (
     <div className="stage-body">
-      {listFitControls(loaded.breed.manifest.shapeKeys ?? []).map(({ id }) => (
-        <Slider key={id} ui={`fit.slider.${id}`} label={tOr(`fitControl.${id}`, id)} min={-1} max={1} step={0.05} value={fit[id] ?? 0} onChange={(value) => setFit(id, value)} />
+      {sections.filter(({ ids }) => ids.length > 0).map(({ title, ids }) => (
+        <div key={title ?? 'other'} className="part-row" role="group" aria-label={title}>
+          {title && <p className="row-label">{title}</p>}
+          {ids.map((id) => (
+            <Slider key={id} ui={`fit.slider.${id}`} label={tOr(`fitControl.${id}`, id)} min={-1} max={1} step={0.05} value={fit[id] ?? 0} onChange={(value) => setFit(id, value)} />
+          ))}
+        </div>
       ))}
       {shoulderM !== null && (
         <p className="readout" data-ui="fit.shoulderHeight">
