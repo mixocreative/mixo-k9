@@ -4,15 +4,15 @@
  "blender": "5.2.0 LTS",
  "breed": "Labrador",
  "mesh": "Labrador_PLACEHOLDER_body",
- "voxelM": 0.0035,
- "triangles": 111900,
- "vertices": 55952,
+ "voxelM": 0.003,
+ "triangles": 106390,
+ "vertices": 53197,
  "bones": 50,
- "withersM": 0.569,
+ "withersM": 0.5697,
  "restBoundsM": [
-  0.2592,
-  1.2111,
-  0.7304
+  0.2736,
+  1.2172,
+  0.7274
  ],
  "fit": {
   "build": {
@@ -246,7 +246,7 @@
      "hind_pastern.L": [
       0.0,
       0.0,
-      -0.024
+      -0.0222
      ],
      "hind_paw.L": [
       0.0,
@@ -266,7 +266,7 @@
      "hind_pastern.R": [
       0.0,
       0.0,
-      -0.024
+      -0.0222
      ],
      "hind_paw.R": [
       0.0,
@@ -493,7 +493,7 @@
      "hind_pastern.L": [
       0.0,
       0.0,
-      0.024
+      0.0222
      ],
      "hind_paw.L": [
       0.0,
@@ -513,7 +513,7 @@
      "hind_pastern.R": [
       0.0,
       0.0,
-      0.024
+      0.0222
      ],
      "hind_paw.R": [
       0.0,
@@ -770,7 +770,7 @@
      ],
      "shin.L": [
       0.0,
-      -0.013,
+      -0.0125,
       0.0
      ],
      "hind_pastern.L": [
@@ -790,7 +790,7 @@
      ],
      "shin.R": [
       0.0,
-      -0.013,
+      -0.0125,
       0.0
      ],
      "hind_pastern.R": [
@@ -1017,7 +1017,7 @@
      ],
      "shin.L": [
       0.0,
-      0.0325,
+      0.03125,
       0.0
      ],
      "hind_pastern.L": [
@@ -1037,7 +1037,7 @@
      ],
      "shin.R": [
       0.0,
-      0.0325,
+      0.03125,
       0.0
      ],
      "hind_pastern.R": [
