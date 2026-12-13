@@ -31,6 +31,8 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm run guard
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run walk
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

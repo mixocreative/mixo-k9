@@ -20,7 +20,14 @@ npm run dev        # http://localhost:5173/mixo-k9/
 npm run build      # type-check, then the production build
 npm test           # unit tests (Vitest); also shows every guard failing on its .bad fixture
 npm run guard      # every guard on the repo (tests/guards/README.md lists them)
+npm run walk       # browser tests on the built site (run `npm run build` first)
 ```
+
+`npm run walk` needs the browsers once: `npx playwright install chromium webkit`. It serves `dist/` with
+`vite preview` and runs `tests/walk/` in four projects: Chromium and WebKit, each at 1280×800 and at 390×844 as a
+touch phone. The stage walk presses every key of every shipped stage and counts its checks against
+`tests/stage-walk.count.json`; if you add or remove a stage or key, the count changes and you update that file
+in the same commit.
 
 `npm run guard` ends with `commits-check`, which builds every commit not yet on `origin/main` in a scratch
 worktree: slow before a push of many commits, instant after it.
@@ -135,5 +142,9 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
     `breeds/breeds.json`**, which is `{}`; tests reach the fixture by path.
 18. **`loadCatalogue` is not wired to the browser yet**: no stage lists content at Gate 0, so only tests call
     it. It takes the index and a reader, so Gate B adds the fetch without changing it.
-19. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
+19. **The walk's count must match exactly**, not only "not drop": a higher count also fails, with a message
+    saying to update `tests/stage-walk.count.json`. Presses made only to get to a stage are counted too.
+20. **The narrow size runs as a touch phone** (`hasTouch`, `isMobile`), so `(pointer: coarse)` matches and the
+    44 px check runs; the wide size has a fine pointer and hovers each key before measuring contrast.
+21. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
    `schemas/<name>.schema.json`.

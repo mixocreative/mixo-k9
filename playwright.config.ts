@@ -1,0 +1,34 @@
+// Browser tests (npm run walk): the stage walk and the WebGL probe, run against the production build served
+// under /mixo-k9/ by `vite preview`. Build first (`npm run build`): the preview serves dist/ as it is.
+import { defineConfig } from '@playwright/test';
+
+// The two sizes of BUILD-PLAN Gate 0. The narrow one is a touch phone, so `(pointer: coarse)` matches and
+// touch.css applies. WebKit stands in for iPhone, where every browser is WebKit (D-PLATFORM-1).
+const WIDE = { viewport: { width: 1280, height: 800 } };
+const NARROW = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+
+export default defineConfig({
+  testDir: 'tests/walk',
+  outputDir: 'test-results',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: 'list',
+  timeout: 180_000,
+  use: {
+    baseURL: 'http://localhost:4173/mixo-k9/',
+    // Trap: keys fade between states in .12s. Contrast must be measured on the settled colours, and base.css
+    // turns transitions off under reduced motion.
+    reducedMotion: 'reduce',
+  },
+  webServer: {
+    command: 'npm run preview -- --port 4173 --strictPort',
+    url: 'http://localhost:4173/mixo-k9/',
+    reuseExistingServer: !process.env.CI,
+  },
+  projects: [
+    { name: 'chromium-wide', use: { browserName: 'chromium', ...WIDE } },
+    { name: 'chromium-narrow', use: { browserName: 'chromium', ...NARROW } },
+    { name: 'webkit-wide', use: { browserName: 'webkit', ...WIDE } },
+    { name: 'webkit-narrow', use: { browserName: 'webkit', ...NARROW } },
+  ],
+});
