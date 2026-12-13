@@ -22,7 +22,7 @@ import { ExportSetupPanel } from './ExportSetupPanel';
 import { FitPanel } from './FitPanel';
 import { goTo } from './goTo';
 import { decidePrimary, exitHandle, keysForMove, primaryHandle, rootHandle, stepHandle } from './handles';
-import { PosePanel } from './PosePanel';
+import { PosePanel } from './pose/PosePanel';
 import { entryOf, isOpen, MOVES, STEP_ORDER, type Move, type StageId } from './registry';
 import { SaveKey } from './SaveKey';
 import { StageDialog } from './StageDialog';

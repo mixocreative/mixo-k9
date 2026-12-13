@@ -1,14 +1,14 @@
 // The Pose step's controls: the body presets the breed can take (catalogue items), and the four sliders (head
 // turn, tail, ears, jaw). A preset or slider whose bones the breed lacks is not listed (spec §01 rule 4).
-import { itemFileUrl, itemRef, listItems } from '../catalogue/shippedCatalogue';
-import type { CatalogueItem } from '../catalogue/loadCatalogue';
-import type { PoseDocument } from '../engine/pose/composePose';
-import { RIG_CONTROLS } from '../engine/pose/rigControls';
-import { useBreeds } from '../state/breedStore';
-import { applyPreset, setControl, useProject } from '../state/projectStore';
-import { itemName, t, tOr } from '../ui/locale';
-import { PartTile } from '../ui/PartTile';
-import { Slider } from '../ui/Slider';
+import { itemFileUrl, itemRef, listItems } from '../../catalogue/shippedCatalogue';
+import type { CatalogueItem } from '../../catalogue/loadCatalogue';
+import type { PoseDocument } from '../../engine/pose/composePose';
+import { RIG_CONTROLS } from '../../engine/pose/rigControls';
+import { useBreeds } from '../../state/breedStore';
+import { applyPreset, setControl, useProject } from '../../state/projectStore';
+import { itemName, t, tOr } from '../../ui/locale';
+import { PartTile } from '../../ui/PartTile';
+import { Slider } from '../../ui/Slider';
 
 // groundContact.freeStanding false = tips over without a print base or support (written by blender/poses/make_poses.py).
 type PoseItem = CatalogueItem & { pose: PoseDocument; thumbnail?: string; groundContact?: { freeStanding: boolean } };
