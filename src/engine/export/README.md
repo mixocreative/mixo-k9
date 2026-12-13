@@ -8,6 +8,12 @@ The order `runExportPipeline` calls them in, after `resolveDogState` (`../`) has
 through itself: `resolveSelfIntersection` → `writeStl` → `readStl` → `validateGeometry`) → `decideExportLabel` →
 `writeThreeMf` if 3MF was asked for.
 
+With swapped ear or tail parts (`../parts/`, DECISIONS D-PARTS-2) the mesh that enters at `resolvePrintScale` is
+the body with its own ear or tail cut off and capped, plus the posed parts, as separate closed surfaces. They
+cross, so the checks always send such a dog to the rebuild, whose union makes it one solid. The scale is still
+measured on the body alone. A rebuild that fails its own check is tried again on a coarser grid
+(`RESOLVE_ATTEMPTS` in `../limits.ts`) before the file is Failed.
+
 A dog that does not pass through itself is exported vertex for vertex. A folded one (sit, lie, play bow, a fit
 slider at its end) is rebuilt as one solid on a voxel grid and loses detail finer than the voxel; the report
 carries the voxel (`rebuiltVoxelMm`). Budgets and the tolerances of the rebuild: `../limits.ts`. What it costs:
@@ -16,7 +22,7 @@ carries the voxel (`rebuiltVoxelMm`). Budgets and the tolerances of the rebuild:
 | File | Job |
 | --- | --- |
 | `runExportPipeline.ts` | one export from a mesh and a snapshot to file bytes and a report: pose and fit, scale, write, re-import, check, rebuild if folded, label. Async (the rebuild loads WASM). Called by `src/worker/exportWorker.ts` and by tests; no worker or DOM inside |
-| `triangleMesh.ts` | the mesh shape every step passes on (`positions`, `indices`), its bounds, three vector helpers |
+| `triangleMesh.ts` | the mesh shape every step passes on (`positions`, `indices`), its bounds, three vector helpers, `joinMeshes` |
 | `scale.ts` | `resolvePrintScale`: ratio 1:N or a target height, length or width on the posed body; `scaleToPrintMm`: metres to the millimetre export copy |
 | `testMeshes.ts` | boxes for the tests, a tube folded through itself (the "sitting" fixture), and the Gate A P0 cube at print size; imported only by tests |
 | `validateGeometry.ts` | measures a mesh against the solid checks (finite, degenerate, holes, edges, winding, volume, parts, self-intersection); profile warnings are a stub until coupons set minimums |

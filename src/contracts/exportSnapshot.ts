@@ -21,6 +21,11 @@ export interface ExportSnapshot {
   /** The fit as the person set it (slider values by control id) and as resolved (weight by shape key name). */
   fit: Record<string, number>;
   morphWeights: Record<string, number>;
+  /**
+   * The swapped ear and tail parts (D-PARTS-1): each one's reference, the sides it goes on (the item's `sides`)
+   * and the bytes of its solid. Copied to the worker, not transferred: they are small and the page keeps them.
+   */
+  parts: { ref: string; sides: string[]; glb: ArrayBuffer }[];
   pose: PoseDocument | null;
   colour: CoatColour;
   export: ExportSettings;

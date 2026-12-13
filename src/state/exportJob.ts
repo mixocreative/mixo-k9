@@ -13,6 +13,7 @@ import { resolveMorphWeights } from '../engine/fit/applyFit';
 import { goTo } from '../stages/goTo';
 import { APP_VERSION } from './appVersion';
 import { DETAIL_FILE, useBreeds } from './breedStore';
+import { loadChosenParts } from './chosenParts';
 import { useProject } from './projectStore';
 import { useSession } from './sessionStore';
 
@@ -58,6 +59,7 @@ async function buildExportSnapshot(): Promise<ExportSnapshot> {
     // structuredClone: the snapshot must not share objects with the store, or it would not be a snapshot.
     fit: structuredClone(project.fit),
     morphWeights: Object.fromEntries(names.map((name, i) => [name, weights[i]])),
+    parts: (await loadChosenParts(project.parts)).map(({ ref, sides, glb }) => ({ ref, sides, glb })),
     pose: structuredClone(project.pose),
     colour: structuredClone(project.colour),
     export: structuredClone(project.export),

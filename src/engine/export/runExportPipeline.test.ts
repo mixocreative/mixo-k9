@@ -7,7 +7,7 @@ import { runExportPipeline } from './runExportPipeline';
 import type { PrintSize } from './scale';
 import { makeFoldedTube } from './testMeshes';
 
-type Snapshot = Omit<ExportSnapshot, 'detailGlb'>;
+type Snapshot = Omit<ExportSnapshot, 'detailGlb' | 'parts'>;
 const snapshot = (size: PrintSize, change: Partial<Snapshot> = {}): Snapshot => ({
   appVersion: '0.0.0',
   breed: { id: 'test-rig', assetRevision: 'a'.repeat(64) },

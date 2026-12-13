@@ -5,13 +5,14 @@
 import type { ExportPhase, ExportReport } from '../../contracts/exportProtocol';
 import type { ExportSnapshot } from '../../contracts/exportSnapshot';
 import type { MeshData } from '../../contracts/meshData';
-import { SDF_MAX_VOXELS_DESKTOP } from '../limits';
+import { RESOLVE_ATTEMPTS, RESOLVE_RETRY_BUDGET, SDF_MAX_VOXELS_DESKTOP } from '../limits';
+import { poseParts, prepareParts, type ChosenPart } from '../parts/joinParts';
 import { resolveDogState } from '../resolveDogState';
 import { decideExportLabel } from './decideExportLabel';
 import { readStl } from './readStl';
 import { resolveSelfIntersection } from './resolveSelfIntersection';
 import { resolvePrintScale, scaleToPrintMm } from './scale';
-import { measureBounds, type TriangleMesh } from './triangleMesh';
+import { joinMeshes, measureBounds, type TriangleMesh } from './triangleMesh';
 import { validateGeometry, type ValidationReport } from './validateGeometry';
 import { writeStl } from './writeStl';
 import { writeThreeMf } from './writeThreeMf';
@@ -41,35 +42,47 @@ function needsRebuild(report: ValidationReport): boolean {
 }
 
 /**
- * Input: the detail mesh and the snapshot (its `detailGlb` is not read here), a callback told each phase as
- * it starts, and the most grid nodes a rebuild may spend on this device (limits.ts). Output: the file and its
- * report. Throws RangeError if the size cannot be met (a ratio of 0, a target on an axis the dog has no extent
+ * Input: the detail mesh and the snapshot (its `detailGlb` and part bytes are not read here), a callback told
+ * each phase as it starts, the most grid nodes a rebuild may spend on this device (limits.ts), and the chosen
+ * ear and tail parts as parsed meshes. Output: the file and its report. Throws RangeError if the size cannot be met (a ratio of 0, a target on an axis the dog has no extent
  * on). Side effect: the first rebuild loads the Manifold WASM; a standing dog never does.
  *
  * Trap: the label comes from the RE-IMPORTED file, never from the mesh that went in (spec §07 step 9): STL
  * rounds nothing here, but the check must be of what the person's slicer will open. A rebuilt dog is written
- * and checked again; the rebuild is never trusted to be a solid (D-LABEL-1).
+ * and checked again; the rebuild is never trusted to be a solid (D-LABEL-1), and one that fails is rebuilt
+ * on a coarser grid, RESOLVE_ATTEMPTS times in all, before the file is Failed.
  * Trap: a dog that does not pass through itself is exported as it is, vertex for vertex. Only a folded one
  * is rebuilt, and that one loses detail finer than `rebuiltVoxelMm`.
  * shortcut: the scale is not fixed again after a rebuild. The grid rounds off a thin top (an ear tip), so the
  * height can come out under the target by part of a voxel, past boundsTolMm. Rescale when a print shows it matters.
  * shortcut: a 3MF is written from the same welded millimetre mesh the STL check passed; there is no 3MF reader
  * to re-import it with. Add one before 3MF carries anything STL cannot (colour, several parts).
+ * Trap: a dog with a swapped ear or tail is ALWAYS rebuilt, and no rule here says so. The body with its own
+ * ear cut off and capped, and the part pushed into it, are closed surfaces that cross or sit apart, which is
+ * exactly what needsRebuild looks for; the rebuild's union is what makes them one solid (D-PARTS-2).
+ * Trap: the scale is still fixed from the body alone, own ears and tail included (D-SCALE-1), so the same dog
+ * is the same size whichever parts it wears; an erect ear then stands above the target height.
  * Not here yet, each a later step of §07: coat, collar and base (4, 5), the union (7), colour transfer (8),
  * profile warnings, the memory estimate before the rebuild. The print profile therefore changes nothing in
  * the file yet, and a rebuilt full-colour dog would be shape only (its vertices are new).
  */
 export async function runExportPipeline(
   mesh: MeshData,
-  snapshot: Omit<ExportSnapshot, 'detailGlb'>,
+  snapshot: Omit<ExportSnapshot, 'detailGlb' | 'parts'>,
   onPhase: (phase: ExportPhase) => void = () => {},
   maxVoxels = SDF_MAX_VOXELS_DESKTOP,
+  parts: readonly ChosenPart[] = [],
 ): Promise<ExportOutput> {
   onPhase('shape');
   const morphWeights = mesh.morphs.map((morph) => snapshot.morphWeights[morph.name] ?? 0);
-  const posedM = { positions: resolveDogState(mesh, morphWeights, snapshot.pose).positions, indices: mesh.indices };
+  const state = resolveDogState(mesh, morphWeights, snapshot.pose);
+  let posedM: TriangleMesh = { positions: state.positions, indices: mesh.indices };
+  if (parts.length > 0) {
+    const prepared = prepareParts(mesh, parts);
+    posedM = joinMeshes({ positions: state.positions, indices: prepared.cut.indices }, poseParts(prepared, state));
+  }
   // D-SCALE-1: the scale is fixed from the posed body alone, before anything is generated at print size.
-  const scale = resolvePrintScale(snapshot.export.size, measureBounds(posedM.positions));
+  const scale = resolvePrintScale(snapshot.export.size, measureBounds(state.positions));
   const meshMm = scaleToPrintMm(posedM, scale);
 
   onPhase('write');
@@ -79,9 +92,16 @@ export async function runExportPipeline(
   let rebuiltVoxelMm: number | null = null;
   if (needsRebuild(checked.report)) {
     onPhase('rebuild');
-    const rebuilt = await resolveSelfIntersection(checked.reimported, maxVoxels);
-    rebuiltVoxelMm = rebuilt.voxelMm;
-    checked = readAndCheck(writeStl(rebuilt.meshMm));
+    const folded = checked.reimported;
+    // The grid can leave two sheets of the surface a hair apart (a thigh against the belly), and the rebuild's
+    // nudge then pushes one through the other: one or two crossing pairs, by the luck of where the grid's
+    // nodes fall. A grid a little coarser falls elsewhere, so a rebuild that fails its check is tried again.
+    for (let attempt = 0, budget = maxVoxels; attempt < RESOLVE_ATTEMPTS; attempt++, budget *= RESOLVE_RETRY_BUDGET) {
+      const rebuilt = await resolveSelfIntersection(folded, budget);
+      rebuiltVoxelMm = rebuilt.voxelMm;
+      checked = readAndCheck(writeStl(rebuilt.meshMm));
+      if (decideExportLabel(checked.report).label === 'printable') break;
+    }
   }
   const { reimported, report } = checked;
   const { label, failing, warnings } = decideExportLabel(report);

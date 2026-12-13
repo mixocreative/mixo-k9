@@ -5,7 +5,7 @@ import type { SolidCheckCode } from '../engine/export/decideExportLabel';
 import type { ExportSnapshot } from './exportSnapshot';
 
 /** Bump when a message changes shape. Page and worker ship in one build, so a mismatch is a stale cached chunk. */
-export const EXPORT_PROTOCOL_VERSION = 2;
+export const EXPORT_PROTOCOL_VERSION = 3;
 
 /** The steps the person sees named while they wait, in order. `rebuild` happens only for a dog that folds into itself. */
 export type ExportPhase = 'read' | 'shape' | 'write' | 'check' | 'rebuild';

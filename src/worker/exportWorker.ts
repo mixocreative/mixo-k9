@@ -32,7 +32,8 @@ self.onmessage = async ({ data }: MessageEvent<ToExportWorker>) => {
     if (data.protocolVersion !== EXPORT_PROTOCOL_VERSION) throw new Error(`protocol ${data.protocolVersion}, this worker speaks ${EXPORT_PROTOCOL_VERSION}`);
     progress('read');
     const mesh = await readBreedMesh(snapshot.detailGlb);
-    const output = await runExportPipeline(mesh, snapshot, progress, maxVoxels);
+    const parts = await Promise.all(snapshot.parts.map(async (part) => ({ mesh: await readBreedMesh(part.glb), sides: part.sides })));
+    const output = await runExportPipeline(mesh, snapshot, progress, maxVoxels, parts);
     const file = { path: `mixok9-${snapshot.breed.id}.${output.extension}`, mediaType: output.mediaType, sha256: await sha256Hex(output.bytes), bytes: output.bytes };
     post({ type: 'done', files: [file], report: output.report }, [output.bytes]);
   } catch (error) {
