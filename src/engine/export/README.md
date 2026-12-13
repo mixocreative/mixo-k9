@@ -16,6 +16,8 @@ The order the export worker (Gate B) will call them in:
 | `decideExportLabel.ts` | Printable or Failed from that report, with the failing `SOLID-*` codes; the only place a label is assigned |
 | `writeStl.ts` | binary STL, millimetres |
 | `readStl.ts` | reads a binary STL back and welds corners by exact position, for the re-import check |
+| `writeStoredZip.ts` | a zip with no compression, so 3MF needs no dependency |
+| `writeThreeMf.ts` | 3MF: one object in millimetres plus the two package files |
 
 Units: metres until `scaleToPrintMm`, millimetres after. Parameter names say which (`meshM`, `meshMm`).
 Every tolerance is in `../limits.ts`.
