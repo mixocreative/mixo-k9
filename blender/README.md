@@ -5,8 +5,36 @@ Blender-side tools for the dog file (D-BLEND-1). Blender 5.2 LTS.
 | File | What it is |
 | --- | --- |
 | `k9_panel.py` | **The K9 panel.** One plain-text file: open it in any text editor, copy all, paste into Blender's Text Editor, press Run. Adds the K9 tab (N sidebar): Create master rig, New dog from master, Check, Sync from master, Export selected / all. Re-run reloads it; restarting Blender removes it. Also runs headless (`--check`, `--export`, `--export-all`, `--selftest`); usage is at the top of the file. |
-| `placeholder/` | **A scripted draft Labrador, not the owner's sculpt.** `labrador_anatomy.py` holds the measurements and the pure geometry (cross-section lofts, detail forms, brush-like sculpt at landmarks, joint positions; numpy only, `python labrador_anatomy.py` self-checks). `make_placeholder_labrador.py` is the Blender side: voxel remesh to one solid, the dog's rig fitted to its joints, automatic weights, fit morphs (`fit.build`, `fit.leg-length`, `fit.muzzle-length`, `fit.body-length`, each `.min`/`.max`), `region.*` vertex groups (with `region.ear-own.L/R` and `region.tail-own`, D-PARTS-1), all through the panel's own create-master, new-dog, Check and Export. Outputs beside it: `dogs.blend`, `k9_out/labrador/detail.glb` (force-added; `k9_out/` is ignored elsewhere), `labrador.placeholder.json` (fit morph names, joint offsets, regions, Check result), `preview.png`, `renders/` (side, front, three-quarter, top, head, jaw open, each fit morph at full). Everything is tagged `k9_placeholder`. Build, `--shape` (look only) and `--verify` commands are at the top of the script; the known rough edges are at the top of the anatomy file. Delete the folder when the real Labrador lands. |
-| `parts/` | **The swappable ear and tail parts** (D-PARTS-1): five ears (erect, drop, rose, button, pendant) and five tails (otter, saber, curled, plume, bob), drafts, not sculpts. **`parts.blend` is the source**: one collection per part, each a low-poly all-quad cage (100-200 quads) with Armature then Subdivision Surface (level 2), in the master rig's space, with a collar behind the root for the union to overlap. **To edit a part:** open `parts.blend`, move the cage's vertices (or add a loop cut), save, then run the export command at the top of `make_parts.py`; it reads the cages as they are, subdivides and skins them, checks them (all quads, fully weighted, one closed solid, print thickness, a clean union with the draft Labrador) and writes `catalogue/ears|tails/<id>/1.glb` + `1.json` + `1.png`, `renders/` (a turntable per part, and each part on the draft Labrador from two sides) and `parts.report.json`. A part that fails a check is rendered but not written to the catalogue. `part_shapes.py` only **seeds** a cage that `parts.blend` lacks (`--seed`; numpy only, `python part_shapes.py` self-checks); `--seed --force <id>` rebuilds a cage from it and throws away hand edits of that one. Fitting and unioning a part in the app is not done here. |
+| `placeholder/` | **The draft Labrador: a low-poly, all-quad cage with a live Subdivision modifier.** `dogs.blend` is the source of truth; a person edits the cage in it (see below). `make_labrador_cage.py` only SEEDS the cage when the file has none (`--seed`; `--force` rebuilds and loses hand edits), renders it (`--renders`), wraps it once onto a reference surface (`--shrinkwrap ref.glb`) and re-checks the exported GLB (`--verify`); the commands and how the cage is built are at the top of the script. `labrador_anatomy.py` holds the measurements and joint positions; `make_placeholder_labrador.py` is now only the helpers the cage builder and `parts/` share (rig fit, weights, fit morphs, regions, studio, verify). Beside them: `k9_out/labrador/detail.glb` (force-added; `k9_out/` is ignored elsewhere), `labrador.placeholder.json` (what the seed made: fit morph names, joint offsets, regions), `preview.png`, `renders/` (each view smooth and as `_wire`, the cage with its edges). Everything is tagged `k9_placeholder`: a draft, nobody approved it. |
 | `candidates/` | The two versions built from the same brief (`candidates/BRIEF.md`) so the owner can choose: `fable/` (adopted, 50 bones) and `astra/` (48 bones). See `candidates/COMPARISON.md`. |
 
 Self-test: `"C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup --python blender/k9_panel.py -- --selftest`
+
+## Editing the Labrador (the cage)
+
+1. Open `placeholder/dogs.blend`. Select `Labrador_PLACEHOLDER_body`, Tab into Edit Mode. You are moving
+   about 1,900 quads; the Subdivision modifier (level 2) shows the smooth dog that will print. X mirror is on.
+2. Keep it one closed, all-quad mesh. Modifier order stays Subdivision, then Armature. Lips and lid edges
+   are sharpened with Edge Crease (Shift+E), not extra loops.
+3. Paste and run `k9_panel.py`, press **Check**, then **Export**; or from a shell:
+   `blender -b --factory-startup placeholder/dogs.blend --python k9_panel.py -- --export Labrador`.
+   Export writes the SMOOTH surface (Subdivision applied at the viewport level) with the weights and every
+   fit shape key (15 sliders, a `.min` and a `.max` each; morph normals are left out, the app does not read
+   them); the cage in the file is not changed.
+4. `... --python placeholder/make_labrador_cage.py -- --verify`, then package (`breeds/README.md`).
+
+Traps:
+- The smooth surface must not pass through itself, at rest or at the end of any fit slider (the app has to
+  rebuild a dog that does, which takes seconds per export). `--seed` refuses to save one and `--verify` counts
+  the crossings of the exported file; after hand edits, run `--verify`.
+- The fit sliders are `FIT_IDS` in `make_placeholder_labrador.py`; the app shows a slider for every
+  `fit.<id>.min`/`.max` pair it finds, labelled from `src/ui/locale.ts` (`fitControl.fit.<id>`), else by its id.
+- Moving cage vertices moves the basis only if you edit with the Basis shape key selected, and the fit keys
+  do not follow a large reshape by themselves: check each `fit.*` key after one.
+- The joints are not refitted when the shape changes. After a big reshape, move `Labrador_rig`'s bones in
+  Edit Mode (never rename them) and repaint or re-run automatic weights.
+- `--shrinkwrap` is a one-off, never part of a build. It leaves the reference in the hidden collection
+  `Reference` (tick it in the Outliner to see it) and pictures in `<reference folder>/compare/`. Ears and
+  toes that are separate in the cage but fused in the reference get pulled flat: fix those by hand after.
+- `parts/make_parts.py` still reads the cage's coarse vertices for its composite renders (it was written
+  for the dense sculpt); it must evaluate the Subdivision first. Not done here: that folder is in work.

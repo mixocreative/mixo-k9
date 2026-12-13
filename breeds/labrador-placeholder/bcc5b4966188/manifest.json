@@ -4,13 +4,13 @@
   "lookVersion": "0.1.0",
   "id": "labrador-placeholder",
   "name": {
-    "en": "Labrador (draft sculpt)"
+    "en": "Labrador (draft base mesh)"
   },
   "units": "m",
   "restBoundsM": [
-    0.27358290553092957,
-    0.7273571112555146,
-    1.1331390738487244
+    0.26719774305820465,
+    0.7278099590912461,
+    1.1195977926254272
   ],
   "boneMap": {
     "root": "root",
@@ -68,25 +68,47 @@
   "shapeKeys": [
     "fit.build.min",
     "fit.build.max",
+    "fit.body-length.min",
+    "fit.body-length.max",
     "fit.leg-length.min",
     "fit.leg-length.max",
     "fit.muzzle-length.min",
     "fit.muzzle-length.max",
-    "fit.body-length.min",
-    "fit.body-length.max"
+    "fit.head-size.min",
+    "fit.head-size.max",
+    "fit.skull-width.min",
+    "fit.skull-width.max",
+    "fit.muzzle-depth.min",
+    "fit.muzzle-depth.max",
+    "fit.ear-set.min",
+    "fit.ear-set.max",
+    "fit.neck-length.min",
+    "fit.neck-length.max",
+    "fit.neck-thickness.min",
+    "fit.neck-thickness.max",
+    "fit.chest-depth.min",
+    "fit.chest-depth.max",
+    "fit.chest-width.min",
+    "fit.chest-width.max",
+    "fit.belly-tuck.min",
+    "fit.belly-tuck.max",
+    "fit.topline.min",
+    "fit.topline.max",
+    "fit.tail-set.min",
+    "fit.tail-set.max"
   ],
   "regions": [],
-  "topologyRevision": "0c2f8e4217edc9364bf71407c379c27636c0b38636eb4f071ed6da894f8f7264",
+  "topologyRevision": "2283e166343c459f14091c8b31383ac9ea26cfa720765d6b04d66b69c625e55c",
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "1739583f6c8de9abfdd4141542b70aa5233f9e76bf4470cd44a12a30936d03fc",
-      "bytes": 10282112
+      "sha256": "7e323e947c787ad481639fb5ed8e2a0e7f8556077c6eeb24043bc181d183feac",
+      "bytes": 6817460
     },
     {
       "path": "preview.glb",
-      "sha256": "abb84bab93e1dac7530dc14a077903c89838b588d619427e6f39632166f7efef",
-      "bytes": 3117828
+      "sha256": "386fcbe218ae9a12a55b24334d2bfb7a6f0ddd07049b6d0849a363a5560c6457",
+      "bytes": 3150696
     }
   ],
   "licence": "All rights reserved"

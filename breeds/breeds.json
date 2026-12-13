@@ -1,7 +1,7 @@
 {
   "labrador-placeholder": {
-    "title": "Labrador (draft sculpt)",
-    "live": "3d90529271eb839014506bc0a5902da78751bc2114c2b0723cacaff2efe847a0",
+    "title": "Labrador (draft base mesh)",
+    "live": "bcc5b4966188bdd51d312bd7c894da9c472d31c4976a9028a382cc1a74a125dc",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false

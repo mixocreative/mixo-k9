@@ -454,7 +454,7 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
     at them. Every stub pins `schemaVersion` to `0.1.0`.
 17. **`breeds/_fixture/` is a manifest only** (no mesh until Gate A2 has an exporter) and **is not listed in
     `breeds/breeds.json`**; tests reach the fixture by path. The one listed breed is `labrador-placeholder`, a
-    scripted draft sculpt, not approved (`breeds/README.md`).
+    draft low-poly cage exported as its subdivided surface, not approved (`breeds/README.md`).
 18. **`loadCatalogue` takes the index and a reader**, so the browser's bundled catalogue
     (`src/catalogue/shippedCatalogue.ts`) and the tests' files on disk go through the same checks.
 19. **The walk's count must match exactly**, not only "not drop": a higher count also fails, with a message
