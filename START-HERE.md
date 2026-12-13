@@ -345,7 +345,7 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
     at them. Every stub pins `schemaVersion` to `0.1.0`.
 17. **`breeds/_fixture/` is a manifest only** (no mesh until Gate A2 has an exporter) and **is not listed in
     `breeds/breeds.json`**; tests reach the fixture by path. The one listed breed is `labrador-placeholder`, a
-    scripted stand-in (`breeds/README.md`).
+    scripted draft sculpt, not approved (`breeds/README.md`).
 18. **`loadCatalogue` is not wired to the browser yet**: no stage lists content at Gate 0, so only tests call
     it. It takes the index and a reader, so Gate B adds the fetch without changing it.
 19. **The walk's count must match exactly**, not only "not drop": a higher count also fails, with a message

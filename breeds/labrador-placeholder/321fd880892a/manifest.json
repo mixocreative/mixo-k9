@@ -4,13 +4,13 @@
   "lookVersion": "0.1.0",
   "id": "labrador-placeholder",
   "name": {
-    "en": "Labrador (placeholder)"
+    "en": "Labrador (draft sculpt)"
   },
   "units": "m",
   "restBoundsM": [
-    0.25483450293540955,
-    0.7393659251974896,
-    1.2308188080787659
+    0.2592316120862961,
+    0.7304108131065732,
+    1.2110592126846313
   ],
   "boneMap": {
     "root": "root",
@@ -71,20 +71,22 @@
     "fit.leg-length.min",
     "fit.leg-length.max",
     "fit.muzzle-length.min",
-    "fit.muzzle-length.max"
+    "fit.muzzle-length.max",
+    "fit.body-length.min",
+    "fit.body-length.max"
   ],
   "regions": [],
-  "topologyRevision": "15eaa5d2f128868443983eaf695e9ac82de75af03b00262ad1b8c7b5ee252ca3",
+  "topologyRevision": "f2509c86c5c7245b23399c93d3a8c45b39262d8fdc566302e476560e3b99d34b",
   "files": [
     {
       "path": "detail.glb",
-      "sha256": "62e9336bd5b872effffe58094bdd04c64d4498da8f37a09e18620cf3327314a6",
-      "bytes": 3999948
+      "sha256": "8db4f272c2cfd27427f0ab989aa00db6b7b914a8b1b9b62d594d3f69358a9fd2",
+      "bytes": 10952204
     },
     {
       "path": "preview.glb",
-      "sha256": "1e67212029c6ebf070bee35fb5f5891d57d73ff34845deb1486d94972f0e5cee",
-      "bytes": 1216300
+      "sha256": "e137454d901a83889835cfe4074dc36fde5d0b07cef7dc025a2c19ec904cad4f",
+      "bytes": 3373680
     }
   ],
   "licence": "All rights reserved"
