@@ -8,17 +8,19 @@ the LEFT side or the centre line; the right side is mirrored, never typed.
 How the dog is made (three steps, the Blender file does the remeshing between them):
   1. base_parts()   - lofts through measured cross-sections: the centre body in vertical slices
                       from buttock to nose, each leg in horizontal slices from back to paw, the tail.
-  2. detail_parts() - the small closed forms added on top: ears, eyeballs, nose pad, toes, heel pads.
+  2. carve_base()   - the eye sockets, cut into the smoothed base; then
+     detail_parts() - the small closed forms added on top: ears, eyeballs, nose pad, toes, pads, dewclaws.
   3. sculpt(co, normals) - brush-like pushes and creases at named landmarks (stop, brows, cheeks,
                       flews, lip line, nostrils, muscles). Moves vertices only, so the solid stays closed.
 A dog owner judges this by its silhouette, so the tables below ARE the dog: change a number, look
 at the renders. Sizes are an adult male at 0.57 m withers (breed standard 56-57 cm).
 
 Known rough edges (a draft, not the owner's sculpt), so nobody takes them for decisions:
-  - eyes are a dark almond on a shallow ball: no lids, no tear duct;
-  - the coat is one smooth skin: muscles are hints, no ribs, no skin folds at the throat or flank;
-  - hindquarters read a little narrow and upright from behind; toes are plain rounded lumps;
-  - the ear root is a fused lump on the skull, and the lip line shows some brush chatter up close;
+  - eyes are a ball in a cut socket whose rim stands in for the lids: no tear duct, no haw;
+  - the coat is one smooth skin: muscles and bone points are low hints, no ribs, no throat folds;
+  - legs below the elbow and hock are plain columns; toes are arched lumps, pads only show from below;
+  - the ear is a flap fused to the skull and cheek, with no inner ear or fold of the leather;
+  - nostrils and the lip line are shallow cuts (a few remesh cells wide), chattery up close;
   - the mouth is closed and solid: an opened jaw stretches the lip line, it does not show a mouth.
 """
 
@@ -116,29 +118,29 @@ def mirror(part):
 #   y, top z, bottom z, half width, height of the widest point (0 bottom .. 1 top), top n, bottom n
 BODY = [
     (0.338, 0.480, 0.400, 0.030, 0.50, 2.0, 2.0),    # point of buttock
-    (0.325, 0.512, 0.365, 0.074, 0.55, 2.2, 2.0),
-    (0.295, 0.534, 0.338, 0.098, 0.60, 2.6, 2.0),    # croup, tail set
-    (0.240, 0.547, 0.312, 0.108, 0.60, 2.6, 2.0),    # hips
-    (0.170, 0.552, 0.304, 0.108, 0.60, 2.4, 2.1),    # loin: short and wide, a moderate tuck
-    (0.100, 0.553, 0.292, 0.113, 0.58, 2.4, 2.1),
-    (0.020, 0.553, 0.278, 0.122, 0.55, 2.3, 2.1),    # last ribs
-    (-0.060, 0.555, 0.266, 0.130, 0.52, 2.3, 2.2),   # widest of the barrel
-    (-0.140, 0.560, 0.262, 0.128, 0.50, 2.2, 2.3),   # deepest chest, brisket just under the elbow
-    (-0.200, 0.570, 0.266, 0.118, 0.50, 2.1, 2.4),   # withers; the chest is a broad U between the legs
-    (-0.250, 0.600, 0.288, 0.110, 0.52, 2.0, 2.3),   # neck sets in, broad
-    (-0.285, 0.645, 0.322, 0.102, 0.52, 2.0, 2.1),   # forechest, prosternum
-    (-0.305, 0.675, 0.365, 0.094, 0.50, 2.0, 2.0),   # neck: short, thick, a little arched
-    (-0.325, 0.702, 0.420, 0.088, 0.50, 2.0, 2.0),
-    (-0.342, 0.718, 0.485, 0.082, 0.50, 2.2, 2.0),   # occiput above, throat below
-    (-0.365, 0.729, 0.535, 0.079, 0.48, 2.3, 2.1),   # back skull, broad
-    (-0.405, 0.731, 0.556, 0.079, 0.46, 2.3, 2.1),   # broadest at the cheek bones
-    (-0.440, 0.727, 0.568, 0.074, 0.44, 2.4, 2.2),   # brow
-    (-0.453, 0.686, 0.575, 0.058, 0.40, 2.5, 2.5),   # stop (typed sharp: the smoothing rounds it)
-    (-0.470, 0.682, 0.578, 0.051, 0.42, 2.9, 2.5),   # muzzle root: deep, square
-    (-0.500, 0.678, 0.580, 0.049, 0.44, 3.0, 2.5),
-    (-0.532, 0.673, 0.583, 0.046, 0.45, 3.0, 2.5),
-    (-0.552, 0.668, 0.588, 0.042, 0.48, 2.7, 2.4),   # lips under the nose
-    (-0.564, 0.656, 0.600, 0.022, 0.50, 2.0, 2.0),
+    (0.325, 0.512, 0.365, 0.084, 0.55, 2.3, 2.0),
+    (0.295, 0.534, 0.338, 0.104, 0.60, 2.6, 2.0),    # croup, tail set: broad
+    (0.240, 0.547, 0.312, 0.114, 0.60, 2.6, 2.0),    # hips
+    (0.170, 0.552, 0.300, 0.103, 0.60, 2.4, 2.1),    # loin: short and wide, a moderate tuck
+    (0.100, 0.553, 0.288, 0.109, 0.58, 2.4, 2.1),
+    (0.020, 0.553, 0.272, 0.124, 0.55, 2.3, 2.1),    # last ribs
+    (-0.060, 0.555, 0.260, 0.132, 0.52, 2.3, 2.2),   # widest of the barrel
+    (-0.140, 0.560, 0.255, 0.130, 0.50, 2.2, 2.3),   # deepest chest: the brisket reaches below the elbow
+    (-0.200, 0.570, 0.258, 0.120, 0.50, 2.1, 2.4),   # withers; the chest is a broad U between the legs
+    (-0.250, 0.606, 0.280, 0.114, 0.52, 2.0, 2.3),   # neck sets in, broad
+    (-0.285, 0.652, 0.318, 0.107, 0.52, 2.0, 2.1),   # forechest, prosternum
+    (-0.305, 0.680, 0.362, 0.099, 0.50, 2.0, 2.0),   # neck: short, thick, a little arched
+    (-0.325, 0.704, 0.418, 0.092, 0.50, 2.0, 2.0),
+    (-0.342, 0.720, 0.485, 0.086, 0.50, 2.4, 2.0),   # occiput above, throat below
+    (-0.365, 0.727, 0.535, 0.082, 0.48, 2.8, 2.1),   # back skull: broad and flat between the ears
+    (-0.405, 0.728, 0.560, 0.082, 0.46, 2.8, 2.1),   # broadest at the cheek bones
+    (-0.440, 0.725, 0.574, 0.076, 0.44, 2.7, 2.2),   # brow
+    (-0.455, 0.694, 0.580, 0.060, 0.42, 2.6, 2.5),   # stop (typed sharp: the smoothing rounds it)
+    (-0.472, 0.688, 0.584, 0.053, 0.45, 3.0, 2.6),   # muzzle root: deep, square
+    (-0.505, 0.685, 0.586, 0.051, 0.46, 3.2, 2.7),
+    (-0.540, 0.682, 0.589, 0.049, 0.48, 3.2, 2.7),   # hardly tapers: an adult's muzzle is a box
+    (-0.564, 0.678, 0.593, 0.046, 0.50, 3.0, 2.6),   # lips under the nose
+    (-0.576, 0.668, 0.602, 0.030, 0.50, 2.2, 2.2),
 ]
 # Legs, horizontal slices from inside the body down to the paw (left side):
 #   z, front y, back y, inner x, outer x
@@ -157,35 +159,39 @@ FRONT_LEG = [
     (0.012, -0.264, -0.200, 0.057, 0.125),
 ]
 HIND_LEG = [
-    (0.520, 0.200, 0.290, 0.020, 0.084),     # rump
-    (0.460, 0.155, 0.334, 0.030, 0.117),     # hip, point of buttock behind
-    (0.400, 0.125, 0.337, 0.035, 0.126),     # thigh at its broadest
-    (0.345, 0.112, 0.328, 0.042, 0.127),
-    (0.300, 0.108, 0.318, 0.048, 0.124),     # stifle (knee) in front
-    (0.260, 0.142, 0.304, 0.054, 0.121),     # gaskin (second thigh)
-    (0.215, 0.198, 0.322, 0.057, 0.119),
-    (0.175, 0.248, 0.345, 0.059, 0.117),     # Achilles tendon runs to the hock
-    (0.150, 0.270, 0.356, 0.059, 0.118),     # hock, its point at the back
-    (0.120, 0.279, 0.345, 0.060, 0.117),
-    (0.070, 0.280, 0.337, 0.060, 0.116),     # rear pastern, upright
-    (0.040, 0.275, 0.336, 0.057, 0.119),
+    (0.520, 0.200, 0.290, 0.020, 0.092),     # rump
+    (0.460, 0.150, 0.336, 0.024, 0.126),     # hip, point of buttock behind
+    (0.400, 0.120, 0.340, 0.022, 0.133),     # thigh at its broadest: wide from behind too
+    (0.345, 0.106, 0.332, 0.032, 0.134),
+    (0.295, 0.098, 0.318, 0.046, 0.130),     # stifle (knee) in front, well bent
+    (0.255, 0.136, 0.300, 0.052, 0.126),     # gaskin (second thigh), muscled
+    (0.215, 0.186, 0.316, 0.055, 0.123),
+    (0.175, 0.236, 0.340, 0.058, 0.119),     # Achilles tendon runs to the hock
+    (0.140, 0.268, 0.360, 0.058, 0.119),     # hock, let down low, its point at the back
+    (0.110, 0.281, 0.348, 0.060, 0.117),
+    (0.065, 0.283, 0.338, 0.060, 0.116),     # rear pastern, short and upright
+    (0.040, 0.276, 0.336, 0.057, 0.119),
     (0.012, 0.266, 0.332, 0.055, 0.121),
 ]
 # Otter tail: thick at the root, tapering, carried just below the top line.  (x, y, z), radius
-TAIL = [((0, 0.300, 0.490), 0.044), ((0, 0.370, 0.484), 0.040), ((0, 0.450, 0.466), 0.033),
+TAIL = [((0, 0.300, 0.490), 0.047), ((0, 0.370, 0.484), 0.042), ((0, 0.450, 0.466), 0.033),
         ((0, 0.520, 0.440), 0.026), ((0, 0.585, 0.410), 0.018), ((0, 0.625, 0.390), 0.011)]
 
-EYE = (0.040, -0.4485, 0.690)   # centre of the eyeball: inside the head, only a shallow cap shows
-EYE_R = 0.0105
-NOSE = (0.0, -0.566, 0.654)
-NOSE_R = (0.022, 0.015, 0.017)
+EYE = (0.041, -0.452, 0.697)    # where the eye opens on the skin; the builder snaps it to the real surface
+EYE_AXIS = (0.72, 0.62, 0.30)   # inner corner to outer corner: out, back and a little up
+EYE_OPEN = (0.0140, 0.0074)     # half length and half height of the almond between the lids
+EYE_PIT = 0.0055                # how deep the socket is cut; its rim is the lids
+EYE_R = 0.011                   # eyeball; bigger than the opening is high, so the lids cover its top and bottom
+NOSE = (0.0, -0.574, 0.660)
+NOSE_R = (0.022, 0.012, 0.016)
 # Ear: the middle line of the flap from its root on the skull to its tip, with its half width.
 # It lies against the skull and cheek (the remesh fuses the two), only its edges stand proud.
-EAR = [((0.058, -0.350, 0.704), 0.022), ((0.070, -0.352, 0.707), 0.032), ((0.082, -0.356, 0.690), 0.038),
-       ((0.088, -0.363, 0.660), 0.035), ((0.087, -0.371, 0.628), 0.026), ((0.081, -0.378, 0.602), 0.013)]
+EAR = [((0.060, -0.350, 0.704), 0.020), ((0.072, -0.352, 0.706), 0.031), ((0.083, -0.356, 0.690), 0.037),
+       ((0.087, -0.363, 0.660), 0.033), ((0.085, -0.371, 0.628), 0.023), ((0.079, -0.378, 0.600), 0.011)]
 # Half thickness along the ear: fleshy at the root so it joins the skull with no gap behind it (a gap
-# would be a handle: still watertight, but a hole through the head). Never under two remesh cells.
-EAR_THICK = [0.014, 0.014, 0.012, 0.008, 0.008, 0.008]
+# would be a handle: still watertight, but a hole through the head), thin leather below. Never
+# under two remesh cells in all.
+EAR_THICK = [0.011, 0.011, 0.007, 0.005, 0.005, 0.005]
 # Paws: (centre of the pad mound, toe-tip y for inner and outer pairs)
 FRONT_PAW = ((0.091, -0.248, 0.031), -0.298, -0.288)
 HIND_PAW = ((0.088, 0.296, 0.030), 0.246, 0.256)
@@ -221,16 +227,40 @@ def paw_details(paw, heel_y):
     (cx, cy, _), tip_inner, tip_outer = paw
     parts = []
     for dx, tip in ((-0.027, tip_outer), (-0.009, tip_inner), (0.009, tip_inner), (0.027, tip_outer)):
-        knuckle = cy + (tip - cy) * 0.15
-        path = [(cx + 0.55 * dx, knuckle, 0.040), (cx + 0.85 * dx, (knuckle + tip) / 2, 0.041), (cx + dx, tip, 0.015)]
-        parts.append(tube(path, [0.0115, 0.0125, 0.0115], [0.012, 0.0135, 0.012], count=16))
+        root = cy + (tip - cy) * 0.10
+        knuckle = cy + (tip - cy) * 0.55
+        path = [(cx + 0.60 * dx, root, 0.040), (cx + 0.90 * dx, knuckle, 0.047), (cx + dx, tip, 0.013)]   # arched: a cat foot
+        parts.append(tube(path, [0.0095, 0.0105, 0.0095], [0.011, 0.012, 0.011], count=16))
     parts.append(ellipsoid((cx, heel_y, 0.014), (0.024, 0.017, 0.014), 16))   # the big pad behind the toes
     return parts
 
 
-def detail_parts():
+def pit(co, point, out, along, half, depth, flip=(1, 1, 1)):
+    """Cut a steep-walled oval pit: `half` = (half length along `along`, half height), `out` the
+    surface normal. Unlike push() the wall is steep, so the rim reads as an edge (lids, nostrils)."""
+    out, along = np.array(out, float) * flip, np.array(along, float) * flip
+    out /= np.linalg.norm(out)
+    along -= out * (along @ out)
+    along /= np.linalg.norm(along)
+    d = co - np.array(point, float) * flip
+    r2 = (d @ along / half[0]) ** 2 + (d @ np.cross(out, along) / half[1]) ** 2
+    co -= out * (depth * np.clip((1 - r2) * 3, 0, 1) * (np.abs(d @ out) < 0.012))[:, None]
+
+
+def carve_base(co, normals):
+    """Cut the eye sockets into the smoothed base, in place. Returns the left eyeball's centre: the
+    ball goes in with the details, set back so only an almond of it shows between the socket's rims."""
+    i = np.linalg.norm(co - np.array(EYE), axis=1).argmin()
+    point, out = co[i].copy(), normals[i] / np.linalg.norm(normals[i])
+    for flip in ((1, 1, 1), (-1, 1, 1)):
+        pit(co, point, out, EYE_AXIS, EYE_OPEN, EYE_PIT, flip)
+    return point - out * (EYE_R + 0.0015)
+
+
+def detail_parts(eyeball):
     ear = tube([p for p, _ in EAR], [w for _, w in EAR], EAR_THICK, wide=(0, -1, 0), n=3.0, count=32)
-    left = [ear, ellipsoid(EYE, (EYE_R,) * 3, 16)]
+    dewclaw = ellipsoid((FRONT_LEG[8][3] + 0.002, -0.208, 0.088), (0.0065, 0.008, 0.012), 12)   # inside of the front pastern
+    left = [ear, ellipsoid(eyeball, (EYE_R,) * 3, 20), dewclaw]
     left += paw_details(FRONT_PAW, -0.214) + paw_details(HIND_PAW, 0.324)
     return [ellipsoid(NOSE, NOSE_R, 20)] + left + [mirror(p) for p in left]
 
@@ -258,6 +288,9 @@ def crease(co, normals, line, width, depth):
     """Draw-brush stroke along a polyline: sink (depth > 0) or raise the surface along its normal."""
     for sign in ((1, -1) if any(abs(p[0]) > 1e-9 for p in line) else (1,)):
         pts = np.array(line, float) * [sign, 1, 1]
+        # Snap the typed line onto the skin: a stroke typed a few millimetres off the surface would
+        # otherwise fade out and leave a gap (the lip line did).
+        pts = np.array([co[np.linalg.norm(co - p, axis=1).argmin()] for p in pts])
         best = np.full(len(co), np.inf)
         for a, b in zip(pts, pts[1:]):
             t = np.clip((co - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
@@ -265,8 +298,8 @@ def crease(co, normals, line, width, depth):
         co -= normals * (depth * falloff(best / width))[:, None]
 
 
-LIP_LINE = [(0.000, -0.572, 0.620), (0.016, -0.569, 0.616), (0.032, -0.556, 0.610), (0.042, -0.535, 0.604),
-            (0.048, -0.506, 0.597), (0.051, -0.484, 0.590), (0.053, -0.468, 0.588)]
+LIP_LINE = [(0.000, -0.584, 0.630), (0.018, -0.582, 0.627), (0.040, -0.568, 0.622), (0.050, -0.545, 0.615),
+            (0.054, -0.512, 0.606), (0.056, -0.486, 0.598), (0.058, -0.468, 0.594)]
 
 
 def lip_z(y):
@@ -278,34 +311,43 @@ def lip_z(y):
 def sculpt(co, normals):
     """All brush work, in place. Order matters only where dabs overlap (socket before brow)."""
     # -- head
-    push(co, (0.039, -0.450, 0.690), 0.020, (-0.002, 0.003, 0)) # eye socket: the ball sits in, not on
-    push(co, (0.036, -0.440, 0.710), 0.022, (0.002, -0.005, 0.002))   # brow ridge over the eye
+    push(co, (0.040, -0.444, 0.716), 0.022, (0.002, -0.004, 0.002))   # brow ridge over the eye
     push(co, (0, -0.448, 0.712), 0.018, (0, 0.003, -0.004))     # furrow running up from the stop
-    push(co, (0.076, -0.398, 0.615), 0.040, (0.004, 0, 0))      # cheek (masseter)
-    push(co, (0.058, -0.455, 0.638), 0.022, (-0.004, 0, 0))     # hollow under the eye, before the cheek
-    push(co, (0.049, -0.492, 0.598), 0.034, (0.002, 0, -0.004)) # flews: the pendulous upper lip
-    push(co, (0.042, -0.545, 0.630), 0.024, (0.003, -0.001, 0)) # whisker pads
-    push(co, (0, -0.530, 0.574), 0.032, (0, 0, 0.005))          # the chin is shallower than the flews
-    crease(co, normals, LIP_LINE, 0.007, 0.004)
-    crease(co, normals, [(0, -0.578, 0.640), (0, -0.572, 0.621)], 0.004, 0.002)       # philtrum
-    push(co, (0.0095, -0.580, 0.656), 0.0065, (-0.001, 0.006, 0))                    # nostrils
-    crease(co, normals, [(0.013, -0.578, 0.653), (0.021, -0.571, 0.651)], 0.0035, 0.002)   # their side slits
+    crease(co, normals, [(0, -0.440, 0.728), (0, -0.385, 0.730)], 0.014, 0.002)      # and on over the flat skull
+    push(co, (0, -0.340, 0.722), 0.022, (0, 0.003, 0.003))      # occiput
+    push(co, (0.078, -0.400, 0.612), 0.040, (0.004, 0, 0))      # cheek (masseter)
+    push(co, (0.060, -0.458, 0.648), 0.022, (-0.004, 0, 0))     # hollow under the eye, before the cheek
+    push(co, (0.052, -0.490, 0.600), 0.030, (0.003, 0, -0.006)) # flews: the pendulous upper lip, lowest at its corner
+    push(co, (0.046, -0.552, 0.640), 0.024, (0.003, -0.001, 0)) # whisker pads
+    push(co, (0, -0.540, 0.588), 0.032, (0, 0, 0.005))          # the chin is shallower than the flews
+    crease(co, normals, LIP_LINE, 0.0075, 0.004)
+    push(co, (0.056, -0.470, 0.594), 0.010, (-0.004, 0.002, 0)) # the corner of the mouth, tucked under the flew
+    crease(co, normals, [(0, -0.587, 0.668), (0, -0.587, 0.648), (0, -0.584, 0.630)], 0.0035, 0.002)   # septum groove, then philtrum
+    for flip in ((1, 1, 1), (-1, 1, 1)):                        # nostrils: comma-shaped, opening to the side
+        pit(co, (0.0095, -0.585, 0.661), (0.25, -1, 0.1), (1, 0.2, -0.35), (0.0065, 0.004), 0.006, flip)
+    crease(co, normals, [(0.014, -0.583, 0.658), (0.021, -0.577, 0.655)], 0.003, 0.0025)   # their side slits
     # -- neck and trunk
-    push(co, (0, -0.292, 0.400), 0.060, (0, -0.005, 0))         # prosternum, the breast bone's point
-    push(co, (0.100, 0.105, 0.420), 0.075, (-0.007, 0, 0))      # hollow of the flank
+    push(co, (0, -0.300, 0.400), 0.070, (0, -0.007, 0))         # prosternum, the breast bone's point
+    crease(co, normals, [(0.040, -0.290, 0.440), (0.050, -0.270, 0.360)], 0.035, 0.0015)   # groove between it and the shoulder
+    push(co, (0.108, 0.105, 0.420), 0.075, (-0.007, 0, 0))      # hollow of the flank
+    crease(co, normals, [(0.126, 0.050, 0.320), (0.112, 0.085, 0.470)], 0.040, 0.002)   # where the ribs end and the loin begins
     crease(co, normals, [(0.116, -0.265, 0.455), (0.106, -0.225, 0.530)], 0.030, 0.003)   # front edge of the shoulder blade
-    crease(co, normals, [(0.127, -0.118, 0.330), (0.116, -0.125, 0.470)], 0.030, 0.003)   # behind the triceps
+    crease(co, normals, [(0.110, -0.200, 0.530), (0.126, -0.250, 0.430)], 0.012, -0.002)  # its spine, a low ridge
+    crease(co, normals, [(0.129, -0.118, 0.330), (0.118, -0.125, 0.470)], 0.030, 0.003)   # behind the triceps
     # -- front leg
-    push(co, (0.126, -0.215, 0.440), 0.060, (0.004, 0, 0))      # shoulder muscle
-    push(co, (0.120, -0.150, 0.385), 0.050, (0.003, 0.004, 0))  # triceps
-    push(co, (0.106, -0.150, 0.300), 0.022, (0, 0.006, -0.002)) # point of the elbow
+    push(co, (0.128, -0.215, 0.440), 0.060, (0.004, 0, 0))      # shoulder muscle
+    push(co, (0.122, -0.150, 0.385), 0.050, (0.004, 0.004, 0))  # triceps
+    push(co, (0.106, -0.148, 0.302), 0.022, (0, 0.007, -0.002)) # point of the elbow, bone under the skin
+    push(co, (0.091, -0.180, 0.112), 0.016, (0, 0.004, 0))      # pisiform: the knob behind the carpus
+    crease(co, normals, [(0.124, -0.200, 0.250), (0.122, -0.205, 0.150)], 0.012, 0.0015)  # between the forearm muscles
     # -- hind leg
-    push(co, (0.127, 0.230, 0.400), 0.070, (0.003, 0, 0))       # thigh muscle
-    push(co, (0.088, 0.113, 0.298), 0.030, (0, -0.006, 0))      # stifle
-    crease(co, normals, [(0.120, 0.275, 0.300), (0.116, 0.250, 0.470)], 0.035, 0.0012)   # between the thigh muscles
-    push(co, (0.118, 0.295, 0.215), 0.030, (-0.003, 0, 0))      # hollow before the Achilles tendon
-    push(co, (0.060, 0.295, 0.215), 0.030, (0.002, 0, 0))
-    push(co, (0.088, 0.353, 0.156), 0.020, (0, 0.004, 0))       # point of the hock
+    push(co, (0.134, 0.225, 0.400), 0.070, (0.004, 0, 0))       # thigh muscle
+    push(co, (0.092, 0.100, 0.295), 0.030, (0, -0.006, 0))      # stifle
+    crease(co, normals, [(0.131, 0.285, 0.300), (0.128, 0.265, 0.460)], 0.030, 0.002)    # between the thigh muscles
+    push(co, (0.126, 0.225, 0.240), 0.035, (0.004, 0, 0))       # gaskin muscle
+    push(co, (0.122, 0.300, 0.190), 0.024, (-0.004, 0, 0))      # hollow before the Achilles tendon, both sides
+    push(co, (0.056, 0.300, 0.190), 0.024, (0.003, 0, 0))
+    push(co, (0.088, 0.358, 0.145), 0.020, (0, 0.005, 0))       # point of the hock, bone under the skin
     np.maximum(co[:, 2], 0.0, out=co[:, 2])                     # paws stand flat on the plate
 
 
@@ -342,12 +384,12 @@ JOINTS = {
     "neck.01": ((0, -0.215, 0.520), (0, -0.272, 0.578)),
     "neck.02": ((0, -0.272, 0.578), (0, -0.325, 0.632)),
     "head": ((0, -0.325, 0.632), (0, -0.440, 0.652)),
-    "snout": ((0, -0.456, 0.632), (0, -0.562, 0.626)),
-    "jaw": ((0, -0.385, 0.594), (0, -0.555, 0.590)),            # hinge under and behind the eye
-    "tongue.01": ((0, -0.410, 0.594), (0, -0.445, 0.594)),
-    "tongue.02": ((0, -0.445, 0.594), (0, -0.480, 0.594)),
-    "tongue.03": ((0, -0.480, 0.594), (0, -0.515, 0.594)),
-    "tongue.04": ((0, -0.515, 0.594), (0, -0.548, 0.594)),
+    "snout": ((0, -0.458, 0.640), (0, -0.575, 0.636)),
+    "jaw": ((0, -0.385, 0.612), (0, -0.565, 0.598)),            # hinge under and behind the eye
+    "tongue.01": ((0, -0.410, 0.604), (0, -0.445, 0.604)),
+    "tongue.02": ((0, -0.445, 0.604), (0, -0.480, 0.604)),
+    "tongue.03": ((0, -0.480, 0.604), (0, -0.515, 0.604)),
+    "tongue.04": ((0, -0.515, 0.604), (0, -0.548, 0.604)),
     **{f"tail.0{i + 1}": (_tail_at(i / 5), _tail_at((i + 1) / 5)) for i in range(5)},
     "eye.L": (EYE, (EYE[0], EYE[1] - 0.025, EYE[2])),
     "eyelid.upper.L": ((EYE[0], EYE[1], EYE[2] + 0.011), (EYE[0], EYE[1] - 0.025, EYE[2] + 0.011)),
@@ -360,15 +402,15 @@ JOINTS = {
     "forearm.L": ((0.091, -0.188, 0.305), (0.091, -0.210, 0.112)),       # to the carpus
     "front_pastern.L": ((0.091, -0.210, 0.112), (0.091, -0.228, 0.042)),
     "front_paw.L": ((0.091, -0.228, 0.042), (0.091, -0.290, 0.012)),
-    "thigh.L": ((0.070, 0.235, 0.465), (0.088, 0.145, 0.300)),           # hip to stifle
-    "shin.L": ((0.088, 0.145, 0.300), (0.088, 0.322, 0.160)),            # to the hock
-    "hind_pastern.L": ((0.088, 0.322, 0.160), (0.088, 0.310, 0.042)),
+    "thigh.L": ((0.070, 0.235, 0.465), (0.088, 0.135, 0.295)),           # hip to stifle
+    "shin.L": ((0.088, 0.135, 0.295), (0.088, 0.320, 0.148)),            # to the hock
+    "hind_pastern.L": ((0.088, 0.320, 0.148), (0.088, 0.310, 0.042)),
     "hind_paw.L": ((0.088, 0.310, 0.042), (0.088, 0.250, 0.012)),
 }
 
 
 if __name__ == "__main__":   # self-check without Blender: python labrador_anatomy.py
-    for verts, faces in base_parts() + detail_parts():
+    for verts, faces in base_parts() + detail_parts(EYE):
         edges = {}
         for face in faces:
             for a, b in zip(face, face[1:] + face[:1]):
@@ -377,7 +419,7 @@ if __name__ == "__main__":   # self-check without Blender: python labrador_anato
         assert np.isfinite(verts).all()
     body = body_part()[0]
     assert abs(withers_height(body) - 0.57) < 0.005, withers_height(body)
-    assert abs(lip_z(-0.506) - 0.597) < 1e-6
+    assert abs(lip_z(-0.512) - 0.606) < 1e-6
     masks = own_masks(np.array([EAR[3][0], (-EAR[3][0][0],) + EAR[3][0][1:], TAIL[3][0], (0, 0, 0.4)], float))
     assert [m.tolist() for m in masks.values()] == [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]], masks
     print("labrador_anatomy: ok")
