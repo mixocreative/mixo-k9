@@ -1,5 +1,5 @@
 <!-- GENERATED FILE: do not edit. Source: mixo-app-style wordmark/make_wordmark.py, product "K9".
-     Regenerate: npm run gen:wordmark. If the width in the viewBox changes, change --wordmark-ratio in
+     Regenerate: npm run gen:wordmark. If the width in the viewBox changes, change the wordmark ratio in
      src/ui/styles/shell.css to match. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 914 186" fill="currentColor" role="img">
   <title>mixoK9</title>

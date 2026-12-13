@@ -24,7 +24,7 @@
 :root[data-ui-style='industrial'] button svg { flex: none; width: 14px; height: 14px; fill: currentColor; }
 :root[data-ui-style='industrial'] button:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 var(--ink); }
 /* Hover is one surface step. The :not()s keep it off the filled keys, whose words are not ink. */
-:root[data-ui-style='industrial'] button:hover:not(:disabled):not(.primary):not([aria-pressed='true']) {
+:root[data-ui-style='industrial'] button:hover:not(:disabled):not(.primary):not(.active):not([aria-pressed='true']) {
   background: var(--sunken); border-color: var(--ink); color: var(--ink);
 }
 :root[data-ui-style='industrial'] .primary { border-color: var(--ink); }

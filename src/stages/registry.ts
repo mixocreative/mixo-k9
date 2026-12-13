@@ -2,6 +2,7 @@
 // Add a stage HERE first: code, tests, logs and docs use its id, never a copy of its title.
 // Ids use screen words (D-IDS-1) and are never renamed or reused.
 // Trap: this file is pure data. No React, no CSS, no import.meta: the stage walk imports it from Node.
+import type { StringKey } from '../ui/locale';
 
 export type StageKind = 'stage' | 'mode' | 'dialog' | 'job';
 /** What must be true for a gated stage to exist: the breed has a procedural coat; this is a development build. */
@@ -11,8 +12,8 @@ export type MoveReason = 'user' | 'restore' | 'exportDone' | 'exportFailed' | 'c
 
 export interface StageEntry {
   kind: StageKind;
-  /** Key of the title in src/ui/locale.ts. */
-  titleKey: string;
+  /** Key of the title in src/ui/locale.ts; a stage without a string does not compile. */
+  titleKey: StringKey;
   /** The folder that owns the stage's code. All share src/stages/ until a stage has a file of its own. */
   owner: string;
   /** The stage exists only while this gate is open. */

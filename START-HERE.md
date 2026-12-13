@@ -25,6 +25,31 @@ npm run guard      # every guard on the repo (tests/guards/README.md lists them)
 `npm run guard` ends with `commits-check`, which builds every commit not yet on `origin/main` in a scratch
 worktree: slow before a push of many commits, instant after it.
 
+## Stages
+
+Declared once in `src/stages/registry.ts` (ids, kinds, gates and the table of allowed moves); that file is the
+truth and `src/stages/README.md` is the map. Every move goes through `goTo(stageId, reason)`, which logs one
+line: `[stage] fit -> pose  reason=user  kept=none  discarded=none`. Open the app with `?where=1` to see the
+current stage id and every `data-ui` name on screen.
+
+| Id | Kind | What the person does |
+| --- | --- | --- |
+| `boot` | stage | waits; moves on to `breed` |
+| `breed` | stage | picks a breed |
+| `fit` | stage | sets proportions, shapes, shoulder height |
+| `coat` | stage | coat settings; exists only for a breed with a procedural coat |
+| `colour` / `colour.paint` | stage / mode | colours and markings / "Paint patches" |
+| `collar` | stage | collar and tag |
+| `pose` / `pose.rotate` / `pose.drag` | stage / modes | presets and sliders / "Rotate joints" / "Drag paws" |
+| `face` | stage | expression, mouth, tongue |
+| `export.setup` | stage | print profile, size, base |
+| `export.running` | job state | waits or cancels |
+| `export.result` | stage | Printable or Failed; edit or export again |
+| `project.open`, `project.recover`, `diagnostics` | dialogs | over the current stage |
+| `dev.assetPreview` | stage | development builds only |
+
+At Gate 0 every stage is a placeholder drawn by `src/stages/Shell.tsx`.
+
 ## The look
 
 Industrial, minimal, light only (D-UI-1), from the mixo-app-style skill. `src/ui/styles/index.css` is the one
@@ -86,5 +111,17 @@ Where the spec was open, the simplest reading was taken. Each is a choice to con
    generated paths into a component. Its aspect ratio is repeated in `shell.css` (the trap is named there).
 8. **Palette values beyond the ones the skill names** (the blue accent, hairlines, muted, note, status colours,
    `--k9-region`) are picks made here, in `src/ui/styles/palette.css`. The owner should look at them.
-9. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
+9. **A stage's root handle is `<stageId>.root`** (the spec says `<stageId>.<part>` for roots and controls).
+   Without the suffix a mode's root (`pose.rotate`) and a control of its stage could share a name.
+10. **A mode is entered only from its stage and Done returns to it**; the spec's transition rules do not
+    mention modes.
+11. **`boot` → `breed` is logged with reason `restore`** (nothing to restore). The closed reason list has no
+    "first run".
+12. **Dialogs open over any stage or mode except `boot`, and not over the running export.** With no header
+    menu yet, their doors are placeholder keys in each stage's controls.
+13. **Not built, because they are features of later gates:** the header's New, Open, Save and language menu;
+    the "Print with" readout; view keys; dragging the narrow sheet to full height; `restore` and `capability`
+    moves. `export.running` has two stand-in keys for "export finishes" and "export fails" until a worker
+    exists.
+14. **A fixture is matched to its schema by folder name**: `tests/fixtures/<name>/*.json` against
    `schemas/<name>.schema.json`.

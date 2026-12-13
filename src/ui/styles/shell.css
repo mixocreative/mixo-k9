@@ -11,3 +11,64 @@
   -webkit-mask: url('/wordmark.svg') center / contain no-repeat;
   mask: url('/wordmark.svg') center / contain no-repeat;
 }
+
+/* ---- The frame. Two layouts, chosen by width and pointer (spec §04A "Layout").
+   WIDE (>= 900px and a fine pointer): header / step list | stage | controls / status line.
+   The stage's own root is the middle area; the step list and status line belong to the shell. ---- */
+.shell {
+  display: grid; gap: var(--pad);
+  height: 100dvh;
+  grid-template:
+    'header header header' auto
+    'steps viewport controls' minmax(0, 1fr)
+    'status status status' auto
+    / var(--panel-left) minmax(0, 1fr) var(--panel-right);
+}
+.shell > header {
+  grid-area: header;
+  /* The header grows by the notch instead of hiding under it. */
+  height: calc(var(--header-h) + env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+}
+/* The 3px at the bottom of each scrolling area keeps a key's lip from being clipped. */
+.steps { grid-area: steps; display: flex; flex-direction: column; gap: calc(var(--gap) + 2px); padding: 0 0 3px var(--pad); overflow: auto; }
+.viewport { grid-area: viewport; padding: var(--pad) calc(var(--pad) * 2); overflow: auto; }
+.controls { grid-area: controls; display: flex; flex-direction: column; gap: calc(var(--gap) + 2px); padding: 0 var(--pad) 3px 0; overflow: auto; }
+.status { grid-area: status; padding-bottom: env(safe-area-inset-bottom); height: calc(var(--footer-h) + env(safe-area-inset-bottom)); }
+.dialog-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pad); padding: var(--pad); }
+
+/* NARROW (phones: < 900px, or any coarse pointer): header / stage / scrolling step bar / status / bottom sheet.
+   Trap: the two conditions are joined by a comma on purpose. A wide tablet with a coarse pointer is narrow.
+   shortcut: the sheet is a fixed half height; it drags to full when a stage first has more than fits (Gate B). */
+@media (max-width: 899px), (pointer: coarse) {
+  .shell {
+    grid-template:
+      'header' auto
+      'viewport' minmax(0, 1fr)
+      'steps' auto
+      'status' auto
+      'controls' 50dvh
+      / minmax(0, 1fr);
+  }
+  .steps { flex-direction: row; padding: 0 var(--pad) 3px; }
+  .steps button { flex: none; }
+  .viewport { margin: 0 var(--pad); }
+  .status { padding-bottom: 0; height: var(--footer-h); }
+  .controls { padding: 0 var(--pad) calc(3px + env(safe-area-inset-bottom)); }
+}
+
+/* ---- ?where=1 (spec §11): the stage id in a corner and the data-ui name on every part. ---- */
+.where { display: none; }
+:root[data-where] .where {
+  display: block; position: fixed; right: var(--pad); bottom: calc(var(--footer-h) + var(--pad)); z-index: 1;
+  margin: 0; padding: 2px 6px;
+  background: var(--ink); color: var(--surface);
+  font-family: var(--font-number); font-size: var(--small-size);
+}
+:root[data-where] [data-ui] { outline: 1px dashed var(--accent); outline-offset: -1px; white-space: nowrap; }
+:root[data-where] [data-ui]:not(.where)::after {
+  content: attr(data-ui);
+  padding: 0 2px;
+  background: var(--surface); color: var(--accent-strong);
+  font: 400 9px var(--font-number);
+}
