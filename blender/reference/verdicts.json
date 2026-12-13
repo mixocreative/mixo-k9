@@ -1,5 +1,5 @@
 {
- "hy2.0-labrador-seed1234-oct512.glb": "good: broad head, otter tail, four separated legs; chest a little narrow from a side-only image. CHOSEN",
+ "hy2.0-labrador-seed1234-oct512.glb": "good: broad head, otter tail, four separated legs; chest a little narrow from a side-only image. Runner-up to 2.1",
  "hy2.0-golden-retriever-seed1234.glb": "good: four legs; feathering is lumpy noise; hind hock a little stubby. CHOSEN",
  "hy2.0-german-shepherd-seed1234.glb": "good: erect ears, four legs; slightly fox-like thin body. CHOSEN",
  "hy2.0-french-bulldog-seed1234.glb": "usable: an extra ear spike behind the left ear (far ear doubled); retry pending. CHOSEN",
@@ -20,5 +20,6 @@
  "hy2.0-shiba-inu-seed1234.glb": "good: curled tail, erect ears, four legs; tail fur is lumpy. CHOSEN",
  "hy2.0-bernese-seed1234.glb": "good: four legs, plume tail; coat lumpy. CHOSEN",
  "hy2.0-maltese-seed1234.glb": "usable: four legs; tail is a hollow loop and the coat is lumpy. CHOSEN",
- "hy2.0-greyhound-seed1234.glb": "good: narrow head, deep chest, tucked waist, four legs. CHOSEN"
+ "hy2.0-greyhound-seed1234.glb": "good: narrow head, deep chest, tucked waist, four legs. CHOSEN",
+ "hy2.1-labrador-seed1234.glb": "best of the two: deeper, wider chest and heavier head, tail and four legs as good. 1235 s only because the GPU was shared. CHOSEN for labrador_hunyuan.glb"
 }

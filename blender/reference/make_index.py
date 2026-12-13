@@ -11,7 +11,7 @@ out = ["# Raw Hunyuan3D outputs", "",
        "Every file here is the **unmodified** Hunyuan3D output (trimesh GLB, Hunyuan's own frame and scale). Renders `<file minus .glb>_<view>.png` "
        "use the same transform as the cleaned meshes (rotate, drop to Z=0, scale) and the same cameras as `../renders/`, but no cleanup: "
        "what you see is what the model made. Cleaned results are `../<breed>_hunyuan.glb`.", "",
-       "Size rule: the raw GLBs total well over 150 MB, so only the Labrador raw GLB is committed; the rest stay on disk at "
+       "Size rule: the raw GLBs total well over 150 MB, so only the two Labrador raw GLBs (2.0 and 2.1, the comparison) are committed; the rest stay on disk at "
        "`S:\\ai\\k9\\blender\\reference\\raw\\`. Every render is committed.", "",
        "| file | model | image | seed | resolution (octree) | time | triangles | glb size | verdict |", "|---|---|---|---|---|---|---|---|---|"]
 for f, c in rows.items():

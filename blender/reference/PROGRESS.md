@@ -14,3 +14,4 @@ Appended as breeds land. Format: breed - status - note.
 - yorkshire-terrier - done but weak (the source image is tailless with a blunt face; the mesh follows it)
 - miniature-schnauzer, shiba-inu, bernese, maltese, greyhound - done
 - All 22 breeds: no FAILED. Renders re-made after a camera-crop fix (tall dogs).
+- labrador: 2.1 compared with 2.0 on the same image and seed; 2.1 is better and is now labrador_hunyuan.glb (see README).

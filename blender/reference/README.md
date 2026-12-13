@@ -4,7 +4,7 @@ Realistic dog meshes made with Tencent Hunyuan3D (decision 2026-12-14), used as 
 
 | Path | What |
 |---|---|
-| `<breed-id>_hunyuan.glb` | Cleaned reference per breed: nose to -Y, Z up, paws at Z=0, centred on X/Y, scaled so the **withers** (top of the shoulder blades, not the head) are at the breed's real height (table below). Largest shell only, holes filled, watertight, <= 300k triangles. |
+| `<breed-id>_hunyuan.glb` (Labrador from Hunyuan3D-2.1, the other 21 from 2.0) | Cleaned reference per breed: nose to -Y, Z up, paws at Z=0, centred on X/Y, scaled so the **withers** (top of the shoulder blades, not the head) are at the breed's real height (table below). Largest shell only, holes filled, watertight, <= 300k triangles. |
 | `images/codex/<breed-id>.png` | The input image per breed: "generated with OpenAI image generation via Codex CLI" (true side profile, grey studio background). |
 | `raw/` | The untouched Hunyuan output of every generation plus a raw render of each and `INDEX.md` (model, seed, resolution, time, triangles, verdict). |
 | `renders/<breed-id>_{side,front,back,top,three_quarter,head}.png` | Renders of the cleaned mesh (Blender Workbench, orthographic). |
@@ -70,3 +70,7 @@ All 22 cleaned meshes: 300,000 triangles (decimated from 350k-630k), one shell, 
 > “Territory” shall mean the worldwide territory, excluding the territory of the European Union, United Kingdom and South Korea.
 
 and section 5(c): "You must not use, reproduce, modify, distribute, or display the Tencent Hunyuan 3D 2.0 Works, Output or results of the Tencent Hunyuan 3D 2.0 Works outside the Territory. Any such use outside the Territory is unlicensed and unauthorized under this Agreement." Section 5(b) also forbids using the Output "to improve any other AI model". Practical effect for mixo-k9: these meshes and anything shown or distributed from them must not be used in the EU, UK or South Korea; reference-only use in Taiwan is inside the Territory. The mesh is a modelling reference; the shipped cages are our own geometry, but check the licence with a lawyer before shipping a product derived from it.
+
+## Hunyuan3D-2.0 vs 2.1 (Labrador, same image, seed 1234, octree 384)
+
+Renders side by side: `raw/hy2.0-labrador-seed1234-oct512_*.png` (2.0, octree 512) and `raw/hy2.1-labrador-seed1234_*.png` (2.1). **2.1 is better**: the chest is deeper and wider (the 2.0 chest is narrow in the front view), the head and neck folds are better modelled, legs and otter tail are equally good. So `labrador_hunyuan.glb` is the 2.1 result. The other 21 breeds stay on 2.0 because 2.1 took 1235 s (peak 7.7 GiB allocated) while another process held 12-16 GB of the 3090 and the card spilled into system memory; 2.0 needs 5.7 GiB and took about 59 s. On a free GPU 2.1 ran at about 3 s per step in its first steps (not measured to the end). To redo any breed with 2.1 when the GPU is free: `python run_breed.py <breed-id> --model 2.1` (writes `raw/hy2.1-...` and overwrites `<breed-id>_hunyuan.glb`; check `nvidia-smi` and the lock file `.tmp/gpu.lock` first). 2.1 loads a pickled `.ckpt` from the official `tencent/Hunyuan3D-2.1` repo, so only run it from that repo.

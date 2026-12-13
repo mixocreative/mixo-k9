@@ -2,11 +2,11 @@
 
 Every file here is the **unmodified** Hunyuan3D output (trimesh GLB, Hunyuan's own frame and scale). Renders `<file minus .glb>_<view>.png` use the same transform as the cleaned meshes (rotate, drop to Z=0, scale) and the same cameras as `../renders/`, but no cleanup: what you see is what the model made. Cleaned results are `../<breed>_hunyuan.glb`.
 
-Size rule: the raw GLBs total well over 150 MB, so only the Labrador raw GLB is committed; the rest stay on disk at `S:\ai\k9\blender\reference\raw\`. Every render is committed.
+Size rule: the raw GLBs total well over 150 MB, so only the two Labrador raw GLBs (2.0 and 2.1, the comparison) are committed; the rest stay on disk at `S:\ai\k9\blender\reference\raw\`. Every render is committed.
 
 | file | model | image | seed | resolution (octree) | time | triangles | glb size | verdict |
 |---|---|---|---|---|---|---|---|---|
-| hy2.0-labrador-seed1234-oct512.glb | 2.0 | labrador.png | 1234 | 512 | 479.4 s | 627,036 | 11 MB | good: broad head, otter tail, four separated legs; chest a little narrow from a side-only image. CHOSEN |
+| hy2.0-labrador-seed1234-oct512.glb | 2.0 | labrador.png | 1234 | 512 | 479.4 s | 627,036 | 11 MB | good: broad head, otter tail, four separated legs; chest a little narrow from a side-only image. Runner-up to 2.1 |
 | hy2.0-golden-retriever-seed1234.glb | 2.0 | golden-retriever.png | 1234 | 384 | 58.6 s | 402,616 | 7 MB | good: four legs; feathering is lumpy noise; hind hock a little stubby. CHOSEN |
 | hy2.0-german-shepherd-seed1234.glb | 2.0 | german-shepherd.png | 1234 | 384 | 58.6 s | 365,452 | 7 MB | good: erect ears, four legs; slightly fox-like thin body. CHOSEN |
 | hy2.0-french-bulldog-seed1234.glb | 2.0 | french-bulldog.png | 1234 | 384 | 58.4 s | 529,796 | 10 MB | usable: an extra ear spike behind the left ear (far ear doubled); retry pending. CHOSEN |
@@ -28,3 +28,4 @@ Size rule: the raw GLBs total well over 150 MB, so only the Labrador raw GLB is 
 | hy2.0-bernese-seed1234.glb | 2.0 | bernese.png | 1234 | 384 | 59.8 s | 489,296 | 9 MB | good: four legs, plume tail; coat lumpy. CHOSEN |
 | hy2.0-maltese-seed1234.glb | 2.0 | maltese.png | 1234 | 384 | 59.9 s | 696,878 | 13 MB | usable: four legs; tail is a hollow loop and the coat is lumpy. CHOSEN |
 | hy2.0-greyhound-seed1234.glb | 2.0 | greyhound.png | 1234 | 384 | 63.3 s | 346,868 | 6 MB | good: narrow head, deep chest, tucked waist, four legs. CHOSEN |
+| hy2.1-labrador-seed1234.glb | 2.1 | labrador.png | 1234 | 384 | 1234.8 s | 369,032 | 7 MB | best of the two: deeper, wider chest and heavier head, tail and four legs as good. 1235 s only because the GPU was shared. CHOSEN for labrador_hunyuan.glb |
