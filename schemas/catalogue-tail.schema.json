@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "catalogue-tail.schema.json",
+  "title": "Catalogue item: a swappable tail part (spec §01 Extension points, D-PARTS-1)",
+  "$comment": "0.1.0: structural, written with the first parts (blender/parts/make_parts.py). It fixes the shape only; the step that wires parts into the app settles each field's meaning and bumps the version. The solid is <version>.glb beside this file: one mesh (the subdivided cage) in the master rig's space, skinned to joints named as `chain`.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "kind",
+    "id",
+    "version",
+    "name",
+    "needs",
+    "solid",
+    "chain",
+    "attachBone",
+    "sides",
+    "lengthReferenceM"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1.0"
+    },
+    "kind": {
+      "const": "tail"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "name": {
+      "type": "object",
+      "required": [
+        "en"
+      ],
+      "properties": {
+        "en": {
+          "type": "string"
+        },
+        "zh-Hant": {
+          "type": "string"
+        },
+        "ja": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "retired": {
+      "type": "boolean"
+    },
+    "needs": {
+      "type": "object",
+      "properties": {
+        "bones": {
+          "type": "array",
+          "items": {
+            "$ref": "rig-0.1.0.json#/$defs/boneId"
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "$ref": "rig-0.1.0.json#/$defs/capabilityId"
+          }
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "$ref": "look-0.1.0.json#/$defs/regionId"
+          }
+        },
+        "chains": {
+          "type": "array",
+          "items": {
+            "$ref": "rig-0.1.0.json#/$defs/chainId"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "solid": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*\\.glb$"
+    },
+    "thumbnail": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*\\.png$"
+    },
+    "like": {
+      "type": "string",
+      "$comment": "Breeds that carry this shape; a hint for the person choosing, not a rule."
+    },
+    "chain": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "rig-0.1.0.json#/$defs/boneId"
+      },
+      "$comment": "The bones the solid is skinned to, root to tip."
+    },
+    "attachBone": {
+      "$ref": "rig-0.1.0.json#/$defs/boneId",
+      "$comment": "The solid's root is at this bone's head."
+    },
+    "sides": {
+      "type": "array",
+      "items": {
+        "const": "centre"
+      },
+      "minItems": 1,
+      "maxItems": 1
+    },
+    "hides": {
+      "type": "array",
+      "items": {
+        "$ref": "look-0.1.0.json#/$defs/regionId"
+      },
+      "$comment": "The breed's own sculpted skin this part replaces."
+    },
+    "lengthReferenceM": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "$comment": "The master rig's chain length the solid is sized for: scale = the breed's fitted chain length / this."
+    },
+    "lengthRatio": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "$comment": "The part's own length / the chain length."
+    },
+    "cageQuads": {
+      "type": "integer",
+      "minimum": 1,
+      "$comment": "Quads of the editable cage in blender/parts/parts.blend; the solid is that cage subdivided twice."
+    },
+    "triangles": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "minThicknessM": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "$comment": "Thinnest wall at master scale."
+    },
+    "printNote": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": false
+}

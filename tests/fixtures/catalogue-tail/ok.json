@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "tail",
+  "id": "example-tail",
+  "version": 1,
+  "name": {
+    "en": "Example tail"
+  },
+  "needs": {
+    "chains": [
+      "tail-chain"
+    ],
+    "bones": [
+      "tail.01",
+      "tail.02"
+    ]
+  },
+  "solid": "1.glb",
+  "thumbnail": "1.png",
+  "chain": [
+    "tail.01",
+    "tail.02"
+  ],
+  "attachBone": "tail.01",
+  "sides": [
+    "centre"
+  ],
+  "hides": [
+    "tail-own"
+  ],
+  "lengthReferenceM": 0.1,
+  "lengthRatio": 1.0,
+  "cageQuads": 112,
+  "triangles": 3584,
+  "minThicknessM": 0.01,
+  "printNote": "An example."
+}

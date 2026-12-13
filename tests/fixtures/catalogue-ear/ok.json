@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "0.1.0",
+  "kind": "ear",
+  "id": "example-ear",
+  "version": 1,
+  "name": {
+    "en": "Example ear"
+  },
+  "needs": {
+    "chains": [
+      "ear-chain"
+    ],
+    "bones": [
+      "ear.01.L",
+      "ear.02.L",
+      "ear.03.L"
+    ]
+  },
+  "solid": "1.glb",
+  "thumbnail": "1.png",
+  "chain": [
+    "ear.01.L",
+    "ear.02.L",
+    "ear.03.L"
+  ],
+  "attachBone": "ear.01.L",
+  "sides": [
+    "L",
+    "R"
+  ],
+  "hides": [
+    "ear-own"
+  ],
+  "lengthReferenceM": 0.1,
+  "lengthRatio": 1.0,
+  "cageQuads": 112,
+  "triangles": 3584,
+  "minThicknessM": 0.01,
+  "printNote": "An example."
+}

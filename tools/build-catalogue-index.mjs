@@ -6,7 +6,7 @@ import { readdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 /** Folder name to item kind. A new kind is one line here, one schema, and one folder. */
-export const KIND_OF_FOLDER = { poses: 'pose', colours: 'colour', markings: 'markings', patterns: 'pattern', collars: 'collar' };
+export const KIND_OF_FOLDER = { poses: 'pose', colours: 'colour', markings: 'markings', patterns: 'pattern', collars: 'collar', ears: 'ear', tails: 'tail' };
 
 /**
  * The index for a list of paths relative to catalogue/ ("colours/tan/1.json").
