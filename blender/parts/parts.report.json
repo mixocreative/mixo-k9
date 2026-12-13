@@ -7,19 +7,19 @@
       "id": "ear-erect",
       "kind": "ear",
       "cageQuads": 112,
+      "cageFaults": [],
       "lengthReferenceM": 0.1139,
-      "lengthRatio": 1.05,
-      "minThicknessM": 0.0107,
+      "minThicknessM": 0.0094,
       "part": {
         "triangles": 3584,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 142.5,
+        "volumeCm3": 171.5,
         "selfHits": 0,
         "watertight": true
       },
-      "wallMmAt100mmLabrador": 1.56,
+      "wallMmAt100mmLabrador": 1.37,
       "labradorWithoutOwn": {
         "triangles": 104400,
         "openEdges": 0,
@@ -30,20 +30,20 @@
         "watertight": true
       },
       "unionExact": {
-        "triangles": 109586,
+        "triangles": 109518,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46883.4,
+        "volumeCm3": 46937.0,
         "selfHits": 0,
         "watertight": true
       },
       "unionVoxel": {
-        "triangles": 351364,
+        "triangles": 352340,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46846.8,
+        "volumeCm3": 46900.6,
         "watertight": true
       },
       "ok": true
@@ -52,15 +52,15 @@
       "id": "ear-drop",
       "kind": "ear",
       "cageQuads": 112,
+      "cageFaults": [],
       "lengthReferenceM": 0.1139,
-      "lengthRatio": 1.05,
       "minThicknessM": 0.0102,
       "part": {
         "triangles": 3584,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 85.9,
+        "volumeCm3": 113.3,
         "selfHits": 0,
         "watertight": true
       },
@@ -75,20 +75,20 @@
         "watertight": true
       },
       "unionExact": {
-        "triangles": 106176,
+        "triangles": 106012,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46727.1,
-        "selfHits": 0,
+        "volumeCm3": 46746.4,
+        "selfHits": 1,
         "watertight": true
       },
       "unionVoxel": {
-        "triangles": 343228,
+        "triangles": 343344,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46693.6,
+        "volumeCm3": 46712.9,
         "watertight": true
       },
       "ok": true
@@ -97,19 +97,19 @@
       "id": "ear-rose",
       "kind": "ear",
       "cageQuads": 112,
+      "cageFaults": [],
       "lengthReferenceM": 0.1139,
-      "lengthRatio": 0.9,
-      "minThicknessM": 0.0102,
+      "minThicknessM": 0.0096,
       "part": {
         "triangles": 3584,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 58.1,
+        "volumeCm3": 74.6,
         "selfHits": 0,
         "watertight": true
       },
-      "wallMmAt100mmLabrador": 1.49,
+      "wallMmAt100mmLabrador": 1.4,
       "labradorWithoutOwn": {
         "triangles": 104400,
         "openEdges": 0,
@@ -120,20 +120,20 @@
         "watertight": true
       },
       "unionExact": {
-        "triangles": 110370,
+        "triangles": 110352,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46763.1,
+        "volumeCm3": 46798.2,
         "selfHits": 0,
         "watertight": true
       },
       "unionVoxel": {
-        "triangles": 347956,
+        "triangles": 348868,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46726.0,
+        "volumeCm3": 46761.2,
         "watertight": true
       },
       "ok": true
@@ -142,19 +142,19 @@
       "id": "ear-button",
       "kind": "ear",
       "cageQuads": 112,
+      "cageFaults": [],
       "lengthReferenceM": 0.1139,
-      "lengthRatio": 0.9,
-      "minThicknessM": 0.0102,
+      "minThicknessM": 0.0105,
       "part": {
         "triangles": 3584,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 64.9,
+        "volumeCm3": 80.0,
         "selfHits": 0,
         "watertight": true
       },
-      "wallMmAt100mmLabrador": 1.49,
+      "wallMmAt100mmLabrador": 1.53,
       "labradorWithoutOwn": {
         "triangles": 104400,
         "openEdges": 0,
@@ -165,20 +165,20 @@
         "watertight": true
       },
       "unionExact": {
-        "triangles": 109966,
+        "triangles": 109920,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46775.2,
+        "volumeCm3": 46805.6,
         "selfHits": 0,
         "watertight": true
       },
       "unionVoxel": {
-        "triangles": 348036,
+        "triangles": 348716,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46739.2,
+        "volumeCm3": 46771.4,
         "watertight": true
       },
       "ok": true
@@ -187,19 +187,19 @@
       "id": "ear-pendant",
       "kind": "ear",
       "cageQuads": 128,
+      "cageFaults": [],
       "lengthReferenceM": 0.1139,
-      "lengthRatio": 1.6,
-      "minThicknessM": 0.0102,
+      "minThicknessM": 0.0098,
       "part": {
         "triangles": 4096,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 151.6,
+        "volumeCm3": 203.6,
         "selfHits": 0,
         "watertight": true
       },
-      "wallMmAt100mmLabrador": 1.49,
+      "wallMmAt100mmLabrador": 1.43,
       "labradorWithoutOwn": {
         "triangles": 104400,
         "openEdges": 0,
@@ -210,20 +210,20 @@
         "watertight": true
       },
       "unionExact": {
-        "triangles": 107216,
+        "triangles": 106524,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46884.9,
+        "volumeCm3": 46959.9,
         "selfHits": 0,
         "watertight": true
       },
       "unionVoxel": {
-        "triangles": 347528,
+        "triangles": 347936,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46858.0,
+        "volumeCm3": 46930.2,
         "watertight": true
       },
       "ok": true
@@ -232,9 +232,9 @@
       "id": "tail-otter",
       "kind": "tail",
       "cageQuads": 112,
+      "cageFaults": [],
       "lengthReferenceM": 0.3524,
-      "lengthRatio": 1.05,
-      "minThicknessM": 0.0441,
+      "minThicknessM": 0.0373,
       "part": {
         "triangles": 3584,
         "openEdges": 0,
@@ -244,7 +244,7 @@
         "selfHits": 0,
         "watertight": true
       },
-      "wallMmAt100mmLabrador": 4.74,
+      "wallMmAt100mmLabrador": 4.01,
       "labradorWithoutOwn": {
         "triangles": 101410,
         "openEdges": 0,
@@ -277,9 +277,9 @@
       "id": "tail-saber",
       "kind": "tail",
       "cageQuads": 128,
+      "cageFaults": [],
       "lengthReferenceM": 0.3524,
-      "lengthRatio": 1.34,
-      "minThicknessM": 0.0417,
+      "minThicknessM": 0.0333,
       "part": {
         "triangles": 4096,
         "openEdges": 0,
@@ -289,7 +289,7 @@
         "selfHits": 0,
         "watertight": true
       },
-      "wallMmAt100mmLabrador": 4.48,
+      "wallMmAt100mmLabrador": 3.58,
       "labradorWithoutOwn": {
         "triangles": 101410,
         "openEdges": 0,
@@ -322,9 +322,9 @@
       "id": "tail-curled",
       "kind": "tail",
       "cageQuads": 176,
+      "cageFaults": [],
       "lengthReferenceM": 0.3524,
-      "lengthRatio": 1.67,
-      "minThicknessM": 0.0377,
+      "minThicknessM": 0.0319,
       "part": {
         "triangles": 5632,
         "openEdges": 0,
@@ -334,7 +334,7 @@
         "selfHits": 0,
         "watertight": true
       },
-      "wallMmAt100mmLabrador": 4.05,
+      "wallMmAt100mmLabrador": 3.43,
       "labradorWithoutOwn": {
         "triangles": 101410,
         "openEdges": 0,
@@ -367,19 +367,19 @@
       "id": "tail-plume",
       "kind": "tail",
       "cageQuads": 192,
+      "cageFaults": [],
       "lengthReferenceM": 0.3524,
-      "lengthRatio": 1.17,
-      "minThicknessM": 0.0176,
+      "minThicknessM": 0.0139,
       "part": {
         "triangles": 6144,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 1942.0,
+        "volumeCm3": 2015.4,
         "selfHits": 0,
         "watertight": true
       },
-      "wallMmAt100mmLabrador": 1.89,
+      "wallMmAt100mmLabrador": 1.49,
       "labradorWithoutOwn": {
         "triangles": 101410,
         "openEdges": 0,
@@ -390,20 +390,20 @@
         "watertight": true
       },
       "unionExact": {
-        "triangles": 106134,
+        "triangles": 106120,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46775.9,
+        "volumeCm3": 46805.1,
         "selfHits": 0,
         "watertight": true
       },
       "unionVoxel": {
-        "triangles": 348328,
+        "triangles": 348404,
         "openEdges": 0,
         "shells": 1,
         "pockets": 0,
-        "volumeCm3": 46742.1,
+        "volumeCm3": 46771.2,
         "watertight": true
       },
       "ok": true
@@ -412,9 +412,9 @@
       "id": "tail-bob",
       "kind": "tail",
       "cageQuads": 104,
+      "cageFaults": [],
       "lengthReferenceM": 0.3524,
-      "lengthRatio": 0.34,
-      "minThicknessM": 0.0598,
+      "minThicknessM": 0.0763,
       "part": {
         "triangles": 3328,
         "openEdges": 0,
@@ -424,7 +424,7 @@
         "selfHits": 0,
         "watertight": true
       },
-      "wallMmAt100mmLabrador": 6.43,
+      "wallMmAt100mmLabrador": 8.2,
       "labradorWithoutOwn": {
         "triangles": 101410,
         "openEdges": 0,

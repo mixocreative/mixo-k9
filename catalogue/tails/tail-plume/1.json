@@ -36,9 +36,8 @@
     "tail-own"
   ],
   "lengthReferenceM": 0.3524,
-  "lengthRatio": 1.17,
   "cageQuads": 192,
   "triangles": 6144,
-  "minThicknessM": 0.0176,
-  "printNote": "Thinnest wall 17.6 mm at master scale: 1.89 mm on a 100 mm-tall draft Labrador (a printer needs about 1.2 mm). It scales with the breed's chain length."
+  "minThicknessM": 0.0139,
+  "printNote": "Thinnest wall 13.9 mm at master scale: 1.49 mm on a 100 mm-tall draft Labrador (a printer needs about 1.2 mm). It scales with the breed's chain length."
 }
