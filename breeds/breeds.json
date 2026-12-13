@@ -55,6 +55,13 @@
     "lookVersion": "0.1.0",
     "retired": false
   },
+  "shih-tzu": {
+    "title": "Shih Tzu (draft)",
+    "live": "5472d6a478fe90b8a2f2780aa75c22588c986a2c6c8dd5e45df50b27ef2bc030",
+    "rigVersion": "0.1.0",
+    "lookVersion": "0.1.0",
+    "retired": false
+  },
   "toy-poodle": {
     "title": "Toy Poodle (draft)",
     "live": "15f934272c3aeda2219efb64f897c7df7783231c6921ea1fd3684202b6450d89",
