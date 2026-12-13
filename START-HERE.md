@@ -375,6 +375,18 @@ or change, or a piece not built, with its next step.
 9. **The Pose sliders' ends with a part are not exported by any test** (Tail at 1 with a curled tail can
    push the tail into the back; the rebuild unions that too, but no test says so).
 
+## Colour: assumptions and debt
+
+1. **The patterns were placed on the Labrador.** A `near` mark (white chest, tan eyebrows, the chest spots of
+   tan points) is aimed from a bone by an offset in body heights and lands on the nearest skin, so it always
+   marks the dog; on a breed of other proportions it can land in the wrong place (seen 2026-12-14: the white
+   chest of the Shih Tzu draft lands behind its neck). `tests/unit/breed-evaluation.test.ts` checks only that
+   every layer marks some of the dog. To cure: look at each pattern on each breed, then either anchor marks to
+   skin-weight regions (`bones` masks) instead of offsets, or let a breed's manifest carry its own offsets.
+2. **Colour is per vertex of the detail mesh**: the smallest mark is one vertex (DECISIONS D-COLOUR-2).
+3. **A photo is aligned by sliders only** and projected as it is, background included (spec §04B "Photos of the
+   owner's dog", "Not built").
+
 ## Export engine: assumptions and debt
 
 Built ahead of Gate A's fixtures (`src/engine/export/`). Each is a choice to confirm or change.

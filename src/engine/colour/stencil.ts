@@ -111,13 +111,22 @@ function compileMask(mask: Mask, mesh: StencilMesh, seed: number): Sampler {
     // The ball sits ON the skin: its middle is the vertex nearest the place aimed at. A place fixed in the air
     // was tuned on one breed and missed the next one's chest altogether (a Labrador's forechest is not where a
     // French Bulldog's is); this way a marking may land a little off on a new breed, but it always lands.
-    let [cx, cy, cz, nearest] = [aim[0], aim[1], aim[2], Infinity];
-    for (let at = 0; at < mesh.positions.length; at += 3) {
-      const d = Math.hypot(mesh.positions[at] - aim[0], mesh.positions[at + 1] - aim[1], mesh.positions[at + 2] - aim[2]);
-      if (d < nearest) [cx, cy, cz, nearest] = [mesh.positions[at], mesh.positions[at + 1], mesh.positions[at + 2], d];
-    }
-    // A place aimed at the midline stays on it, so a chest patch or a blaze is the same on both sides.
-    if (Math.abs(aim[0]) < height * 1e-4) cx = 0;
+    // A place aimed at the midline takes the nearest skin ON the midline, so a chest patch or a blaze is the
+    // same on both sides. (Taking the nearest vertex anywhere and moving it to x = 0 left the ball inside a
+    // broad dog, marking nothing.)
+    const midline = Math.abs(aim[0]) < height * 1e-4;
+    const nearestVertex = (onMidline: boolean) => {
+      let [best, nearest] = [-1, Infinity];
+      for (let at = 0; at < mesh.positions.length; at += 3) {
+        if (onMidline && Math.abs(mesh.positions[at]) > height * 0.02) continue;
+        const d = Math.hypot(mesh.positions[at] - aim[0], mesh.positions[at + 1] - aim[1], mesh.positions[at + 2] - aim[2]);
+        if (d < nearest) [best, nearest] = [at, d];
+      }
+      return best;
+    };
+    let centre = midline ? nearestVertex(true) : -1;
+    if (centre < 0) centre = nearestVertex(false); // a mesh with no vertex on its midline
+    const [cx, cy, cz] = centre < 0 ? aim : [mesh.positions[centre], mesh.positions[centre + 1], mesh.positions[centre + 2]];
     const radius = mask.radius * height;
     const inner = radius * (1 - (mask.soft ?? 0.5));
     return (_, x, y, z) => {
