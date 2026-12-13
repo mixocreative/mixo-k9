@@ -478,6 +478,9 @@ def own_and_dark(mesh):
 LOOK = ("side", "front", "front34", "back34", "head", "top")
 
 
+WIRE_M = 0.0022     # how thick the cage's edges are drawn
+
+
 def render_dog(body, folder, studio=None, names=LOOK):
     """Each view twice: the smooth dog, then (suffix _wire) the cage as flat faces with its edges."""
     studio = ph.render_views(folder, names, "", studio)
@@ -493,7 +496,7 @@ def render_dog(body, folder, studio=None, names=LOOK):
         obj.data.materials.append(mat)
     flat.data.polygons.foreach_set("use_smooth", [False] * len(flat.data.polygons))
     lines = wire.modifiers.new("Wireframe", "WIREFRAME")
-    lines.thickness, lines.use_replace = 0.0022, True
+    lines.thickness, lines.use_replace = WIRE_M, True
     body.hide_render = True
     ph.render_views(folder, names, "_wire", studio)
     body.hide_render = False
@@ -650,7 +653,7 @@ def load_reference(path, name=REFERENCE):
     return meshes
 
 
-def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, NOSE_DARK, EAR_OWN, TOE)):
+def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, NOSE_DARK, EAR_OWN, TOE), whole=None, wrap_whole=True):
     """Move the cage so its SUBDIVIDED surface lies on the reference mesh objects (metres, Z up, nose
     to -Y, paws on Z = 0). Each round every cage vertex moves by what its own point of the smooth
     surface is short of the nearest reference point, the moves evened out along the edges so loops
@@ -661,7 +664,10 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
     Traps: nearest-point only works when the two dogs already stand in the same place and pose; a
     reference further off than `reach` metres is ignored there. The kept ears stay the master's
     shape (an erect or rose ear is a swappable part's job, D-PARTS-1). The rig is NOT refitted and
-    the weights are not repainted. fit_to_reference() below is the whole job; this is its wrap."""
+    the weights are not repainted. `whole` (per cage vertex, 0..1) marks a form, the head, that is
+    first moved and sized in one piece to where the reference has it (the first six rounds), never
+    turned: a long muzzle offered a flat face turns up into the skull. With `wrap_whole` False it
+    then stays the master's form, moved and sized in one piece every round, which is right for a head unlike the master's. fit_to_reference() below is the whole job; this is its wrap."""
     bm = bmesh.new()
     for obj in reference:
         mesh = obj.data.copy()
@@ -706,7 +712,7 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
     def facing(hit, normal, towards):
         return hit is not None and normal @ Vector(towards) > 0.3
 
-    for _ in range(rounds):
+    for turn in range(rounds):
         smooth = evaluated_mesh(body)
         limit, out = ph.coords(smooth)[:n].copy(), ph.coords(smooth, "normal")[:n].copy()   # cage verts come first
         move = np.zeros_like(co)
@@ -722,7 +728,18 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
                 hit = min(rays, key=lambda r: r[3])[0] if rays else None
             if hit is not None:
                 move[i] = np.array(hit) - limit[i]
-        move = evened(move, 2)
+        # Stiff first, supple later: the early rounds move whole forms (a head, a thigh) to where
+        # the reference has them; only then may single loops settle. Supple from the start folds
+        # a muzzle that is much shorter or longer than the master's.
+        if whole is not None and (turn < 6 or not wrap_whole):
+            part = (whole > 0.5) & free & move.any(axis=1)
+            if part.sum() > 20:
+                p, q = limit[part], limit[part] + move[part]
+                pc, qc = p - p.mean(axis=0), q - q.mean(axis=0)
+                grown = float(np.clip(np.sqrt((qc ** 2).sum() / (pc ** 2).sum()), 0.9, 1.12))
+                as_one = (limit - p.mean(axis=0)) * grown + q.mean(axis=0) - limit
+                move = move + (as_one - move) * whole[:, None]
+        move = evened(move, max(2, int(40 * 0.6 ** max(0, turn - 4))))
         if (twin >= 0).all():
             move = 0.5 * (move + move[twin] * flip)
         co += move
@@ -773,6 +790,8 @@ def measure(points):
 
 def warp(master, breed):
     """The piecewise stretch that carries the master's landmarks onto the breed's: points -> points."""
+    # The top of the head is not a landmark: with erect ears it is an ear tip, and the head would
+    # be stretched to it. Above the back the dog grows as its trunk does.
     def stretch(points):
         p = np.asarray(points, float)
         out = p.copy()
@@ -780,7 +799,7 @@ def warp(master, breed):
         across = [(0.0, 0.0), (master["pawX"], breed["pawX"]), (master["width"], breed["width"])]
         if not (across[1][0] < across[2][0] and across[1][1] < across[2][1]):
             across.pop(1)                                    # paws outside the ribs: one plain scale
-        for axis, (a, b) in enumerate((map(np.array, zip(*across)), (master["y"], breed["y"]), (master["z"], breed["z"]))):
+        for axis, (a, b) in enumerate((map(np.array, zip(*across)), (master["y"], breed["y"]), (master["z"][:3], breed["z"][:3]))):
             a, b = np.array(a), np.array(b)                  # outside the outer landmarks the end pieces carry on
             out[:, axis] = np.interp(p[:, axis], a, b)
             for end, near in ((0, 1), (-1, -2)):
@@ -814,11 +833,12 @@ def straighten(reference):
     return round(float(np.abs(mid).max()), 3)
 
 
-def fit_to_reference(body, rig, reference):
+def fit_to_reference(body, rig, reference, wrap_head=True):
     """Make the dog `body` (a cage with the master's topology and fit keys) and its `rig` the dog of
     the reference mesh objects: stretch cage and joints so the landmarks meet, wrap the smooth
     surface on, keep the stretched shape wherever the wrap would cross itself, stand it on Z = 0
-    and rebuild every fit key as its old move scaled to the new dog. Returns what it did."""
+    and rebuild every fit key as its old move scaled to the new dog. `wrap_head` False keeps the
+    master's head, placed and sized but not wrapped. Returns what it did."""
     mesh = body.data
     keys = mesh.shape_keys.key_blocks
     rest = np.array([v.co for v in keys[0].data])
@@ -831,6 +851,15 @@ def fit_to_reference(body, rig, reference):
 
     body.shape_key_clear()
     stretched = stretch(rest)                                # one-to-one, so it cannot cross itself
+    # The stretch is three different scales, right for a trunk and legs but not for a head, which
+    # it would leave tall and short: the head keeps its own proportions at the mean of the three.
+    head = np.zeros(len(rest))
+    names = {g.index: g.name for g in body.vertex_groups}
+    for v in mesh.vertices:
+        head[v.index] = min(1.0, sum(g.weight for g in v.groups if names[g.group].startswith(ph.REGION_BONES["head"] + ("ear",))))
+    core = head > 0.5
+    size = float(np.prod(stretched[core].std(axis=0) / rest[core].std(axis=0)) ** (1 / 3))
+    stretched += ((rest - rest[core].mean(axis=0)) * size + stretched[core].mean(axis=0) - stretched) * head[:, None]
     tall = after["z"][3]
     edges = np.array([e.vertices[:] for e in mesh.edges])
     radius = max(0.03 * tall, 0.012)
@@ -839,11 +868,12 @@ def fit_to_reference(body, rig, reference):
         mesh.vertices.foreach_set("co", np.asarray(points, np.float32).ravel())
         mesh.update()
 
-    def hold(amount, hits):
-        """`amount` (per cage vertex, 0..1) halved near the crossings `hits`, eased out along the edges."""
+    def hold(amount, hits, turn):
+        """`amount` (per cage vertex, 0..1) cut near the crossings `hits`, eased out along the edges:
+        halved the first times, then to nothing and wider, so it ends at the safe shape if it must."""
         smooth = smooth_coords(body)[:len(amount)]
-        near = (np.linalg.norm(smooth[:, None] - np.array(hits)[None], axis=2) < radius).any(axis=1)
-        amount = np.where(near, 0.5 * amount, amount)
+        near = (np.linalg.norm(smooth[:, None] - np.array(hits)[None], axis=2) < radius * (1 + 0.3 * turn)).any(axis=1)
+        amount = np.where(near, 0.5 * amount if turn < 3 else 0.0, amount)
         for _ in range(2):
             low = amount.copy()
             for a, b in ((0, 1), (1, 0)):
@@ -851,21 +881,21 @@ def fit_to_reference(body, rig, reference):
             amount = np.minimum(amount, low)
         return amount
 
-    def settle(place, tries=10):
+    def settle(place, tries=14):
         """Shrink `place(amount)` back towards the safe shape near crossings until none are left
         (or tries run out). Returns (cage points, crossings left, share of the cage held back)."""
         amount = np.ones(len(stretched))
-        for _ in range(tries):
+        for turn in range(tries):
             set_cage(place(amount))
             hits = ph.self_hits(evaluated_mesh(body), where=True)
             if not hits:
                 break
             report.setdefault("firstCrossings", sorted(set((round(x, 1), round(y, 1), round(z, 1)) for x, y, z in hits)))
-            amount = hold(amount, hits)
-        return place(amount), len(hits), round(float((amount < 1).mean()), 3)
+            amount = hold(amount, hits, turn)
+        return place(amount), len(hits), round(float((amount < 0.5).mean()), 3)
 
     set_cage(stretched)
-    report["meanWrapMoveM"] = round(shrinkwrap(body, reference, rounds=12, reach=0.10 * tall), 4)
+    report["meanWrapMoveM"] = round(shrinkwrap(body, reference, rounds=16, reach=0.10 * tall, whole=head, wrap_whole=wrap_head), 4)
     # Nearest-point wrapping folds the cage where the reference is fused or thin (between toes, at
     # the lips): there the stretched master is kept instead of the wrap.
     wrapped = ph.coords(mesh).copy()
@@ -881,7 +911,7 @@ def fit_to_reference(body, rig, reference):
                       after["z"][2] / before["z"][2]])
     ends = {}
     for key_name, move in moves.items():                     # a fit move is held back the same way
-        ends[key_name], left, held = settle(lambda amount, move=move: co + move * scale * amount[:, None], tries=10)
+        ends[key_name], left, held = settle(lambda amount, move=move: co + move * scale * amount[:, None], tries=8)
         if left:
             report["crossings"][key_name] = left
     set_cage(co)
@@ -918,8 +948,16 @@ def thin_reference(reference, triangles=40000):
 def render_comparison(body, rig, reference, folder):
     """For the owner: the raw reference, the cage and the finished dog from the same camera, side and
     three-quarter, each as its own PNG and joined left to right as compare_<view>.png."""
+    global WIRE_M
     views = ("side", "front34")
     home = reference[0].users_collection[0]
+    # The studio's cameras are set for a Labrador; a small breed is brought as near as it is small.
+    size = float(smooth_coords(body)[:, 2].max()) / 0.73
+    was = {name: ph.VIEWS[name] for name in views}, WIRE_M
+    WIRE_M *= size
+    for name in views:
+        at, target, lens = ph.VIEWS[name]
+        ph.VIEWS[name] = (tuple(Vector(at) * size), tuple(Vector(target) * size), lens)
     clay = bpy.data.materials.new("k9_reference_clay")
     clay.diffuse_color = (.7, .7, .7, 1)
     for obj in reference:
@@ -930,6 +968,8 @@ def render_comparison(body, rig, reference, folder):
     home.hide_render, body.hide_render = False, True
     ph.render_views(folder, views, "_reference", studio)
     home.hide_render, body.hide_render = True, False
+    ph.VIEWS.update(was[0])
+    WIRE_M = was[1]
     for obj in studio[1] + [studio[0], bpy.data.objects["studio_floor"]]:   # the studio is not part of dogs.blend
         bpy.data.objects.remove(obj)
     for view in views:

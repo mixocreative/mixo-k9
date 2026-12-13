@@ -54,6 +54,10 @@ def load(name, path):
 cage = load("make_labrador_cage", os.path.join(HERE, "placeholder", "make_labrador_cage.py"))
 ph, k9 = cage.ph, cage.k9
 MASTER = ph.BREED
+# Per-breed tweak: breeds whose head is near enough the Labrador's to be wrapped onto the reference.
+# Every other breed keeps the master's head, placed and sized: wrapping a long drop-eared head onto a
+# flat face, a fox head or a coat of curls folds it. Those heads are a person's job in dogs.blend.
+HEAD_LIKE_MASTER = {"golden-retriever", "beagle"}
 
 
 def make_breed(name, reference_path, force=False, package=True):
@@ -89,7 +93,8 @@ def make_breed(name, reference_path, force=False, package=True):
     for md in body.modifiers:
         if md.type == "ARMATURE":
             md.object = rig
-    report.update(cage.fit_to_reference(body, rig, reference))
+    report["headWrapped"] = breed_id in HEAD_LIKE_MASTER
+    report.update(cage.fit_to_reference(body, rig, reference, wrap_head=report["headWrapped"]))
     report["cage"] = cage.counts(body.data)
 
     folder = os.path.join(HERE, "reference", "compare", breed_id)
