@@ -12,55 +12,86 @@
   mask: url('/wordmark.svg') center / contain no-repeat;
 }
 
-/* ---- The frame. Two layouts, chosen by width and pointer (spec §04A "Layout").
-   WIDE (>= 900px and a fine pointer): header / step list | stage | controls / status line.
-   The stage's own root is the middle area; the step list and status line belong to the shell. ---- */
+/* ---- The frame (spec §04A "Layout"): the 3D view is the app. Only the header takes its own band; everything
+   else floats over the viewport, so the dog keeps the whole screen under the header at every size.
+   Trap: viewport, controls and status share grid cells on purpose (grid items may overlap); the DOM order and
+   z-index put the viewport underneath. Give a floating part a max size, never a fixed one, or it covers the dog.
+
+   WIDE (>= 900px and a fine pointer): header row = wordmark | steps | primary; the viewport fills the rest; the
+   stage's controls float top-left as a narrow panel; the status chip sits bottom-left. ---- */
 .shell {
-  display: grid; gap: var(--pad);
+  --float-gap: var(--pad);
+  display: grid;
   height: 100dvh;
-  grid-template:
-    'header header header' auto
-    'steps viewport controls' minmax(0, 1fr)
-    'status status status' auto
-    / var(--panel-left) minmax(0, 1fr) var(--panel-right);
+  /* Column 1 is the wordmark's width: the wordmark sits inside the header band, so the grid cannot measure it.
+     Trap: it repeats the wordmark's 22px height and --wordmark-ratio; change them together. */
+  grid-template-columns: calc(22px * 914 / 186 + 2 * var(--pad)) minmax(0, 1fr) auto;
+  grid-template-rows: calc(var(--header-h) + 8px + env(safe-area-inset-top)) minmax(0, 1fr);
+  overflow: hidden;
 }
-.shell > header {
-  grid-area: header;
-  /* The header grows by the notch instead of hiding under it. */
-  height: calc(var(--header-h) + env(safe-area-inset-top));
-  padding-top: env(safe-area-inset-top);
+/* The header element is the band behind the wordmark, the steps and the primary key, which are its siblings. */
+.shell > header { grid-row: 1; grid-column: 1 / -1; height: auto; padding-top: env(safe-area-inset-top); }
+.steps, .act { grid-row: 1; padding-top: env(safe-area-inset-top); display: flex; align-items: center; z-index: 1; }
+.steps { grid-column: 2; gap: var(--gap); padding-inline: calc(var(--pad) * 2); overflow-x: auto; scrollbar-width: none; }
+.steps button { flex: none; }
+.act { grid-column: 3; padding-right: var(--pad); }
+
+.viewport {
+  grid-row: 2; grid-column: 1 / -1;
+  display: grid; place-items: center;
+  background: radial-gradient(ellipse at 50% 40%, var(--surface), var(--sunken));
 }
-/* The 3px at the bottom of each scrolling area keeps a key's lip from being clipped. */
-.steps { grid-area: steps; display: flex; flex-direction: column; gap: calc(var(--gap) + 2px); padding: 0 0 3px var(--pad); overflow: auto; }
-.viewport { grid-area: viewport; padding: var(--pad) calc(var(--pad) * 2); overflow: auto; }
-.controls { grid-area: controls; display: flex; flex-direction: column; gap: calc(var(--gap) + 2px); padding: 0 var(--pad) 3px 0; overflow: auto; }
-.status { grid-area: status; padding-bottom: env(safe-area-inset-bottom); height: calc(var(--footer-h) + env(safe-area-inset-bottom)); }
+.viewport-note { margin: 0; color: var(--muted); font-size: var(--small-size); }
+
+.controls {
+  grid-row: 2; grid-column: 1 / -1; justify-self: start; align-self: start; z-index: 1;
+  display: flex; flex-direction: column; gap: calc(var(--gap) + 2px);
+  width: min(var(--panel-left), calc(100vw - 2 * var(--float-gap)));
+  max-height: calc(100% - 2 * var(--float-gap) - var(--footer-h) - var(--float-gap));
+  margin: var(--float-gap); padding: var(--pad) var(--pad) calc(var(--pad) + 3px);
+  overflow: auto; background: var(--paper); border: 1px solid var(--line);
+}
+.controls .title { font-size: 18px; margin: 0; }
+.controls-note { margin: 0 0 var(--gap); color: var(--muted); font-size: var(--small-size); }
+
+.status {
+  grid-row: 2; grid-column: 1 / -1; justify-self: start; align-self: end; z-index: 1;
+  margin: var(--float-gap); padding: 0 var(--pad);
+  margin-bottom: calc(var(--float-gap) + env(safe-area-inset-bottom));
+  border: 1px solid var(--line); background: var(--paper);
+}
 .dialog-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pad); padding: var(--pad); }
 
-/* NARROW (phones: < 900px, or any coarse pointer): header / stage / scrolling step bar / status / bottom sheet.
+/* NARROW (phones: < 900px, or any coarse pointer): header row = wordmark | primary; the viewport fills the rest;
+   a dock at the bottom holds the stage's keys in one scrolling row and the steps in another. The status chip
+   floats top-left of the view. Two thin rows keep the dog on most of the screen.
    Trap: the two conditions are joined by a comma on purpose. A wide tablet with a coarse pointer is narrow.
-   shortcut: the sheet is a fixed half height; it drags to full when a stage first has more than fits (Gate B). */
+   shortcut: the stage's choices are one scrolling row; Gate B makes the dock a sheet that drags taller when a
+   stage has more than one row of choices. */
 @media (max-width: 899px), (pointer: coarse) {
   .shell {
-    grid-template:
-      'header' auto
-      'viewport' minmax(0, 1fr)
-      'steps' auto
-      'status' auto
-      'controls' 50dvh
-      / minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: calc(var(--header-h) + 8px + env(safe-area-inset-top)) minmax(0, 1fr) auto auto;
   }
-  .steps { flex-direction: row; padding: 0 var(--pad) 3px; }
-  .steps button { flex: none; }
-  .viewport { margin: 0 var(--pad); }
-  .status { padding-bottom: 0; height: var(--footer-h); }
-  .controls { padding: 0 var(--pad) calc(3px + env(safe-area-inset-bottom)); }
+  .act { grid-column: 2; }
+  .viewport { grid-row: 2 / -1; }
+  .controls, .steps {
+    grid-column: 1 / -1; z-index: 1;
+    flex-direction: row; align-items: center; overflow-x: auto; scrollbar-width: none;
+    width: auto; max-height: none; margin: 0; padding: 6px var(--pad) 9px;
+    background: color-mix(in srgb, var(--paper) 92%, transparent);
+  }
+  .controls { grid-row: 3; justify-self: stretch; border-top: 1px solid var(--line); }
+  .steps { grid-row: 4; padding-top: 0; padding-bottom: calc(9px + env(safe-area-inset-bottom)); }
+  .controls button, .steps button { flex: none; }
+  .controls .title, .controls-note { display: none; }
+  .status { align-self: start; margin: var(--float-gap); }
 }
 
 /* ---- ?where=1 (spec §11): the stage id in a corner and the data-ui name on every part. ---- */
 .where { display: none; }
 :root[data-where] .where {
-  display: block; position: fixed; right: var(--pad); bottom: calc(var(--footer-h) + var(--pad)); z-index: 1;
+  display: block; position: fixed; right: var(--pad); bottom: calc(var(--footer-h) + var(--pad)); z-index: 2;
   margin: 0; padding: 2px 6px;
   background: var(--ink); color: var(--surface);
   font-family: var(--font-number); font-size: var(--small-size);

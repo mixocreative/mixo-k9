@@ -235,8 +235,10 @@ The steps: **Breed → Fit → Coat → Colour → Collar → Pose → Face → 
 
 Two layouts, chosen by width and pointer:
 
-- **Wide** (≥ 900 CSS px and a fine pointer): header (wordmark, New, Open, Save, language); left panel with the step list and the step's choices; centre viewport with view keys top-right; right panel with the step's controls in the skill's field-row style; footer readouts: print profile, life size (cm), print size (mm), status.
-- **Narrow** (phones, < 900 px or a coarse pointer): header (wordmark, menu with New/Open/Save/language); viewport on top; a horizontally scrolling step bar; a bottom sheet with the step's choices and controls (half height, drags to full). Readouts collapse to one line in the sheet header. Layout respects safe-area insets.
+**The 3D view is the app** (owner, 2026-12-14): only the header takes its own band; the viewport fills everything under it at every size, and every other part floats over it with a maximum size, never a fixed one.
+
+- **Wide** (≥ 900 CSS px and a fine pointer): one header row (wordmark, step list, New/Open/Save/language, the primary key); the viewport under it, edge to edge; the step's choices and controls in one narrow floating panel top-left (scrolls, never taller than the view); view keys top-right; readouts (print profile, life size, print size, status) in one small chip bottom-left.
+- **Narrow** (phones, < 900 px or a coarse pointer): header row (wordmark, menu with New/Open/Save/language, the primary key); the viewport fills the rest; a bottom dock over the viewport with the step's choices in one scrolling row and the step list in another; the dock grows into a sheet (drags taller) only while a step has more than one row of choices. The status chip floats top-left of the view. Layout respects safe-area insets.
 - **Touch (`touch.css`, `@media (pointer: coarse)`):** keys and swatches at least 44 CSS px. This is k9's one override of the skill's dense sizes.
 - Cards (breed, preset, collar) use the skill's choice-key class; "More" is a `details`/`summary` disclosure; swatches are the one `ColourSwatch` component.
 - **One primary key per view.** Export holds it outside modes; Done holds it in a mode.

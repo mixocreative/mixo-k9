@@ -1,6 +1,8 @@
-// Draws the app's frame around the current stage: header, step list, the stage's area, its controls, the status
-// line and any dialog. At Gate 0 every stage is a placeholder, so this one view draws them all from the registry.
-// The layout (wide or narrow) is CSS only: src/ui/styles/shell.css.
+// Draws the app's frame around the current stage: a one-row header (wordmark, steps, the primary key) and the 3D
+// viewport filling everything under it, with the stage's controls and the status chip floating over the viewport.
+// At Gate 0 every stage is a placeholder, so this one view draws them all from the registry.
+// The layout (wide or narrow) is CSS only: src/ui/styles/shell.css. Trap: the parts are siblings on purpose, so
+// the CSS grid can move the step list from the header (wide) to the bottom dock (narrow) without new markup.
 import { useEffect } from 'react';
 import { useSession } from '../state/sessionStore';
 import type { IconName } from '../ui/Icon';
@@ -51,6 +53,17 @@ export function Shell() {
         <Wordmark />
       </header>
 
+      {primary && (
+        <div className="act">
+          <PrimaryKey
+            ui={primaryHandle(stage)}
+            icon={primary.labelKey === 'key.done' ? 'done' : 'export'}
+            label={t(primary.labelKey)}
+            onPress={() => goTo(primary.to, primary.reason)}
+          />
+        </div>
+      )}
+
       <nav className="steps" data-ui="shell.steps" aria-label={t('shell.steps')}>
         {steps.map((step) => (
           <Key
@@ -64,23 +77,17 @@ export function Shell() {
         ))}
       </nav>
 
-      <main className="viewport module" data-ui={rootHandle(stage)}>
-        <h1 className="title">{title}</h1>
-        <p>{t('placeholder.body')}</p>
+      {/* The 3D view: everything under the header. Gate B puts the Babylon canvas here. */}
+      <main className="viewport" data-ui={rootHandle(stage)}>
+        <p className="viewport-note">{t('placeholder.viewport')}</p>
       </main>
 
       <aside className="controls" data-ui={`${stage}.controls`} aria-label={t('shell.controls')}>
+        <h1 className="title">{title}</h1>
+        <p className="controls-note">{t('placeholder.body')}</p>
         {exits.map((move) => (
           <Key key={exitHandle(move)} ui={exitHandle(move)} icon={exitIcon(move)} label={exitLabel(move)} onPress={() => goTo(move.to, move.reason)} />
         ))}
-        {primary && (
-          <PrimaryKey
-            ui={primaryHandle(stage)}
-            icon={primary.labelKey === 'key.done' ? 'done' : 'export'}
-            label={t(primary.labelKey)}
-            onPress={() => goTo(primary.to, primary.reason)}
-          />
-        )}
       </aside>
 
       <footer className="status" data-ui="shell.status">

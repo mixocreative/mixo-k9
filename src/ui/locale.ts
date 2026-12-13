@@ -35,6 +35,7 @@ const en = {
   'shell.steps': 'Steps',
   'shell.controls': 'Controls',
   'placeholder.body': 'Placeholder. This part is built in a later gate.',
+  'placeholder.viewport': '3D view. The dog appears here from Gate B.',
 
   'key.export': 'Export',
   'key.exportAgain': 'Export again',
