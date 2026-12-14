@@ -123,6 +123,22 @@ describe.each(breeds)('%s', (id, entry) => {
     expect((bodyLowest - report.bounds.min[1]) / (report.bounds.max[1] - report.bounds.min[1])).toBeLessThan(0.01);
   });
 
+  // A breed's ears and tail are tagged on its mesh (DECISIONS D-MODEL-1, make_dog.tag_own_parts), and the cut that
+  // swaps a part reads the chain's SKIN, not the tag (the preview mesh has no tags). So the two must say the same
+  // thing, or choosing another ear would take off a cheek and leave the ear. A package without tags is not checked.
+  test.each([['region_tail_own', /^tail\./], ['region_ear_own_l', /^ear\..*\.L$/], ['region_ear_own_r', /^ear\..*\.R$/]] as const)('own part %s: the skin its chain holds is the skin the breed tagged', async (region, bone) => {
+    const mesh = await readGlb(`${dir}/detail.glb`);
+    const tagged = mesh.regions?.[region];
+    if (!tagged || !tagged.some((value) => value > 0.5)) return;
+    const held = findOwnSkin(mesh, mesh.skeleton.names.flatMap((name, joint) => (bone.test(name) ? [joint] : [])));
+    let [both, either] = [0, 0];
+    tagged.forEach((value, vertex) => {
+      if (value > 0.5 && held[vertex]) both++;
+      if (value > 0.5 || held[vertex]) either++;
+    });
+    expect(both / either, `${both} of ${either} vertices agree`).toBeGreaterThan(0.8);
+  });
+
   // The coat patterns and coats this breed is offered (DECISIONS D-COLOUR-1): each is data alone, so this row is
   // all that stands between a pattern whose masks miss the dog (or drown it) and the Colour step.
   const patterns = listForBreed(catalogue, manifest).filter((item) => item.kind === 'pattern');
