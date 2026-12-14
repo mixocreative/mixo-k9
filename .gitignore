@@ -15,3 +15,6 @@ blender/reference/raw/*.glb
 
 # Frozen backups of generated source data (large); kept in the project, not in git.
 assets/
+
+__pycache__/
+*.blend1
