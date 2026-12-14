@@ -43,6 +43,12 @@ test('a bones mask covers the vertices skinned to those bones; a trailing * matc
   expect(cover({ bones: ['nobody'] })).toEqual(isTop.map(() => 0));
 });
 
+test('a region mask covers what the breed\'s author painted; a mesh without the region gets nothing', () => {
+  const painted = makeStencilMesh({ ...rig, regions: { region_mark_blaze: Float32Array.from(isTop.map(Number)) } });
+  expect(Array.from(evaluateStencilLayer({ slot: 's', mask: { region: 'region_mark_blaze' } }, painted, 1))).toEqual(isTop.map(Number));
+  expect(cover({ region: 'region_mark_blaze' })).toEqual(isTop.map(() => 0));
+});
+
 test('an axis mask ramps across the body box, either way round', () => {
   expect(cover({ axis: 'y', from: 0.4, to: 0.6 })).toEqual(isTop.map(Number));
   expect(cover({ axis: 'y', from: 0.6, to: 0.4 })).toEqual(isTop.map((top) => Number(!top)));

@@ -34,6 +34,9 @@ export async function readBreedMesh(glb: ArrayBuffer): Promise<MeshData> {
   const colourSize = colour?.getElementSize() ?? 3;
   const colourFloats = colour ? readFloats(colour) : null;
   const names = (node.getMesh()!.getExtras().targetNames as string[] | undefined) ?? [];
+  const regions = Object.fromEntries(
+    primitive.listSemantics().filter((semantic) => semantic.startsWith('_REGION_')).map((semantic) => [semantic.slice(1).toLowerCase(), readFloats(primitive.getAttribute(semantic)!)]),
+  );
 
   return {
     positions: readFloats(position),
@@ -44,6 +47,7 @@ export async function readBreedMesh(glb: ArrayBuffer): Promise<MeshData> {
     weights: readFloats(weightsAccessor),
     morphs: primitive.listTargets().map((target, i) => ({ name: names[i] ?? `morph-${i}`, deltas: readFloats(target.getAttribute('POSITION')!) })),
     skeleton: readSkeleton(node),
+    ...(Object.keys(regions).length > 0 ? { regions } : {}),
   };
 }
 

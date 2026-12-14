@@ -190,7 +190,7 @@
       "additionalProperties": false
     },
     "mask": {
-      "$comment": "Exactly one of: bones, axis, near, noise, all, any, not. What each means: src/engine/colour/stencil.ts.",
+      "$comment": "Exactly one of: bones, region, axis, near, noise, all, any, not. What each means: src/engine/colour/stencil.ts.",
       "oneOf": [
         {
           "type": "object",
@@ -205,6 +205,24 @@
                 "minLength": 1
               },
               "minItems": 1
+            },
+            "from": {
+              "type": "number"
+            },
+            "to": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "region"
+          ],
+          "properties": {
+            "region": {
+              "$ref": "look-0.1.0.json#/$defs/regionId"
             },
             "from": {
               "type": "number"

@@ -13,6 +13,9 @@ import { fractalNoise } from './noise';
  *   ramped from `from` (0) to `to` (1). Default 0.35…0.65.
  * - axis: a place in the body's box, ramped the same way. `y` 0 floor … 1 top; `z` 0 tail end … 1 nose end;
  *   `x` −1 right … 1 left; `side` 0 the midline … 1 the widest point. `from` above `to` covers the low side.
+ * - region: a place the breed's author painted on the mesh (MeshData.regions), ramped like bones. It is the
+ *   only mask that follows the breed's own shape: a blaze is on the face of a Pug and of a Greyhound alike. A
+ *   mesh without the region gets nothing.
  * - near: a ball on the skin: its middle is the vertex nearest a bone's origin plus `offset` (body heights);
  *   `both` adds its mirror in X. 1 inside radius × (1 − soft), 0 at the radius.
  * - noise: seeded fractal noise, `scale` features per body height (each axis times `stretch`), ramped.
@@ -20,6 +23,7 @@ import { fractalNoise } from './noise';
  */
 export type Mask =
   | { bones: string[]; from?: number; to?: number }
+  | { region: string; from?: number; to?: number }
   | { axis: 'x' | 'y' | 'z' | 'side'; from: number; to: number }
   | { near: string; offset?: [number, number, number]; radius: number; soft?: number; both?: boolean }
   | { noise: { scale: number; stretch?: [number, number, number]; octaves?: number; from: number; to: number; seed?: number } }
@@ -46,6 +50,8 @@ export interface StencilMesh {
   joints: Uint16Array;
   weights: Float32Array;
   boneNames: string[];
+  /** MeshData.regions, or none. */
+  regions: Record<string, Float32Array>;
   /** x, y, z per bone: its origin at rest, model space. */
   boneOrigins: Float32Array;
   bounds: Bounds;
@@ -64,7 +70,7 @@ export function makeStencilMesh(mesh: MeshData): StencilMesh {
     boneOrigins[bone * 3 + 1] = -((f * g - d * i) * tx + (a * i - c * g) * ty + (c * d - a * f) * tz) / det;
     boneOrigins[bone * 3 + 2] = -((d * h - e * g) * tx + (b * g - a * h) * ty + (a * e - b * d) * tz) / det;
   });
-  return { positions: mesh.positions, joints: mesh.joints, weights: mesh.weights, boneNames: names, boneOrigins, bounds: measureBounds(mesh.positions) };
+  return { positions: mesh.positions, joints: mesh.joints, weights: mesh.weights, boneNames: names, boneOrigins, regions: mesh.regions ?? {}, bounds: measureBounds(mesh.positions) };
 }
 
 const ramp = (from: number, to: number, value: number) => {
@@ -94,6 +100,11 @@ function compileMask(mask: Mask, mesh: StencilMesh, seed: number): Sampler {
     }
     const [from, to] = [mask.from ?? 0.35, mask.to ?? 0.65];
     return (vertex) => ramp(from, to, share[vertex]);
+  }
+  if ('region' in mask) {
+    const painted = mesh.regions[mask.region];
+    const [from, to] = [mask.from ?? 0.35, mask.to ?? 0.65];
+    return painted ? (vertex) => ramp(from, to, painted[vertex]) : () => 0;
   }
   if ('axis' in mask) {
     const { axis, from, to } = mask;

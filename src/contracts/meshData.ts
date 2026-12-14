@@ -35,4 +35,10 @@ export interface MeshData {
   /** Shape keys by their Blender name (manifest `shapeKeys`); `deltas` is x, y, z per vertex. */
   morphs: { name: string; deltas: Float32Array }[];
   skeleton: SkeletonData;
+  /**
+   * Places painted on the breed by its author, 0…1 per vertex, by id: the glTF attribute's name in lower case
+   * without its leading underscore (Blender's vertex group `region.mark.blaze` leaves k9_panel.py as
+   * `_REGION_MARK_BLAZE` and is `region_mark_blaze` here). Absent on a mesh that carries none (the preview LOD).
+   */
+  regions?: Record<string, Float32Array>;
 }
