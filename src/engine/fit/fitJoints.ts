@@ -124,8 +124,13 @@ export function placeViewportBones(own: SkeletonData, solved: SolvedSkeleton): F
     const parent = own.parents[joint];
     const above = parent < 0 ? own.parentMatrix : world.subarray(parent * 16, parent * 16 + 16);
     const [x, y, z] = [0, 1, 2].map((axis) => places[joint * 3 + axis] - (parent < 0 ? own.parentMatrix[12 + axis] : places[parent * 3 + axis]));
-    // Into the parent's frame: the transpose of its turn (no scale, see fitJoints' trap).
-    for (let axis = 0; axis < 3; axis++) out[joint * 3 + axis] = above[axis * 4] * x + above[axis * 4 + 1] * y + above[axis * 4 + 2] * z;
+    // Into the parent's frame: along each of its axes, over that axis' length squared.
+    // Trap: not the plain transpose. Exported bones carry a scale a few 1e-5 off one (Blender's armature), and
+    // read as a pure turn that put a paw 17 micrometres from the engine's on the second build's Shiba.
+    for (let axis = 0; axis < 3; axis++) {
+      const [ax, ay, az] = [above[axis * 4], above[axis * 4 + 1], above[axis * 4 + 2]];
+      out[joint * 3 + axis] = (ax * x + ay * y + az * z) / (ax * ax + ay * ay + az * az);
+    }
   }
   return out;
 }
