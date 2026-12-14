@@ -29,6 +29,17 @@ test('a target on a source vertex takes that vertex\'s colour exactly; between t
   expect(colour(4)).toEqual(RED); // past the corner: the corner
 });
 
+test('a target in the middle of a long triangle takes that triangle\'s colour, not a nearer vertex\'s of another', () => {
+  // A long red triangle, and a small blue one hovering over its middle: stretched skin beside a marking.
+  const source = {
+    positions: Float32Array.from([0, 0, 0, 10, 0, 0, 0, 10, 0, 3, 3, 1, 3.5, 3, 1, 3, 3.5, 1]),
+    indices: Uint32Array.from([0, 1, 2, 3, 4, 5]),
+  };
+  const rgb = Float32Array.from([...RED, ...RED, ...RED, ...BLUE, ...BLUE, ...BLUE]);
+  // 0.1 above the red triangle and 0.9 under a blue vertex, which is the nearest vertex by far.
+  expect(Array.from(transferColours(source, rgb, Float32Array.from([3.2, 3.2, 0.1])))).toEqual(RED);
+});
+
 test('a full-colour 3MF names the materials extension, each colour once, and every corner\'s colour', () => {
   const box = makeBox([0, 0, 0], [10, 20, 30]);
   const rgb = Float32Array.from({ length: 24 }, (_, i) => (Math.floor(i / 3) < 4 ? RED : BLUE)[i % 3]); // z = min red, z = max blue
