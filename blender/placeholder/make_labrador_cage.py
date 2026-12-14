@@ -14,7 +14,10 @@ Commands (B = "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -
   B --shrinkwrap ref.glb    ONE-OFF: open dogs.blend, project the cage onto a reference surface
                             (nose -Y, Z up, metres), keep every loop, save (a dated backup first).
                             The reference stays in the file in the hidden collection "Reference";
-                            <ref folder>/compare/ gets reference | cage | dog pictures, side and 3/4.
+                            <ref folder>/compare/labrador/ gets reference | cage | dog pictures.
+  B --detail [--force]      the DETAIL LAYER: swap the Subdivision for a Multires modifier of the same
+                            levels and set its top level onto the reference --shrinkwrap left in the file (add_detail).
+                            The cage is not changed. Refuses if a Multires is there (sculpting) without --force.
   (any command) --blend F   work on another .blend instead of dogs.blend (try things on a copy).
   B --renders               open dogs.blend as it is; write renders/ (smooth and cage wireframe).
   B --verify                re-import k9_out/labrador/detail.glb in a fresh Blender and check it.
@@ -27,7 +30,9 @@ only poles are the four corners of each hole. Both sides are built by the same c
 Symmetry: the cage is ONE closed mesh, not a half with a Mirror modifier. Why: the panel's Check
 reads the stored mesh and a half is an open mesh (not watertight), and left/right weights need both
 sides. Edit with X mirror on (it is saved on in the mesh: Edit Mode > Tool > Options > Mirror X).
-Modifier order: Subdivision (2/2), then Armature last.
+Modifier order: Subdivision (2/2), then Armature last. After --detail (and on every breed made by
+make_breed.py) a Multires modifier, 2 levels, stands in the Subdivision's place: the same smooth
+surface plus the reference's detail, which a person may sculpt. The cage is still the base mesh.
 
 Same frame as the panel: metres, Z up, nose to -Y, left = +X, paws on Z = 0.
 """
@@ -58,6 +63,7 @@ def load(name, path):
 
 ph = load("make_placeholder_labrador", os.path.join(HERE, "make_placeholder_labrador.py"))   # rig fit, skin, morphs, studio
 k9, anatomy = ph.k9, ph.anatomy
+landmarks = load("breed_landmarks", os.path.join(os.path.dirname(HERE), "breed_landmarks.py"))   # nose, stop, skull ... and the warp
 
 N = 24                 # vertices round the trunk; index 0 is the top centre line, 12 the bottom
 LEG_N = 12             # round a leg; index 0 is dead front, turning outward
@@ -654,7 +660,21 @@ def load_reference(path, name=REFERENCE):
     return meshes
 
 
-def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, NOSE_DARK, EAR_OWN, TOE), whole=None, wrap_whole=True):
+KEEP = (EYE_DARK, EYE_RIM, NOSE_DARK, EAR_OWN, TAIL_OWN, TOE)   # never wrapped: the cage's own form, carried by the skin round it
+
+
+def reference_tree(reference):
+    """A BVH tree of the reference objects in world space, and the bmesh it was built from (free it when done)."""
+    bm = bmesh.new()
+    for obj in reference:
+        mesh = obj.data.copy()
+        mesh.transform(obj.matrix_world)
+        bm.from_mesh(mesh)
+        bpy.data.meshes.remove(mesh)
+    return BVHTree.FromBMesh(bm), bm
+
+
+def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=KEEP, whole=None, wrap_whole=True, skip=None):
     """Move the cage so its SUBDIVIDED surface lies on the reference mesh objects (metres, Z up, nose
     to -Y, paws on Z = 0). Each round every cage vertex moves by what its own point of the smooth
     surface is short of the nearest reference point, the moves evened out along the edges so loops
@@ -668,14 +688,11 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
     the weights are not repainted. `whole` (per cage vertex, 0..1) marks a form, the head, that is
     first moved and sized in one piece to where the reference has it (the first six rounds), never
     turned: a long muzzle offered a flat face turns up into the skull. With `wrap_whole` False it
-    then stays the master's form, moved and sized in one piece every round, which is right for a head unlike the master's. fit_to_reference() below is the whole job; this is its wrap."""
-    bm = bmesh.new()
-    for obj in reference:
-        mesh = obj.data.copy()
-        mesh.transform(obj.matrix_world)
-        bm.from_mesh(mesh)
-        bpy.data.meshes.remove(mesh)
-    tree = BVHTree.FromBMesh(bm)
+    then stays the master's form, moved and sized in one piece every round, which is right for a head unlike the master's. fit_to_reference() below is the whole job; this is its wrap.
+    `skip` (points -> bool) says which reference points are not body (its tail and ears, which are
+    swappable parts): skin that would land there is not wrapped but carried by the skin round it, like
+    the kept forms. Without it a tail curled over the croup leaves a lump on the back."""
+    tree, bm = reference_tree(reference)
 
     mesh = body.data
     n = len(mesh.vertices)
@@ -686,17 +703,17 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
     edges = np.array([e.vertices[:] for e in mesh.edges])
     count = np.bincount(edges.ravel(), minlength=n)[:, None]
 
-    def evened(move, times):
+    def evened(move, times, found):
         for _ in range(times):
             total = np.zeros_like(move)
             np.add.at(total, edges[:, 0], move[edges[:, 1]])
             np.add.at(total, edges[:, 1], move[edges[:, 0]])
-            move = np.where(free[:, None], 0.5 * move + 0.5 * total / count, total / count)
-        for _ in range(40):                                 # kept skin: carried whole by its surroundings
+            move = np.where(found[:, None], 0.5 * move + 0.5 * total / count, total / count)
+        for _ in range(40):                                 # kept skin, and skin with no reference: carried whole by its surroundings
             total = np.zeros_like(move)
             np.add.at(total, edges[:, 0], move[edges[:, 1]])
             np.add.at(total, edges[:, 1], move[edges[:, 0]])
-            move = np.where(free[:, None], move, total / count)
+            move = np.where(found[:, None], move, total / count)
         return move
 
     for key in keys:                                        # the evaluated surface must be the basis, unposed
@@ -717,6 +734,7 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
         smooth = evaluated_mesh(body)
         limit, out = ph.coords(smooth)[:n].copy(), ph.coords(smooth, "normal")[:n].copy()   # cage verts come first
         move = np.zeros_like(co)
+        found = np.zeros(n, dtype=bool)
         for i in np.nonzero(free)[0]:
             # Trap: the plain nearest point is often the wrong skin (the other leg, the chest behind
             # an elbow). Only reference skin that faces the way this skin faces counts; failing
@@ -727,8 +745,9 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
                 rays = [tree.ray_cast(origin, n_i * sign, reach) for sign in (1, -1)]
                 rays = [r for r in rays if facing(r[0], r[1], n_i)]
                 hit = min(rays, key=lambda r: r[3])[0] if rays else None
-            if hit is not None:
+            if hit is not None and not (skip is not None and skip(np.array([hit]))[0]):
                 move[i] = np.array(hit) - limit[i]
+                found[i] = True
         # Stiff first, supple later: the early rounds move whole forms (a head, a thigh) to where
         # the reference has them; only then may single loops settle. Supple from the start folds
         # a muzzle that is much shorter or longer than the master's.
@@ -740,7 +759,7 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
                 grown = float(np.clip(np.sqrt((qc ** 2).sum() / (pc ** 2).sum()), 0.9, 1.12))
                 as_one = (limit - p.mean(axis=0)) * grown + q.mean(axis=0) - limit
                 move = move + (as_one - move) * whole[:, None]
-        move = evened(move, max(2, int(40 * 0.6 ** max(0, turn - 4))))
+        move = evened(move, max(2, int(40 * 0.6 ** max(0, turn - 4))), found)
         if (twin >= 0).all():
             move = 0.5 * (move + move[twin] * flip)
         co += move
@@ -769,6 +788,45 @@ def shrinkwrap(body, reference, rounds=6, reach=0.06, keep=(EYE_DARK, EYE_RIM, N
     return float(np.linalg.norm(co - start, axis=1).mean())
 
 
+def mid_contour(meshes, x=0.0007):
+    """The outline of the dog where the plane X = x cuts it: an ordered, closed (n, 2) array of (y, z),
+    the longest loop of the cut. `meshes` are (mesh, matrix) pairs. Unlike a highest-point-per-station
+    profile it follows overhangs (a chin above a forechest), which is what the landmark finder needs.
+    Trap: not exactly X = 0. The cage has an edge loop on the middle line and a cut along edges
+    comes back in pieces."""
+    bm = bmesh.new()
+    for mesh, matrix in meshes:                              # Trap: not mesh.copy(): a copy of a keyed mesh leaves a Key with no owner
+        first = len(bm.verts)
+        bm.from_mesh(mesh)
+        bm.verts.ensure_lookup_table()
+        bmesh.ops.transform(bm, matrix=matrix, verts=bm.verts[first:])
+    cut = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, 0), plane_no=(1, 0, 0), dist=1e-7)["geom_cut"]
+    edges = [e for e in cut if isinstance(e, bmesh.types.BMEdge)]
+    links = {}
+    for e in edges:
+        a, b = e.verts
+        links.setdefault(a, []).append(b)
+        links.setdefault(b, []).append(a)
+    best, seen = [], set()
+    for start in links:
+        if start in seen:
+            continue
+        loop, prev, at = [start], None, start
+        seen.add(start)
+        while True:
+            ahead = [v for v in links[at] if v is not prev and v not in seen]
+            if not ahead:
+                break
+            prev, at = at, ahead[0]
+            seen.add(at)
+            loop.append(at)
+        length = sum((a.co - b.co).length for a, b in zip(loop, loop[1:]))
+        if length > (best[0] if best else 0):
+            best = (length, [(v.co.y, v.co.z) for v in loop])
+    bm.free()
+    return np.array(best[1])
+
+
 def measure(points):
     """Landmarks of a standing dog from its surface points alone, so the master and a reference are
     measured by one rule: y of nose, forepaws, hind paws, rear of the hind paws and tail tip; z of
@@ -787,28 +845,6 @@ def measure(points):
     return {"y": [p[:, 1].min(), front.mean(), hind.mean(), hind.max(), p[:, 1].max()],
             "z": [0.0, float(np.median([z.min() for z in slabs])), float(np.median([z.max() for z in slabs])), tall],
             "width": float(np.quantile(np.abs(trunk[:, 0]), 0.98)), "pawX": float(np.abs(p[p[:, 2] < 0.04 * tall][:, 0]).mean())}
-
-
-def warp(master, breed):
-    """The piecewise stretch that carries the master's landmarks onto the breed's: points -> points."""
-    # The top of the head is not a landmark: with erect ears it is an ear tip, and the head would
-    # be stretched to it. Above the back the dog grows as its trunk does.
-    def stretch(points):
-        p = np.asarray(points, float)
-        out = p.copy()
-        p = np.column_stack([np.abs(p[:, 0]), p[:, 1:]])     # both sides alike
-        across = [(0.0, 0.0), (master["pawX"], breed["pawX"]), (master["width"], breed["width"])]
-        if not (across[1][0] < across[2][0] and across[1][1] < across[2][1]):
-            across.pop(1)                                    # paws outside the ribs: one plain scale
-        for axis, (a, b) in enumerate((map(np.array, zip(*across)), (master["y"], breed["y"]), (master["z"][:3], breed["z"][:3]))):
-            a, b = np.array(a), np.array(b)                  # outside the outer landmarks the end pieces carry on
-            out[:, axis] = np.interp(p[:, axis], a, b)
-            for end, near in ((0, 1), (-1, -2)):
-                beyond = (p[:, axis] - a[end]) * (1 if end else -1) > 0
-                out[beyond, axis] = b[end] + (p[beyond, axis] - a[end]) * (b[end] - b[near]) / (a[end] - a[near])
-        out[:, 0] *= np.sign(np.asarray(points, float)[:, 0])
-        return out
-    return stretch
 
 
 def reference_points(objects):
@@ -834,35 +870,76 @@ def straighten(reference):
     return round(float(np.abs(mid).max()), 3)
 
 
-def fit_to_reference(body, rig, reference, wrap_head=True):
+def as_rigid(shape, moved, smallest, largest, also=None):
+    """`shape` (n, 3) turned, moved and evenly scaled (between the two limits) to lie where `moved` is, by
+    least squares. `also`: other points to carry by the same turn, move and scale, returned instead."""
+    a, b = shape - shape.mean(axis=0), moved - moved.mean(axis=0)
+    u, s, vt = np.linalg.svd(a.T @ b)
+    flip = np.array((1.0, 1.0, np.sign(np.linalg.det(u @ vt))))             # a turn, never a mirror image
+    scale = float(np.clip((s * flip).sum() / (a ** 2).sum(), smallest, largest))
+    return ((shape if also is None else also) - shape.mean(axis=0)) @ ((u * flip) @ vt) * scale + moved.mean(axis=0)
+
+
+def fit_to_reference(body, rig, reference, wrap_head=True, coat=6, tail_over_back=False, head_marks=True):
     """Make the dog `body` (a cage with the master's topology and fit keys) and its `rig` the dog of
-    the reference mesh objects: stretch cage and joints so the landmarks meet, wrap the smooth
-    surface on, keep the stretched shape wherever the wrap would cross itself, stand it on Z = 0
-    and rebuild every fit key as its old move scaled to the new dog. `wrap_head` False keeps the
-    master's head, placed and sized but not wrapped. Returns what it did."""
+    the reference mesh objects: warp cage and joints so the landmarks meet (breed_landmarks: nose,
+    stop, skull, throat, legs ...), wrap the smooth surface on, keep the warped shape wherever the
+    wrap would cross itself, stand it on Z = 0, rebuild every fit key as its old move scaled to the
+    new dog, then add the detail layer (add_detail; `coat` is its smoothing). `wrap_head` False
+    keeps the master's head as the warp left it, not wrapped. `tail_over_back`: the reference's tail
+    lies curled on its croup (breed_landmarks.tail_and_ears). `head_marks` False: the reference's
+    head is under a coat, so its stop, jaw, throat, eye and widths are fur, not head. The warp then
+    places the head by nose, skull top and nape alone (use it with `wrap_head` False). Returns what it did.
+    Why the warp comes first: nearest-point wrapping only works between two dogs that already stand
+    in the same place. A long muzzle offered a flat face folds; a muzzle already warped short does not."""
     mesh = body.data
     keys = mesh.shape_keys.key_blocks
     rest = np.array([v.co for v in keys[0].data])
     moves = {key.name: np.array([v.co for v in key.data]) - rest for key in keys[1:]}
     basis = keys[0].name
     off_centre = straighten(reference)
-    before, after = measure(smooth_coords(body)), measure(reference_points(reference))
-    stretch = warp(before, after)
-    report = {"landmarks": {"before": before, "reference": after}, "referenceOffCentreM": off_centre}
+    surface, target = smooth_coords(body), reference_points(reference)
+    before, after = measure(surface), measure(target)
+    eye = surface[:len(rest)][(tags_of(mesh) == EYE_DARK) & (rest[:, 0] > 0)].mean(axis=0)   # cage verts come first
+    marks = (landmarks.find(surface, mid_contour([(evaluated_mesh(body), body.matrix_world)]), before, eye_y=eye[1]),
+             landmarks.find(target, mid_contour([(obj.data, obj.matrix_world) for obj in reference]), after, tail_over_back=tail_over_back))
+    not_body = landmarks.tail_and_ears(marks[1], after, tail_over_back)
+    marks[0]["eye"], marks[1]["eye"] = tuple(eye), landmarks.eye_like(marks[0], eye, marks[1], target)
+    tail = np.nonzero(tags_of(mesh) == TAIL_OWN)[0]
+    root = surface[tail[np.argsort(rest[tail, 1])[:LEG_N]]].mean(axis=0) * (0, 1, 1)         # the tail's first ring
+    marks[0]["tail.root"], marks[1]["tail.root"] = tuple(root), landmarks.tail_root_like(marks[0], root, marks[1], before, after)
+    forms = [np.nonzero(np.isin(tags_of(mesh), (EYE_DARK, EYE_RIM)) & (rest[:, 0] * side > 0))[0] for side in (1, -1)] + [np.nonzero(tags_of(mesh) == NOSE_DARK)[0]]
+    head_size = marks[1]["skull.side"][0] / marks[0]["skull.side"][0]
+
+    edges = np.array([e.vertices[:] for e in mesh.edges])
+
+    def own_forms(points, which="eyes nose"):
+        """Each eye and the nose pad put back in its own form: a warp or a wrap that carries them
+        vertex by vertex stretches a round eye into a slit and a nose pad into a plate. The two rings
+        of skin round each follow part of the way, so lid and skin do not part."""
+        points = points.copy()
+        for form in forms[:2] * ("eyes" in which) + forms[2:] * ("nose" in which):
+            share = np.zeros(len(points))
+            share[form] = 1.0
+            for step in (0.6, 0.3):                          # one ring further out each time
+                reached = np.zeros(len(points), dtype=bool)
+                for a, b in ((0, 1), (1, 0)):
+                    reached[edges[share[edges[:, a]] > 0, b]] = True
+                share[reached & (share == 0)] = step
+            near = np.nonzero(share)[0]
+            points[near] += share[near, None] * (as_rigid(rest[form], points[form], 0.6 * head_size, 1.25 * head_size, also=rest[near]) - points[near])
+        return points
+
+    muzzle = [round((mk["stop"][1] - mk["nose"][1]) / (mk["skull"][2] - mk["jaw"][2]), 2) for mk in marks]
+    report = {"landmarks": {"before": before, "reference": after}, "referenceOffCentreM": off_centre,
+              "muzzleLengthPerHeadDepth": {"master": muzzle[0], "reference": muzzle[1]}}
 
     body.shape_key_clear()
-    stretched = stretch(rest)                                # one-to-one, so it cannot cross itself
-    # The stretch is three different scales, right for a trunk and legs but not for a head, which
-    # it would leave tall and short: the head keeps its own proportions at the mean of the three.
     head = np.zeros(len(rest))
     names = {g.index: g.name for g in body.vertex_groups}
     for v in mesh.vertices:
         head[v.index] = min(1.0, sum(g.weight for g in v.groups if names[g.group].startswith(ph.REGION_BONES["head"] + ("ear",))))
-    core = head > 0.5
-    size = float(np.prod(stretched[core].std(axis=0) / rest[core].std(axis=0)) ** (1 / 3))
-    stretched += ((rest - rest[core].mean(axis=0)) * size + stretched[core].mean(axis=0) - stretched) * head[:, None]
     tall = after["z"][3]
-    edges = np.array([e.vertices[:] for e in mesh.edges])
     radius = max(0.03 * tall, 0.012)
 
     def set_cage(points):
@@ -895,11 +972,25 @@ def fit_to_reference(body, rig, reference, wrap_head=True):
             amount = hold(amount, hits, turn)
         return place(amount), len(hits), round(float((amount < 0.5).mean()), 3)
 
-    set_cage(stretched)
-    report["meanWrapMoveM"] = round(shrinkwrap(body, reference, rounds=16, reach=0.10 * tall, whole=head, wrap_whole=wrap_head), 4)
+    # The warp meets every landmark exactly unless that makes the surface cross itself (two landmarks
+    # that disagree bend it hard between them); then it is let miss them by more and more.
+    # A tail squashed to a stub or stood on end is the likeliest to cross: its landmark is the first to go.
+    # Then the eyes and nose pad are left as the warp bent them (the wrap's result still gets their own
+    # form back, and is held to this shape wherever that crosses).
+    tries = [(without, slack, rigid) for without, slack in (((), 0.0), ((), 0.003), ((), 0.01), (("tail.tip",), 0.0), (("tail.tip",), 0.01), (("tail.tip",), 0.03))
+             for rigid in ("eyes nose", "eyes", "nose", "")]
+    fur = () if head_marks else ("stop", "jaw", "throat", "eye", "muzzle.side", "skull.side")
+    for without, slack, rigid in tries:
+        stretch = landmarks.warp(*marks, smooth=slack * tall, without=without + fur)
+        stretched = own_forms(stretch(rest), rigid)
+        set_cage(stretched)
+        report["warp"] = {"slack": slack, "without": list(without), "ownForms": rigid, "crossings": ph.self_hits(evaluated_mesh(body))}
+        if not report["warp"]["crossings"]:
+            break
+    report["meanWrapMoveM"] = round(shrinkwrap(body, reference, rounds=16, reach=0.10 * tall, whole=head, wrap_whole=wrap_head, skip=not_body), 4)
     # Nearest-point wrapping folds the cage where the reference is fused or thin (between toes, at
     # the lips): there the stretched master is kept instead of the wrap.
-    wrapped = ph.coords(mesh).copy()
+    wrapped = own_forms(ph.coords(mesh).copy())
     co, left, held = settle(lambda amount: stretched + (wrapped - stretched) * amount[:, None])
     report["crossings"] = {"rest": left} if left else {}
     report["wrapHeldBack"] = held
@@ -922,13 +1013,154 @@ def fit_to_reference(body, rig, reference, wrap_head=True):
         key.data.foreach_set("co", end.astype(np.float32).ravel())
         key.value = 0.0                                      # Blender 5 starts a new key at 1.0
 
-    joints = {b.name: stretch([b.head_local, b.tail_local]) - (0, 0, ground) for b in rig.data.bones}
+    joints = {b.name: stretch(np.array([b.head_local, b.tail_local])) - (0, 0, ground) for b in rig.data.bones}
     with k9.edit_bones(rig) as bones:
         for bone in bones:
             bone.head, bone.tail = joints[bone.name]
     smooth = smooth_coords(body)
     report.update(cage=counts(mesh), backHeightM=round(measure(smooth)["z"][2], 3), fitScale=[round(float(x), 3) for x in scale])
+    report["detail"] = add_detail(body, reference, skip=not_body, smooth=coat)
+    if report["detail"]["crossings"]:
+        report["crossings"]["detail"] = report["detail"]["crossings"]
     return report
+
+
+DETAIL = "Multires"      # the detail layer: a Multiresolution modifier where the Subdivision was
+DETAIL_REACH = 0.03      # how far the detail may stand off the cage's own smooth surface, as a share of the dog's height
+
+
+def swap_smoothing(body, kind):
+    """Replace the cage's smoothing modifier (Subdivision or Multires) by a fresh one of `kind`
+    ("SUBSURF" or "MULTIRES") in the same place with the same levels; a Multires starts with no detail.
+    Trap: an old Multires is removed with the OPERATOR, which also deletes the detail stored in the
+    mesh. modifiers.remove() leaves it there and the next Multires on that mesh would wear it."""
+    old = next(md for md in body.modifiers if md.type in ("SUBSURF", "MULTIRES"))
+    index = list(body.modifiers).index(old)
+    levels, quality = (old.total_levels if old.type == "MULTIRES" else old.levels), old.quality
+    with bpy.context.temp_override(object=body, active_object=body):
+        bpy.ops.object.modifier_remove(modifier=old.name)
+        md = body.modifiers.new(DETAIL if kind == "MULTIRES" else "Subdivision", kind)
+        md.quality = quality
+        bpy.ops.object.modifier_move_to_index(modifier=md.name, index=index)
+        for _ in range(levels if kind == "MULTIRES" else 0):
+            bpy.ops.object.multires_subdivide(modifier=md.name, mode="CATMULL_CLARK")
+    md.levels = md.render_levels = levels
+    if kind == "MULTIRES":
+        md.sculpt_levels = levels
+    return md
+
+
+def reshape_detail(body, md, points):
+    """Set the Multires top level so the evaluated surface is `points` (one per evaluated vertex, rest shape)."""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    mesh = bpy.data.meshes.new_from_object(body.evaluated_get(depsgraph), depsgraph=depsgraph)
+    mesh.vertices.foreach_set("co", np.asarray(points, np.float32).ravel())
+    target = bpy.data.objects.new("k9_detail_target", mesh)
+    body.users_collection[0].objects.link(target)
+    bpy.ops.object.select_all(action="DESELECT")
+    target.select_set(True)
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.multires_reshape(modifier=md.name)        # reads the other selected object's vertices
+    bpy.data.objects.remove(target)
+    bpy.data.meshes.remove(mesh)
+
+
+def add_detail(body, reference, skip=None, smooth=6):
+    """The detail layer. Swaps the cage's Subdivision for a Multires modifier of the same levels and
+    sets its top level onto the reference: every point of the smooth surface moves along its own
+    normal to the reference skin there (no further than DETAIL_REACH of the dog's height), the moves
+    are evened `smooth` times to take out a coat's lumps, and both sides get the mean of the two.
+    The cage (the base mesh, its shape keys, weights and regions) is not changed: a person still
+    edits the cage, and may sculpt any Multires level. Kept forms (KEEP: eyes, nose pad, ears, tail,
+    toes) and reference tail and ears (`skip`) get no detail. Where the detail would make the surface
+    cross itself, at rest or at the end of a fit slider, it is taken out there. Returns what it did.
+    Why the fit keys still work: Multires stores its detail relative to the smooth surface (tangent
+    space), so a key that moves the cage carries the detail with it; measured on the Labrador, a
+    key's move through Multires differs from the same move through plain Subdivision by 0.02 mm mean."""
+    mesh = body.data
+    keys = mesh.shape_keys.key_blocks[1:] if mesh.shape_keys else []
+    for key in keys:
+        key.value = 0.0
+    shown = [(md, md.show_viewport) for md in body.modifiers if md.type == "ARMATURE"]
+    for md, _ in shown:
+        md.show_viewport = False
+    md = swap_smoothing(body, "MULTIRES")
+    marker = mesh.attributes.new("k9_keep", "FLOAT", "POINT")     # rides the subdivision: 1 on kept cage vertices
+    marker.data.foreach_set("value", np.isin(tags_of(mesh), KEEP).astype(np.float32))
+    smooth_mesh = evaluated_mesh(body)
+    base, out = ph.coords(smooth_mesh).copy(), ph.coords(smooth_mesh, "normal").copy()
+    kept = np.zeros(len(base), dtype=np.float32)
+    smooth_mesh.attributes["k9_keep"].data.foreach_get("value", kept)
+    mesh.attributes.remove(mesh.attributes["k9_keep"])
+    edges = np.array([e.vertices[:] for e in smooth_mesh.edges])
+    count = np.bincount(edges.ravel(), minlength=len(base)).astype(float)
+    triangles = 2 * len(smooth_mesh.polygons)                # read now: the evaluated mesh is gone after the first reshape
+
+    def mean_of_neighbours(values):
+        total = np.zeros_like(values)
+        np.add.at(total, edges[:, 0], values[edges[:, 1]])
+        np.add.at(total, edges[:, 1], values[edges[:, 0]])
+        return total / count
+
+    tall = float(base[:, 2].max())
+    reach = DETAIL_REACH * tall
+    tree, bm = reference_tree(reference)
+    lift, found = np.zeros(len(base)), np.zeros(len(base), dtype=bool)
+    for i in np.nonzero(kept < 0.01)[0]:
+        origin, n_i = Vector(base[i]), Vector(out[i])
+        best = None
+        for sign in (1, -1):                                # straight out or straight in, to skin that faces the same way
+            hit, normal, _, far = tree.ray_cast(origin, n_i * sign, reach)
+            if hit is not None and normal @ n_i > 0.3 and (best is None or far < abs(best[0])):
+                best = (sign * far, hit)
+        if best is None:
+            hit, normal, _, far = tree.find_nearest(origin, reach)
+            if hit is not None and normal @ n_i > 0.3:
+                best = ((hit - origin) @ n_i, hit)
+        if best is not None and not (skip is not None and skip(np.array([best[1]]))[0]):
+            lift[i], found[i] = best[0], True
+    bm.free()
+    for _ in range(60):                                      # no reference there: take the surroundings' lift
+        lift = np.where(found, lift, mean_of_neighbours(lift))
+    for _ in range(smooth):
+        lift = 0.5 * lift + 0.5 * mean_of_neighbours(lift)
+    fade = (kept > 0.01).astype(float)                       # none on the kept forms, easing in beside them
+    for _ in range(3):
+        fade = np.maximum(fade, mean_of_neighbours(fade))
+    lift = np.clip(lift * (1 - fade), -reach, reach)
+    place = {tuple(np.round(c, 4)): i for i, c in enumerate(base)}
+    twin = np.array([place.get(tuple(np.round(c * (-1, 1, 1), 4)), -1) for c in base])
+    if (twin >= 0).all():                                    # the cage is the same both sides; a generated reference is not
+        lift = 0.5 * (lift + lift[twin])
+
+    radius = max(0.02 * tall, 0.008)
+    amount = np.ones(len(base))
+    for turn in range(8):
+        reshape_detail(body, md, base + out * (lift * amount)[:, None])
+        near, crossings = np.zeros(len(base), dtype=bool), 0
+        for only in [None, *keys]:
+            for key in keys:
+                key.value = 1.0 if key == only else 0.0
+            shape = evaluated_mesh(body)
+            hits = ph.self_hits(shape, where=True)
+            if hits:
+                crossings += len(hits)
+                at = ph.coords(shape)
+                for hit in hits[:400]:                       # one at a time: all pairs at once is gigabytes on a bad dog
+                    near |= np.linalg.norm(at - np.array(hit), axis=1) < radius * (1 + 0.3 * turn)
+        for key in keys:
+            key.value = 0.0
+        if not crossings:
+            break
+        amount = np.where(near, 0.5 * amount if turn < 2 else 0.0, amount)
+        for _ in range(3):
+            amount = np.minimum(amount, mean_of_neighbours(amount))
+    for thing, was in shown:
+        thing.show_viewport = was
+    return {"modifier": md.name, "levels": md.total_levels, "triangles": triangles,
+            "meanLiftMm": round(float(np.abs(lift * amount).mean()) * 1000, 2), "maxLiftMm": round(float(np.abs(lift * amount).max()) * 1000, 1),
+            "noReference": round(float(1 - found.mean()), 3), "heldBack": round(float((amount < 0.5).mean()), 3), "crossings": crossings}
 
 
 def add_marks(body):
@@ -1017,7 +1249,7 @@ def render_comparison(body, rig, reference, folder):
     """For the owner: the raw reference, the cage and the finished dog from the same camera, side and
     three-quarter, each as its own PNG and joined left to right as compare_<view>.png."""
     global WIRE_M
-    views = ("side", "front34")
+    views = ("side", "front34", "head")
     home = reference[0].users_collection[0]
     # The studio's cameras are set for a Labrador; a small breed is brought as near as it is small.
     size = float(smooth_coords(body)[:, 2].max()) / 0.73
@@ -1026,6 +1258,12 @@ def render_comparison(body, rig, reference, folder):
     for name in views:
         at, target, lens = ph.VIEWS[name]
         ph.VIEWS[name] = (tuple(Vector(at) * size), tuple(Vector(target) * size), lens)
+    # The head close-up looks at THIS dog's head, from as far as the head is big (a Labrador's from 1.26 m).
+    groups = {g.index: g.name for g in body.vertex_groups}
+    skull = np.array([v.co for v in body.data.vertices if any(groups[g.group].startswith(ph.REGION_BONES["head"]) and g.weight > 0.5 for g in v.groups)])
+    middle, across = (skull.max(axis=0) + skull.min(axis=0)) / 2, float(np.linalg.norm(skull.max(axis=0) - skull.min(axis=0)))
+    middle[0] = 0
+    ph.VIEWS["head"] = (tuple(middle + np.array((0.75, -1.01, 0.115)) / 1.26 * 4.2 * across), tuple(middle), 150)
     clay = bpy.data.materials.new("k9_reference_clay")
     clay.diffuse_color = (.7, .7, .7, 1)
     for obj in reference:
@@ -1055,12 +1293,44 @@ def render_comparison(body, rig, reference, folder):
         bpy.data.images.remove(out)
 
 
+def detail_dog(force):
+    """--detail: the master's detail layer, from its own full-size reference. The cage is not changed."""
+    coll, rig, body = open_dog()
+    if any(md.type == "MULTIRES" for md in body.modifiers) and not force:
+        print(json.dumps({"k9": "cage-detail", "ok": False, "error": f"'{ph.BREED}' already has a Multires detail layer and it may hold sculpting. Nothing was changed. --force replaces it."}))
+        return False
+    backup = k9.backup_blend()
+    # The reference kept in the file by --shrinkwrap: it stands where the cage was fitted to it. (The
+    # full-size GLB loaded afresh does not: it was 6 mm off on average and half the skin found nothing.)
+    kept = list(bpy.data.collections[REFERENCE].objects)
+    home = kept[0].users_collection[0]
+    home.hide_viewport = False                               # Trap: a hidden collection is not evaluated at all
+    points = reference_points(kept)
+    m = measure(points)
+    marks = landmarks.find(points, mid_contour([(obj.data, obj.matrix_world) for obj in kept]), m)
+    report = add_detail(body, kept, skip=landmarks.tail_and_ears(marks, m))
+    home.hide_viewport = True
+    folder = os.path.join(os.path.dirname(HERE), "reference", "compare", k9.breed_folder(ph.BREED))
+    others = [(obj, obj.hide_render) for obj in bpy.data.objects if obj not in (body, rig, *kept)]
+    for obj, _ in others:                                    # every other dog stands on the same spot
+        obj.hide_render = True
+    render_comparison(body, rig, kept, folder)
+    for obj, was in others:
+        if obj.name in bpy.data.objects:
+            obj.hide_render = was
+    rig.hide_render = False
+    bpy.ops.wm.save_mainfile()
+    print(json.dumps({"k9": "cage-detail", "ok": not report["crossings"], "backup": backup, **report, "compare": folder,
+                      "check": k9.check_dog(coll), "next": "export with the K9 panel, then package"}, default=float))
+    return not report["crossings"]
+
+
 def shrinkwrap_dog(path):
     coll, rig, body = open_dog()
     backup = k9.backup_blend()
     reference = load_reference(path)
     report = fit_to_reference(body, rig, reference)
-    folder = os.path.join(os.path.dirname(os.path.abspath(path)), "compare")
+    folder = os.path.join(os.path.dirname(os.path.abspath(path)), "compare", k9.breed_folder(ph.BREED))
     render_comparison(body, rig, reference, folder)
     rig.hide_render = False
     thin_reference(reference)
@@ -1082,6 +1352,8 @@ if __name__ == "__main__":
             ok = seed("--force" in args)
         elif "--shrinkwrap" in args:
             ok = shrinkwrap_dog(value("--shrinkwrap"))
+        elif "--detail" in args:
+            ok = detail_dog("--force" in args)
         elif "--marks" in args:
             ok = mark_dogs()
         elif "--renders" in args:
@@ -1089,7 +1361,7 @@ if __name__ == "__main__":
         elif "--verify" in args:
             ok = ph.verify()
         else:
-            print("nothing to do: --seed [--force] | --look FOLDER [--shrinkwrap REF.glb] | --shrinkwrap REF.glb | --marks | --renders | --verify")
+            print("nothing to do: --seed [--force] | --look FOLDER [--shrinkwrap REF.glb] | --shrinkwrap REF.glb | --detail [--force] | --marks | --renders | --verify")
             ok = False
     except Exception:
         import traceback

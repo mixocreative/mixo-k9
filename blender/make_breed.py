@@ -9,14 +9,19 @@ and fit sliders mean the same thing on every dog.
 What it does, in dogs.blend (blender/placeholder/dogs.blend, the one file for all dogs, D-BLEND-1):
   1. Refuses if the breed's collection exists (it may hold hand edits); --force rebuilds it.
   2. Copies the master cage and the Labrador's fitted joints into a new dog (K9 panel's new_dog).
-  3. Measures both dogs the same way (paws, belly, back, nose, width) and stretches cage and joints
-     piece by piece so those landmarks meet: the pose-and-proportion match.
-  4. Shrinkwraps the cage's smooth surface onto the reference (loops kept, moves evened out).
+  3. Finds the same landmarks on both dogs (breed_landmarks.py: nose, stop, skull, jaw, back, belly,
+     widths, each leg, tail) and warps cage and joints smoothly so they meet: head, limbs and
+     proportions arrive near the reference BEFORE any wrapping. Eyes and nose pad keep their form.
+  4. Shrinkwraps the cage's smooth surface onto the reference (loops kept, moves evened out), but
+     not onto the reference's ears and tail: those are swappable parts.
   5. Rebuilds every fit shape key as the master's move, scaled to this dog. Weights, regions, the
      ear-own / tail-own masks and colours come with the copy.
-  6. Keeps the reference in a hidden collection "Reference <Breed>", saves (dated backup first),
-     Checks, exports <dogs.blend folder>/k9_out/<breed-id>/detail.glb and packages breeds/<breed-id>/
-     titled "<Breed> (draft)". Pictures: blender/reference/compare/<breed-id>/.
+  6. Adds the detail layer: a Multires modifier (2 levels) in the Subdivision's place, its surface
+     set onto the reference (make_labrador_cage.add_detail). The cage stays the editable base mesh.
+  7. Keeps the reference in a hidden collection "Reference <Breed>", saves (dated backup first),
+     Checks, exports <dogs.blend folder>/k9_out/<breed-id>/detail.glb, writes breed.json beside it
+     (the breed's default ear and tail parts) and packages breeds/<breed-id>/ titled
+     "<Breed> (draft)". Pictures (side, three-quarter, head): blender/reference/compare/<breed-id>/.
 It prints one JSON line with the faults it can see (crossings at rest or at a slider's end, Check
 problems). It cannot see whether the dog LOOKS like its breed: read the compare pictures.
 
@@ -24,10 +29,15 @@ Traps:
   - The reference must stand like the master: nose to -Y, Z up, paws on Z = 0, four legs apart.
     cage.measure() finds the paws as the two clumps of surface near the ground; a sitting or lying
     reference, or one whose tail touches the ground, is measured wrong.
-  - Nearest-point wrapping cannot make an erect ear from a drop ear or curl a tail: those are the
-    swappable parts' job (D-PARTS-1). A flat face (Pug, French Bulldog, Shih Tzu) folds the long
-    muzzle's loops into a short one: expect to tidy the muzzle by hand and say so in breeds/README.md.
-  - The joints are stretched with the cage, not found in the reference.
+  - The cage's ears and tail stay the Labrador's (warped): an erect ear or a curled tail is a
+    swappable part (D-PARTS-1), named per breed in DEFAULT_PARTS below.
+  - A head the landmarks cannot read (coat, or turned to one side) folds or comes out a duck's:
+    list the breed in HEAD_UNREADABLE. A tail curled on the croup: TAIL_OVER_BACK. Both below.
+  - The joints are warped with the cage, not found in the reference.
+  - Never run two of these at once on one breed: both write blender/reference/compare/<id>/ and the
+    second render fails with "cannot save".
+  - `k9 package` refuses a rebuilt breed under its old id when the new shape triangulates
+    differently (topologyRevision): the K9 export splits each quad on its shorter diagonal.
 """
 
 import importlib.util
@@ -54,10 +64,32 @@ def load(name, path):
 cage = load("make_labrador_cage", os.path.join(HERE, "placeholder", "make_labrador_cage.py"))
 ph, k9 = cage.ph, cage.k9
 MASTER = ph.BREED
-# Per-breed tweak: breeds whose head is near enough the Labrador's to be wrapped onto the reference.
-# Every other breed keeps the master's head, placed and sized: wrapping a long drop-eared head onto a
-# flat face, a fox head or a coat of curls folds it. Those heads are a person's job in dogs.blend.
-HEAD_LIKE_MASTER = {"golden-retriever", "beagle"}
+# Per-breed tweak: how many times the detail layer's moves are evened out (cage.add_detail). A long or
+# curly coat comes out of the generator as lumps and strands; more evening leaves the form under it.
+# Breeds whose reference carries its tail curled ON the croup: the wrap must not take the curl's
+# underside for back (breed_landmarks.tail_and_ears). Only these: see the trap there.
+TAIL_OVER_BACK = {"pug", "shiba-inu", "pomeranian", "shih-tzu", "maltese"}
+# The catalogue ear and tail a new dog of the breed starts with in the app (manifest `defaultParts`).
+# The cage's own ears and tail are the Labrador's, warped; "Breed's own" stays selectable. A kind
+# left out starts with the breed's own. Written to k9_out/<id>/breed.json, which `k9 package` reads.
+DEFAULT_PARTS = {
+    "golden-retriever": {"tail": "tail-plume"}, "german-shepherd": {"ear": "ear-erect", "tail": "tail-saber"},
+    "french-bulldog": {"ear": "ear-erect", "tail": "tail-bob"}, "pug": {"ear": "ear-button", "tail": "tail-curled"},
+    "dachshund": {"ear": "ear-pendant"}, "chihuahua": {"ear": "ear-erect"}, "toy-poodle": {"ear": "ear-pendant", "tail": "tail-bob"},
+    "pomeranian": {"ear": "ear-erect", "tail": "tail-plume"}, "shih-tzu": {"ear": "ear-pendant", "tail": "tail-plume"},
+    "beagle": {"ear": "ear-pendant"}, "corgi": {"ear": "ear-erect", "tail": "tail-bob"},
+    "border-collie": {"ear": "ear-button", "tail": "tail-plume"}, "cocker-spaniel": {"ear": "ear-pendant"},
+    "great-dane": {"tail": "tail-saber"}, "miniature-schnauzer": {"ear": "ear-button", "tail": "tail-bob"},
+    "shiba-inu": {"ear": "ear-erect", "tail": "tail-curled"}, "bernese": {"tail": "tail-plume"},
+    "maltese": {"ear": "ear-pendant", "tail": "tail-plume"}, "greyhound": {"ear": "ear-rose", "tail": "tail-saber"},
+    "yorkshire-terrier": {"ear": "ear-erect"},
+}
+# Breeds whose reference head cannot be read: coat (a ball of it, or beard and brows) with no stop, jaw or eye to find, or
+# (Border Collie) a head turned to one side, so its middle line is not on the middle plane. They keep
+# the master's head, placed by nose, skull top and nape, not wrapped (fit_to_reference `head_marks`).
+HEAD_UNREADABLE = {"pomeranian", "shih-tzu", "maltese", "border-collie", "miniature-schnauzer"}
+COAT = {"golden-retriever": 14, "bernese": 14, "border-collie": 12, "cocker-spaniel": 12, "toy-poodle": 14, "pomeranian": 24,
+        "shih-tzu": 20, "maltese": 20, "yorkshire-terrier": 16, "miniature-schnauzer": 12, "corgi": 10, "german-shepherd": 10}
 
 
 def make_breed(name, reference_path, force=False, package=True):
@@ -93,8 +125,9 @@ def make_breed(name, reference_path, force=False, package=True):
     for md in body.modifiers:
         if md.type == "ARMATURE":
             md.object = rig
-    report["headWrapped"] = breed_id in HEAD_LIKE_MASTER
-    report.update(cage.fit_to_reference(body, rig, reference, wrap_head=report["headWrapped"]))
+    cage.swap_smoothing(body, "SUBSURF")                     # the master's detail layer is the Labrador's: not this dog's
+    report.update(cage.fit_to_reference(body, rig, reference, coat=COAT.get(breed_id, 6), tail_over_back=breed_id in TAIL_OVER_BACK,
+                                        wrap_head=breed_id not in HEAD_UNREADABLE, head_marks=breed_id not in HEAD_UNREADABLE))
     report["cage"] = cage.counts(body.data)
 
     folder = os.path.join(HERE, "reference", "compare", breed_id)
@@ -115,6 +148,11 @@ def make_breed(name, reference_path, force=False, package=True):
     if report["crossings"]:                                  # the Labrador seed's gate, for every breed
         report["error"] = "The smooth surface passes through itself (see crossings), so the app would rebuild every export. Not packaged."
         return report
+    authored = os.path.join(os.path.dirname(report["glb"]), "breed.json")   # what only a person can say; `k9 package` copies it into the manifest
+    with open(authored, "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"defaultParts": DEFAULT_PARTS[breed_id]} if breed_id in DEFAULT_PARTS else {}, f, indent=2)
+        f.write("\n")
+    report["defaultParts"] = DEFAULT_PARTS.get(breed_id, {})
     if package and exported["ok"]:
         done = subprocess.run(f'npm run package:breed -- "{os.path.dirname(report["glb"])}" --id {breed_id} --title "{name} (draft)"',
                               cwd=REPO, shell=True, capture_output=True, text=True)

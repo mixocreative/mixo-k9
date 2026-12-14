@@ -424,12 +424,13 @@ def backup_blend():
 
 
 def is_cage(obj):
-    return obj.type == "MESH" and any(md.type == "SUBSURF" and md.show_viewport for md in obj.modifiers)
+    # Multires is a cage with a detail layer (make_labrador_cage.add_detail): the same base mesh, smoothed AND displaced.
+    return obj.type == "MESH" and any(md.type in ("SUBSURF", "MULTIRES") and md.show_viewport for md in obj.modifiers)
 
 
 def baked_surface(obj):
-    """A cage's smooth surface as a new plain mesh object: Subdivision applied, skin weights and every
-    shape key kept. The cage itself is not changed. The caller removes the object when done.
+    """A cage's smooth surface as a new plain mesh object: Subdivision (or Multires, with its detail)
+    applied, skin weights and every shape key kept. The cage itself is not changed. The caller removes the object when done.
     Why by hand: the glTF exporter can apply modifiers, but then it drops every shape key. So the
     surface is evaluated once per key (that key at 1, the rest at 0) and the results, which share
     one topology, become the baked mesh's keys.
