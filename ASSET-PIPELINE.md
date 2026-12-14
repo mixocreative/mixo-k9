@@ -6,7 +6,7 @@ How breeds are authored in Blender and how a change reaches the live site. This 
 
 ### Human input contract
 
-- Blender 5.2.0 LTS (D-BLENDER-1). Metric, Unit Scale 1.0, Length unit Millimeters (D-UNIT-1): the owner reads millimetres while the file stores metres. Trap: Unit Scale 0.001 looks natural for print work but writes millimetre numbers as metres unless the exporter applies scene unit scale, a 1000× error.
+- Blender 5.2.0 LTS (D-BLENDER-1). Metric, **Unit Scale 0.001, Length unit Millimeters (D-UNITS-1, which supersedes D-UNIT-1)**: 1 Blender unit = 1 mm, dogs at true size. A plain glTF export is in mm; `k9 package` detects that by rest height (over 10) and ships metres.
 - A neutral standing sculpt at real size with clear limb separation and consistent orientation.
 - Landmarks in `landmarks.json`: pelvis, spine, shoulders, elbows, wrists, hips, stifles, hocks, paws, `neckHead`, `neckShoulder`, jaw hinge, ear roots, tail root and tip. These are the independent source the validator checks rest bounds and fitted joints against.
 - Each intended print solid closed and consistently oriented; intentionally separate parts listed.

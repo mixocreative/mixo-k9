@@ -38,7 +38,10 @@ WHICH WAY THE DOG FACES (read before editing the bone table)
   Why -Y and not +Y: the glTF exporter turns Blender (x, y, z) into glTF (x, z, -y), so a
   -Y-facing dog comes out +Y up and facing +Z, which is the forward the glTF spec asks for
   and what the browser expects. A +Y-facing dog would arrive in the app back to front.
-  All numbers are METRES (D-UNIT-1: Unit Scale 1.0; you may display millimetres).
+  The file is in MILLIMETRES at true size (DECISIONS D-UNITS-1: Unit Scale 0.001, 1 Blender unit = 1 mm).
+  The bone table below is written in metres and built x1000. Check refuses any other unit scale.
+  Every dog is exactly left/right symmetric at rest (mesh, rig, weights, fit keys); Check refuses
+  more than SYMMETRY_TOL mm off, naming the worst vertex or bone.
 """
 
 import argparse
@@ -53,11 +56,11 @@ import traceback
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, kdtree
 
 # ----------------------------------------------------------------------------------------
 # THE BONE TABLE - the full canine rig (D-RIG-2). One line per bone:
-#     (name, parent, head (x, y, z), tail (x, y, z))        metres, nose to -Y, left = +X
+#     (name, parent, head (x, y, z), tail (x, y, z))        metres (built x MM_PER_M), nose to -Y, left = +X
 # A line whose name ends in ".L" ALSO makes the mirrored ".R" bone (X flipped), so the two
 # sides can never drift apart: edit the left side only. Trap: a parent must be listed
 # above its children. Sized for a medium dog, about 0.57 m at the withers (Labrador-ish);
@@ -114,7 +117,10 @@ MASTER_COLLECTION = "K9_MASTER"
 DEFAULT_OUT = "//k9_out"          # "//" means "next to the .blend"
 PINNED_BLENDER = (5, 2)           # D-BLENDER-1
 DOG_TAG = "k9_dog"                # custom property that marks a collection as a dog
-PANEL_VERSION = "2026-12-14.2"    # written into export-settings.json; bump it when the export changes
+MM_PER_M = 1000.0                 # D-UNITS-1: the file is in mm; BONE_TABLE is in metres
+UNIT_SCALE = 0.001                # scene unit scale: 1 Blender unit = 1 mm
+SYMMETRY_TOL = 0.01               # mm: the most a vertex, bone end or fit-key move may be off its mirror (weights: 0.01 of 1)
+PANEL_VERSION = "2026-12-14.3"    # written into export-settings.json; bump it when the export changes
 # Every option the glTF exporter is called with, and why. One table: the call below reads it and
 # export-settings.json prints it, so the record can never differ from what was done. filepath and
 # collection are added per dog. blender/MANUAL-EXPORT.md lists the same settings as menu items.
@@ -143,8 +149,9 @@ def expand_bone_table():
     """BONE_TABLE with every .L line followed by its mirrored .R line."""
     flip = lambda p: (-p[0], p[1], p[2])
     side = lambda n: n[:-2] + ".R" if n and n.endswith(".L") else n
+    mm = lambda p: tuple(x * MM_PER_M for x in p)
     out = []
-    for name, parent, head, tail in BONE_TABLE:
+    for name, parent, head, tail in ((n, p, mm(h), mm(t)) for n, p, h, t in BONE_TABLE):
         out.append((name, parent, head, tail))
         if name.endswith(".L"):
             out.append((side(name), side(parent), flip(head), flip(tail)))
@@ -306,13 +313,14 @@ def check_dog(coll):
                          "text": text, "fix": fix})
 
     units = bpy.context.scene.unit_settings
-    if units.system != "METRIC" or abs(units.scale_length - 1.0) > 1e-6:
+    if units.system != "METRIC" or abs(units.scale_length - UNIT_SCALE) > 1e-9:
         add("UNIT_SCALE", "error", None,
-            f"Scene units are {units.system} with Unit Scale {units.scale_length:g}; they must be Metric, 1.0.",
-            "Scene Properties > Units: Unit System Metric, Unit Scale 1.0. (0.001 makes a 1000x export error.)")
+            f"Scene units are {units.system} with Unit Scale {units.scale_length:g}; they must be Metric, {UNIT_SCALE:g} (1 unit = 1 mm).",
+            f"Scene Properties > Units: Unit System Metric, Unit Scale {UNIT_SCALE:g}. Trap: changing it does not resize the dog; "
+            "a dog modelled in metres must be scaled x1000 first (blender/to_mm.py).")
     elif units.length_unit != "MILLIMETERS":
         add("UNIT_DISPLAY", "warning", None, "Lengths are not displayed in millimetres.",
-            "Scene Properties > Units: Length Millimeters (display only; the file stays in metres).")
+            "Scene Properties > Units: Length Millimeters.")
     if bpy.app.version[:2] != PINNED_BLENDER:
         add("BLENDER_VERSION", "warning", None,
             f"This is Blender {bpy.app.version_string}; the pinned version is {PINNED_BLENDER[0]}.{PINNED_BLENDER[1]} LTS.",
@@ -389,7 +397,70 @@ def check_dog(coll):
         if flipped:
             add("MESH_FLIPPED", "error", obj, f"Mesh '{obj.name}' has faces pointing the wrong way ({flipped} edges disagree).",
                 "Edit Mode > select all > Mesh > Normals > Recalculate Outside.")
+    for obj in meshes:
+        for code, text in symmetry_faults(obj, rig):
+            add(code, "error", obj, text, "Edit it with X-mirror and Topology Mirror on, or Mesh > Symmetrize (weights: "
+                "Weight Paint > Weights > Mirror). make_dog.py builds every dog symmetric.")
     return problems
+
+
+def mirror_name(name):
+    """ear.01.L <-> ear.01.R, region.ear-own.L <-> region.ear-own.R; a centre name stays."""
+    return name[:-2] + {".L": ".R", ".R": ".L"}[name[-2:]] if name.endswith((".L", ".R")) else name
+
+
+def symmetry_faults(obj, rig):
+    """[(code, text)] for every way the dog at rest is off its mirror across X = 0 by more than SYMMETRY_TOL
+    (D-UNITS-1 mm): the stored mesh, each fit key's move, the weights, the rig's bone ends and rolls.
+    Why a check: the owner edits with X-mirror and Topology Mirror, which need an exact mirror to find each
+    vertex's partner; an off-symmetric dog prints and poses lopsided. Trap: pairs are found by the nearest
+    mirrored vertex, so only a dog symmetric to within ~1 mm gets its weights and keys checked (else the
+    mesh fault is the one to fix first)."""
+    out = []
+    mesh = obj.data
+    if mesh.vertices:
+        tree = kdtree.KDTree(len(mesh.vertices))
+        for v in mesh.vertices:
+            tree.insert(v.co, v.index)
+        tree.balance()
+        pairs, worst = [], (0.0, -1)
+        for v in mesh.vertices:
+            co, j, dist = tree.find(Vector((-v.co.x, v.co.y, v.co.z)))
+            pairs.append(j)
+            worst = max(worst, (dist, v.index))
+        if worst[0] > SYMMETRY_TOL:
+            co = mesh.vertices[worst[1]].co
+            out.append(("ASYM_MESH", f"Mesh '{obj.name}' is not left/right symmetric: vertex {worst[1]} at "
+                        f"({co.x:.2f}, {co.y:.2f}, {co.z:.2f}) mm is {worst[0]:.3f} mm off its mirror (allowed {SYMMETRY_TOL} mm)."))
+        elif len(set(pairs)) == len(pairs):
+            keys = [k for k in (mesh.shape_keys.key_blocks if mesh.shape_keys else []) if k.name.startswith("fit.")]
+            basis = [v.co for v in mesh.vertices]
+            for key in keys:
+                bad = max(((Vector((-(key.data[i].co - basis[i]).x, *(key.data[i].co - basis[i]).yz)) - (key.data[j].co - basis[j])).length, i)
+                          for i, j in enumerate(pairs))
+                if bad[0] > SYMMETRY_TOL:
+                    out.append(("ASYM_KEY", f"Fit key '{key.name}' moves vertex {bad[1]} {bad[0]:.3f} mm differently from its mirror."))
+            groups = {g.index: g.name for g in obj.vertex_groups}
+            index = {g.name: g.index for g in obj.vertex_groups}
+            held = [{groups[g.group]: g.weight for g in v.groups} for v in mesh.vertices]
+            bad = max(((abs(w - held[j].get(mirror_name(name), 0.0)), i, name) for i, j in enumerate(pairs) for name, w in held[i].items()
+                       if mirror_name(name) in index), default=(0.0, -1, ""))
+            if bad[0] > SYMMETRY_TOL:
+                out.append(("ASYM_WEIGHTS", f"Weight of '{bad[2]}' on vertex {bad[1]} differs by {bad[0]:.3f} from '{mirror_name(bad[2])}' on its mirror vertex."))
+    if rig:
+        flip = lambda p: Vector((-p.x, p.y, p.z))
+        worst = (0.0, "")
+        for bone in rig.data.bones:
+            other = rig.data.bones.get(mirror_name(bone.name))
+            if not other:
+                continue
+            length = max(bone.length, 1.0)
+            off = max((flip(bone.head_local) - other.head_local).length, (flip(bone.tail_local) - other.tail_local).length,
+                      length * (flip(bone.z_axis) - other.z_axis).length)      # the roll, as how far the bone's Z end swings
+            worst = max(worst, (off, bone.name))
+        if worst[0] > SYMMETRY_TOL:
+            out.append(("ASYM_RIG", f"Bone '{worst[1]}' is {worst[0]:.3f} mm off the mirror of '{mirror_name(worst[1])}' (head, tail or roll)."))
+    return out
 
 
 def errors_of(problems):
@@ -814,7 +885,7 @@ def register():
 def add_test_mesh(coll, rig, name="selftest_body"):
     """A closed box around the trunk, skinned to spine.02, with one morph target."""
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, 0.02, 0.45)) @ Matrix.Diagonal((0.2, 0.5, 0.25, 1)))
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, 20, 450)) @ Matrix.Diagonal((200, 500, 250, 1)))   # mm
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -824,7 +895,7 @@ def add_test_mesh(coll, rig, name="selftest_body"):
     obj.modifiers.new("Armature", "ARMATURE").object = rig
     obj.vertex_groups.new(name="spine.02").add(range(len(mesh.vertices)), 1.0, "REPLACE")
     obj.shape_key_add(name="Basis")
-    obj.shape_key_add(name="selftest_morph").data[0].co.z += 0.02
+    obj.shape_key_add(name="selftest_morph").data[0].co.z += 20
     return obj
 
 
@@ -841,13 +912,15 @@ def selftest(out):
             return True
         return False
 
+    units = bpy.context.scene.unit_settings
+    units.system, units.scale_length, units.length_unit = "METRIC", UNIT_SCALE, "MILLIMETERS"   # D-UNITS-1, as dogs.blend
     names = [b[0] for b in expand_bone_table()]
     master = create_master()
     step("master has every table bone, each with its parent",
          {b.name: (b.parent.name if b.parent else None) for b in master.data.bones}
          == {n: p for n, p, _, _ in expand_bone_table()}, len(master.data.bones))
     step("left and right mirror", all(
-        abs(master.data.bones[n].head_local.x + master.data.bones[n[:-2] + ".R"].head_local.x) < 1e-6
+        abs(master.data.bones[n].head_local.x + master.data.bones[n[:-2] + ".R"].head_local.x) < 1e-3
         for n in names if n.endswith(".L")))
     step("second master refused", refuses(create_master))
 
@@ -858,6 +931,22 @@ def selftest(out):
     add_test_mesh(good, rig)
     problems = check_dog(good)
     step("good dog has no errors", not errors_of(problems), [p["code"] for p in problems])
+    step("master and dog rig are mirror-exact (bone ends and rolls)", not symmetry_faults(add_test_mesh(good, rig, "selftest_sym"), rig),
+         symmetry_faults(bpy.data.objects["selftest_sym"], rig))
+    lopsided = bpy.data.objects["selftest_sym"]
+    lopsided.data.vertices[0].co.x += 0.05
+    faults = symmetry_faults(lopsided, None)
+    step("a vertex 0.05 mm off its mirror is refused, by number", [c for c, _ in faults] == ["ASYM_MESH"] and "0.050 mm off" in faults[0][1], faults)
+    lopsided.data.vertices[0].co.x -= 0.05
+    lopsided.vertex_groups.new(name="region.ear-own.L").add([0], 1.0, "REPLACE")
+    lopsided.vertex_groups.new(name="region.ear-own.R")
+    step("a weight on one side only is refused", [c for c, _ in symmetry_faults(lopsided, None)] == ["ASYM_WEIGHTS"])
+    with edit_bones(rig) as bones:
+        bones["ear.02.L"].roll += 0.2
+    step("a rolled bone is refused", any(c == "ASYM_RIG" and "ear.02" in t for c, t in symmetry_faults(lopsided, rig)))
+    with edit_bones(rig) as bones:
+        bones["ear.02.L"].roll -= 0.2
+    bpy.data.objects.remove(lopsided)
 
     # A broken dog must be caught, must not export, and Sync must repair what it may.
     bad = new_dog("Broken")
@@ -880,9 +969,9 @@ def selftest(out):
     before = {b.name: b.head_local.copy() for b in bad_rig.data.bones}
     added, renamed = sync_from_master(bad)
     step("sync adds only the missing bone", added == ["tail.05"] and renamed == {"jaw": "jaw_x"}, (added, renamed))
-    step("sync moved nothing", all((bad_rig.data.bones[n].head_local - h).length < 1e-6 for n, h in before.items()))
+    step("sync moved nothing", all((bad_rig.data.bones[n].head_local - h).length < 1e-3 for n, h in before.items()))
     step("synced bone sits where the master has it",
-         (bad_rig.data.bones["tail.05"].tail_local - master.data.bones["tail.05"].tail_local).length < 1e-5)
+         (bad_rig.data.bones["tail.05"].tail_local - master.data.bones["tail.05"].tail_local).length < 1e-2)
 
     # A cage: the same box with a live Subdivision before the Armature. Its export must be the
     # smooth surface and still carry the skin, the morph and its own-part region (D-MODEL-1).
@@ -890,7 +979,7 @@ def selftest(out):
     box = add_test_mesh(cage, dog_rig(cage), "selftest_cage")
     box.modifiers.new("Subdivision", "SUBSURF").levels = 2
     box.modifiers.move(len(box.modifiers) - 1, 0)
-    box.vertex_groups.new(name="region.tail-own").add([0, 1, 2], 1.0, "REPLACE")
+    box.vertex_groups.new(name="region.tail-own").add(range(8), 1.0, "REPLACE")   # all 8: a one-sided tag is an ASYM_WEIGHTS error
 
     report = export_dogs([good, bad, cage], out)
     by_name = {d["breed"]: d for d in report["dogs"]}
@@ -912,8 +1001,13 @@ def selftest(out):
         step("skin and morph survive GLB", len(meshes) == 1 and "spine.02" in meshes[0].vertex_groups
              and meshes[0].data.shape_keys and "selftest_morph" in meshes[0].data.shape_keys.key_blocks)
         # glTF is +Y up, nose to +Z; the importer turns that back into Blender Z up, nose to -Y.
-        top = max((meshes[0].matrix_world @ v.co).z for v in meshes[0].data.vertices) if meshes else 0
-        step("size and up axis survive GLB (metres)", abs(top - 0.575) < 1e-3, top)
+        # Trap: the importer reads glTF numbers as metres and scales them into this mm scene (x1000), but the
+        # exporter writes Blender units as they are. So the FILE holds mm (glTF Y up): read it, not the import.
+        with open(glb, "rb") as f:
+            f.seek(12)
+            gltf = json.loads(f.read(int.from_bytes(f.read(4), "little") + 4)[4:])
+        top = max(a["max"][1] for a in gltf["accessors"] if a.get("type") == "VEC3" and "max" in a)
+        step("size and up axis survive GLB (the file is in mm, D-UNITS-1)", abs(top - 575) < 1, top)
 
     step("cage is untouched by export", len(box.data.vertices) == 8 and box.name in cage.objects
          and [md.type for md in box.modifiers] == ["SUBSURF", "ARMATURE"] and "Cage_rig" in cage.objects and len(cage.all_objects) == 2)
@@ -924,7 +1018,7 @@ def selftest(out):
         keys = meshes[0].data.shape_keys.key_blocks if len(meshes) == 1 and meshes[0].data.shape_keys else {}
         lift = max((d.co.z - v.co.z for d, v in zip(keys["selftest_morph"].data, meshes[0].data.vertices)), default=0) if "selftest_morph" in keys else 0
         step("cage exports its subdivided surface with skin, morph and own-part region", len(meshes) == 1 and len(meshes[0].data.vertices) >= 98
-             and "spine.02" in meshes[0].vertex_groups and lift > 0.002 and "_REGION_TAIL_OWN" in meshes[0].data.attributes, (len(meshes), lift))
+             and "spine.02" in meshes[0].vertex_groups and lift > 2 and "_REGION_TAIL_OWN" in meshes[0].data.attributes, (len(meshes), lift))
     else:
         step("cage exported", False, by_name["Cage"]["problems"])
 
