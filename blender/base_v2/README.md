@@ -89,6 +89,10 @@ Quality round 2 (2026-12-15):
   dark on the eyeballs and the nose pad) and one matte material reading it, so the export writes COLOR_0 and a
   non-metallic material as every shipped breed has (see Step 3).
 
+Round 2's before/after sheet: `python blender/base_v2/review_sheet.py --step quality2 --before <dir> --after <dir>`,
+each dir holding `shots/` (compare_shots.py) and `wire/` (the same with `--wire`, which now also shoots the trunk
+side and 3/4 for the shoulder and hip faces): `.tmp/dogbuild/v2-quality2_compare.jpg`.
+
 Known (round 2): the short muzzle's open mouth is better at the lips but still meets in a soft fold at its
 back, visible on the 3/4 view; the next cut is a deeper cavity for the short key only (its own cavity key, or
 cavity rings that the short key spreads back toward the throat). The soft step where the cheek meets the short

@@ -4,7 +4,8 @@
 
 Job: the same camera, pose and key for every shot, so review_sheet.py --step quality can put an old build
 (`.tmp/dogbuild/v2-before/`) beside the new one: the open mouth short and long (side, 3/4, from below), the
-eye close up, the short muzzle at rest in 3/4, the drop and pendant ears, the saber tail at its wag.
+eye close up, the short muzzle at rest in 3/4, the trunk side and 3/4 (its shoulder and hip faces, with --wire),
+the drop and pendant ears, the saber tail at its wag.
 --wire lays the posed cage's edges over each shot (for working; the owner's sheet is without).
 """
 import argparse
@@ -40,6 +41,8 @@ BASE_SHOTS = {
     "short_side": ("fit.muzzle-length.min", None, (900, -470, 640), (0, -470, 630), 240),
     "short_front": ("fit.muzzle-length.min", None, (0, -1500, 640), (0, -470, 640), 240),
     "short_top": ("fit.muzzle-length.min", None, (0, -470, 1500), (0, -470, 640), 240),
+    "body_side": (None, None, (1500, -40, 420), (0, -40, 420), 950),        # shoulder and hip faces (with --wire)
+    "body_34": (None, None, (1200, 1100, 1000), (0, 0, 400), 950),
 }
 # part collection: [(name, pose turns spread like make_parts_v2.POSES, camera position, look-at, scale)]
 PART_SHOTS = {
