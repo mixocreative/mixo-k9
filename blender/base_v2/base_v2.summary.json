@@ -13,7 +13,9 @@
   "socket-caps": 20,
   "face": 272,
   "eyeballs": 48,
-  "tongue": 40
+  "tongue": 40,
+  "ear-parts": 0,
+  "tail-part": 0
  },
  "sockets": {
   "tail": {

@@ -85,7 +85,7 @@ FRONT_Z = [.296, .262, .222, .175, .132, .108, .080, .058]
 HIND_Z = [.330, .296, .262, .222, .178, .140, .112, .084, .060]
 TOE_FACES = (LEG_N - 2, LEG_N - 1, 0, 1)          # the paw band's front faces a toe grows from
 
-PIECES = ("trunk", "legs", "head", "socket-caps", "face", "eyeballs", "tongue")  # k9_piece values; only ever append
+PIECES = ("trunk", "legs", "head", "socket-caps", "face", "eyeballs", "tongue", "ear-parts", "tail-part")  # k9_piece values; only ever append
 
 
 def S(v, n=2.2):
