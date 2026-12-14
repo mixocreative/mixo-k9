@@ -1,154 +1,154 @@
 {
   "labrador-placeholder": {
     "title": "Labrador (draft base mesh)",
-    "live": "b679a761df3025802ab30b260fb9d0dc15d436ed1c95ab12a7632913b8099311",
+    "live": "03a902f8c99190691c094615c2ecb1d00a4d9f7de36a0387b59a99ab7a464753",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "beagle": {
     "title": "Beagle (draft)",
-    "live": "1dfe111e361413a6670bab3c954c706a1b3333c617ac0c51591cf28a97e2ded9",
+    "live": "0fe615fd64d1ed943cbb1a35484278bcfa3bbf3cd061d5bc72499bd3cc508358",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "bernese": {
     "title": "Bernese (draft)",
-    "live": "ad4e17202a5ff20f71e5295da569539b1a0c1910783e1b2c90d09a56de62e6ff",
+    "live": "cbc254b062e5ca70aa940125c89bd6dee909b6cd23755f490e17d82f40788311",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "border-collie": {
     "title": "Border Collie (draft)",
-    "live": "486c39ef1fd8f8e1c1c8203f7b9a90941db996876b06a408b18038d07fe1d48d",
+    "live": "99b6b7a7493bf2e961e00b232ad1dfcac158b81b7c8716df5c0d6488f39a4770",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "boxer": {
     "title": "Boxer (draft)",
-    "live": "824780bf5f7557ff351fcdc8bd621711c69fc662279c8039da24bf6e9d43c39d",
+    "live": "5f07251cb963c5679a91d3111178a4cc74677c4dafd0163568ae17ef71196fc3",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "chihuahua": {
     "title": "Chihuahua (draft)",
-    "live": "d1da0d50078fc5c9bf59a401bd9b81da334f94042ae56197a6f08cfd03da9191",
+    "live": "d72e5f96cac2d42c67ca9f46370ea35baa2dc077c56b2bf56468239f4661df85",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "cocker-spaniel": {
     "title": "Cocker Spaniel (draft)",
-    "live": "45885b3110954271c05743c484536eae88d021112da90dd04cae5f81f87ad7e6",
+    "live": "0d302f63ad7a409aaf2e226caea14062a622896b87901b8836d44e03132dffc1",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "corgi": {
     "title": "Corgi (draft)",
-    "live": "c4154ca2dfdd1036e39f9ca9d3e6c9d9a43128118eda62a1e9500e197a5b8180",
+    "live": "66ce21fe386cec82d57e3d0ca90ed90210676a749ab3ee956460a1df6a4dcd23",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "dachshund": {
     "title": "Dachshund (draft)",
-    "live": "754db855ab972efa4e1037d416f4507b5367247fa66066152dddd0183a21f007",
+    "live": "86d1ed5cfa27472dbfb6ff7132d5c41d787f27cf5a0262bb4b1ecd650b9326f8",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "french-bulldog": {
     "title": "French Bulldog (draft)",
-    "live": "6885f8c96b523a25211589949bb91cbb47a4c573852f7f5412f2a228e844829c",
+    "live": "49356e6dbbbb0458e7e175236fc848bae167eb47a330eff2863049f00fecfe5c",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "german-shepherd": {
     "title": "German Shepherd (draft)",
-    "live": "99f2ab66536555784976aa4dca71822db30181e738b527360668b83ceb3f42ef",
+    "live": "bdbcbb7568b0ceb0c15e183eb46a04426451b266374af5318d5888953927f6f6",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "golden-retriever": {
     "title": "Golden Retriever (draft)",
-    "live": "9f131ff31d96f5f3311532ad675cdb4fc87beca75d2c8c2fa0e0ddbf4f5fbd5f",
+    "live": "d705d0deadc916802b2c38c3b62d05583aa1102f8cfac305f111f6be353894e6",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "great-dane": {
     "title": "Great Dane (draft)",
-    "live": "a8420b364d771ee5e38bd13686707d39dddc8d061b28ccc6fbbb6311d2dea2e4",
+    "live": "aa72710332924aabbed115ebe4a73cdc8d88c6d775e6c4f2f10ec906dfe647aa",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "greyhound": {
     "title": "Greyhound (draft)",
-    "live": "ab18a433f6d46517b9c85e494adab8638c7411b4490609cd239751f27fc048b6",
+    "live": "50a63c61905b8887e6146eb4d78f7a974205fe6d022667f05ff493598566681f",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "maltese": {
     "title": "Maltese (draft)",
-    "live": "2ff5b71f947a5bf43816e08dde3c1347d27f1a5db2d1bcad128617f602212cf4",
+    "live": "5316fb6672ea3833ce01b1ea541267c9476b0678366f909b5eac183ec57fc93f",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "miniature-schnauzer": {
     "title": "Miniature Schnauzer (draft)",
-    "live": "e7ea020d68f00e1c030a22abf06565b98da19db9a7897f187fb1e9c909ee3a43",
+    "live": "f17831a133d593cbce51a39164e3a7be6bb44ad0e74632d40bc0e252ebc089b2",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "pomeranian": {
     "title": "Pomeranian (draft)",
-    "live": "cbe8419020d5407c53fad66e480333c89aef1277af004248396bd9ce1175a3f7",
+    "live": "09a8e423ec70d9fea63fd55f44f0de5667b3789b7386460164db8042f6327d11",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "pug": {
     "title": "Pug (draft)",
-    "live": "d159c789d8384719bb58fb5a4c2d7bfb8e97f1fa87b8a72577f99ee2813783c3",
+    "live": "c21bb329df35fa7083ced02c3108187e288d47ce1ecce5caed90627aeaa77a35",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "shiba-inu": {
     "title": "Shiba Inu (draft)",
-    "live": "fdb464d2fc1614cb540e52b69753de807d5691bf431d0795a2a1844341fef27d",
+    "live": "e5793771f3598a0814612ced4eaafef826150224f2cf78dac9d8ef8b8cd57b4a",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "shih-tzu": {
     "title": "Shih Tzu (draft)",
-    "live": "cb0766e550ffd3b4028fff7f964c19d446031f30b094c8999ed85a1e796b20cc",
+    "live": "98d335db1f957f78da8099c90c725587a5d930566886c5e1b9d657a8f2898d83",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "toy-poodle": {
     "title": "Toy Poodle (draft)",
-    "live": "6afa490868b26a62fc5e49985a9483cae3915b5b40bf11a0f5551dcfc1bb43c0",
+    "live": "decddbc8ba071dfeb1bc8e5a58251b4e0e695d38ba2662eb97eece21a07dd643",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
   },
   "yorkshire-terrier": {
     "title": "Yorkshire Terrier (draft)",
-    "live": "d52c1a347f7518f7e53720c2f4f7eb1f73f3f0f92a52ae603d1fbdf0cebe5e77",
+    "live": "0a5b8a9dcf2b99f500172057f36652616756c5b4fecc5d059e6fe1dc4bb9a64a",
     "rigVersion": "0.1.0",
     "lookVersion": "0.1.0",
     "retired": false
