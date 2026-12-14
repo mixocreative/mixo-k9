@@ -91,12 +91,14 @@ BONE_TABLE = [
     ("tail.03",         "tail.02",      (0, 0.44, 0.45),       (0, 0.51, 0.43)),
     ("tail.04",         "tail.03",      (0, 0.51, 0.43),       (0, 0.58, 0.41)),
     ("tail.05",         "tail.04",      (0, 0.58, 0.41),       (0, 0.64, 0.39)),
-    # -- eyes and eyelids (left; right is mirrored). The eye's head is the eyeball's centre, and both lids
-    #    pivot there too (base mesh v2): a lid turning about any other point slides off the ball or
-    #    cuts into it. Trap: move all three heads together; tests/guards/base-v2.mjs fails otherwise.
+    # -- eyes and eyelids (left; right is mirrored). The eye's head is the eyeball's centre. Both lids pivot on
+    #    the eye's CORNER LINE, which crosses the gaze 7.7 mm ahead of the centre (base mesh v2, face_v2 Traps):
+    #    turning about the corners keeps them still and the margins meet in one plane, clear of the ball.
+    #    Pivoting at the centre (1b's first try) put the corners 90 deg off the gaze. Trap: the lid heads stay
+    #    on the eye bone's line, under one eye radius ahead; tests/guards/base-v2.mjs fails otherwise.
     ("eye.L",           "head",         (0.035, -0.440, 0.685), (0.035, -0.465, 0.685)),
-    ("eyelid.upper.L",  "head",         (0.035, -0.440, 0.685), (0.035, -0.467, 0.697)),
-    ("eyelid.lower.L",  "head",         (0.035, -0.440, 0.685), (0.035, -0.467, 0.673)),
+    ("eyelid.upper.L",  "head",         (0.035, -0.4477, 0.685), (0.035, -0.467, 0.697)),
+    ("eyelid.lower.L",  "head",         (0.035, -0.4477, 0.685), (0.035, -0.467, 0.673)),
     # -- ear chain, root to tip (drop ear)
     ("ear.01.L",        "head",         (0.060, -0.370, 0.720), (0.085, -0.375, 0.690)),
     ("ear.02.L",        "ear.01.L",     (0.085, -0.375, 0.690), (0.095, -0.385, 0.655)),

@@ -87,7 +87,7 @@ symmetric mesh that X-Mirror can edit and Subdivision can smooth.
 - No breed adds, drops or re-parents a bone. A guard test fails on any difference in names or parents.
 - Curled tails are modelled curled, with the bones laid along the curl. A bob tail keeps all five tail bones, each at
   least a minimum length (guard test).
-- The eyelid bones pivot at the eyeball centre. The upper lid may follow the eye's up and down turn.
+- The eyelid bones pivot on the eye's corner line, on the gaze just ahead of the eyeball centre (changed in 1b, D-FACE-1: pivoting at the centre puts the corners 90 deg off the gaze). The upper lid may follow the eye's up and down turn.
 - The "ears back" and "tail up" sliders are defined in each socket's own frame, not along the bone, so a slider means
   the same thing on every part.
 
@@ -116,7 +116,7 @@ table.
 - Exact symmetry (≤ 0.01 mm). mm units (scale 0.001), true size.
 
 ## Build order
-Built so far: steps 0 and 1a (2026-12-15, `blender/base_v2/`, D-BASE-2, D-SOCKET-1).
+Built so far: steps 0, 1a and 1b (2026-12-15, `blender/base_v2/`, D-BASE-2, D-SOCKET-1, D-FACE-1). Changed in 1b: the lids pivot on the eye's corner line, not at the eyeball's centre (D-FACE-1); a `fit.flews` key was added (32 fit keys) so the mouth gate can be checked with the flews at their fullest.
 
 0. **Spec and guards.** No visual review.
    - Socket spec, quad budget table, the Multires-and-keys decision.

@@ -3,8 +3,9 @@
   python blender/base_v2/review_sheet.py [--renders S:/ai/k9/.tmp/dogbuild/v2/renders] [--out S:/ai/k9/.tmp/dogbuild] [--step 1a]
 
 Writes <out>/v2-step<step>_1.jpg (rest: cage wire over subdivided surface, five views, and the pass/fail
-gates read from base_v2.summary.json) and _2.jpg (the short and the long muzzle, same views plus a head
-close-up). Plain Pillow, no Blender. Every number on the sheet comes from the summary, never typed here.
+gates read from base_v2.summary.json), _2.jpg (the short and the long muzzle, same views plus a head
+close-up) and, from step 1b, _3.jpg (the face: mouth open at rest / short / long / full flews, side and 3/4;
+the eye open and blinked). Plain Pillow, no Blender. Every number on the sheet comes from the summary, never typed here.
 """
 import argparse
 import json
@@ -42,7 +43,23 @@ def gates(summary, spec):
         ("Symmetry <= 0.01 mm", not c["symmetry"], "; ".join(c["symmetry"]) or "mesh, keys, rig"),
         ("Crossings, rest + every key end", c["crossings"] == {"all": 0}, f"{c['crossingsChecked']} states checked: {c['crossings']}"),
         ("Watertight", c["closed"], ""),
+        *face_gates(c),
         ("Skeleton = BONE_TABLE", c.get("skeleton", None) in ([], None), f"{len(summary['bones'])} bones; npm run guard (base-v2) compares names and parents"),
+    ]
+
+
+def face_gates(c):
+    """The 1b face rows; none on a 1a summary."""
+    if "blinkGapMm" not in c:
+        return []
+    mouth = c["mouthOpenCrossings"]
+    return [
+        ("Blink: margins meet, nothing crosses", c["blinkGapMm"] <= 0.1 and not c["blinkCrossings"],
+         f"gap {c['blinkGapMm']} mm (<= 0.1), {c['blinkCrossings']} crossings; lids turn {c['blinkDeg']} deg about the corner line"),
+        ("Eye turned +-20 deg against the lids", not c["eyeTurnHits"], f"{c['eyeTurnHits']} hits"),
+        ("Mouth open 25 deg + tongue out", not any(mouth.values()) and c["mouthOpenClosed"],
+         ", ".join(f"{k} {v}" for k, v in mouth.items()) + f" crossings; shells closed: {c['mouthOpenClosed']}"),
+        ("Expression keys head-only", not c["expressionKeysOutsideHead"], ", ".join(c["expressionKeysOutsideHead"]) or "6 keys, none moves outside the head"),
     ]
 
 
@@ -86,8 +103,14 @@ def main():
                   + [("Head close-up, rest / short / long (cage, then subdivided)",
                       [tile(r, f"{s}_head34_{k}") for s, k in (("rest", "cage"), ("rest", "smooth"), ("short", "smooth"), ("long", "smooth"), ("short", "cage"))])],
                   f"Base mesh v2, step {args.step}: the two muzzle shapes of the ONE head")
+    pages = [first, second]
+    if "blinkGapMm" in summary["checks"]:
+        open_views = [("rest", "open-rest"), ("short", "open-short"), ("long", "open-long"), ("full flews", "open-flews")]
+        pages.append(page([("Mouth open 25 deg, tongue out: side (rest / short / long / full flews), eye open", [tile(r, f"{s}_headside_smooth") for _, s in open_views] + [tile(r, "eyeopen_eye_smooth")]),
+                           ("Mouth open: 3/4 (rest / short / long / full flews), eye blinked", [tile(r, f"{s}_head34o_smooth") for _, s in open_views] + [tile(r, "blink_eye_smooth")])],
+                          f"Base mesh v2, step {args.step}: the face (one head; gates on page 1)"))
     os.makedirs(args.out, exist_ok=True)
-    for i, img in enumerate((first, second), 1):
+    for i, img in enumerate(pages, 1):
         path = os.path.join(args.out, f"v2-step{args.step}_{i}.jpg")
         img.save(path, quality=88)
         print(path)

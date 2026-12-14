@@ -8,9 +8,11 @@ shipped dogs.
 | File | What it is |
 | --- | --- |
 | `spec.json` | The fixed numbers: socket rings, the quad budget, the morph budget, the skeleton minimums. Read by the two scripts and by `tests/guards/base-v2.mjs`. |
+| `face_v2.py` | **The face, numpy only** (step 1b): eye holes and lid rings, eyeballs, mouth and cavity, nose pad, tongue, the flews key and the expression keys. `cage_v2.build_cage` calls it; its Traps say why the lids are planes through the corner line. |
+| `face_rig_v2.py` | **The face in Blender** (1b): weights by tag (over bone heat), the blink turn, and the face gates (blink, eye turn, mouth open). |
 | `cage_v2.py` | **The mesh, numpy only.** `build_cage()` returns vertices, quads, pieces, vertex groups and sockets; also the socket and budget rules and the muzzle shape. `python blender/base_v2/cage_v2.py` is its selftest (closed, all quads, outward, exactly symmetric, sockets, budget, each rule shown failing once). |
-| `make_base_v2.py` | **Blender side.** Builds the base into a mm scene with the K9 rig, fits the cage so its Subdivision meets the designed shape, adds the 30 fit keys, measures (crossings at rest and every key end, symmetry, sockets, budget) and writes `base_v2.summary.json`. `B --python blender/base_v2/make_base_v2.py -- [--out DIR] [--renders]` (B = Blender 5.2 `-b --factory-startup`). The .blend goes to `.tmp/dogbuild/v2/base_v2.blend` (a build product, not committed). |
-| `review_sheet.py` | The owner's sheet from the renders and the summary: `python blender/base_v2/review_sheet.py --step 1a` writes `.tmp/dogbuild/v2-step1a_{1,2}.jpg`. |
+| `make_base_v2.py` | **Blender side.** Builds the base into a mm scene with the K9 rig, fits the cage so its Subdivision meets the designed shape, adds the 32 fit keys and 6 expression keys, skins by tag, measures (face gates too) (crossings at rest and every key end, symmetry, sockets, budget) and writes `base_v2.summary.json`. `B --python blender/base_v2/make_base_v2.py -- [--out DIR] [--renders]` (B = Blender 5.2 `-b --factory-startup`). The .blend goes to `.tmp/dogbuild/v2/base_v2.blend` (a build product, not committed). |
+| `review_sheet.py` | The owner's sheet from the renders and the summary: `python blender/base_v2/review_sheet.py --step 1b` writes `.tmp/dogbuild/v2-step1b_{1,2,3}.jpg` (page 3, the face, only from 1b). |
 | `base_v2.summary.json` | What the last build measured, and the geometry the guard re-checks (socket rings, bone ends). Generated; never edit it. |
 
 ## Step 1a: what is built
@@ -24,6 +26,30 @@ later step can find it without vertex numbers:
 - `loops.flews`: two rows just above the lip line along the muzzle (5 and 12 mm above it), for flews and jowls;
 - `loops.nose-roll`: two stations close together just ahead of the stop, for the Pug / Bulldog fold;
 - `loops.dewlap`: two extra stations in the throat, for the dewlap.
+
+Step 1a's sheet notes, fixed in 1b: the rump is domed back over the pelvis into the tail socket (`RUMP_DOME`,
+a rounder end ring, `TUNE`); the shoulder and hip faces are relaxed toward even size (`relax_flanks`); the
+upper neck is thickened into the skull base (`NECK_FILL`).
+
+## Step 1b: the face
+
+1,720 quads, 1,728 vertices. Cut into the one head (`face_v2.py`, `face_rig_v2.py`; DECISIONS D-FACE-1):
+- **Eyes.** A 2x3-face hole per eye, four ten-slot lid rings (outer, supporting loop, margin, inner lid), a
+  socket wall behind the ball and a 3x2 back cap; a 24-quad eyeball shell in it (`eyeball.iris.*` for paint).
+  Each lid's rings lie in a plane through the eye's corner line, and both lid bones pivot on that line,
+  7.7 mm ahead of the ball's centre: a blink turns each lid rigidly until the margins meet (gap 0.025 mm,
+  no crossings), and an eye turned 20 deg never meets a lid. The inner lid is tucked 4 deg past the margin.
+- **Mouth.** The band under the lip is opened from mouth corner to mouth corner; the lower lip sits 4 mm inside
+  and 2.5 mm under the upper; three cavity rings and a back strip close it. The jaw takes the vertices joined
+  to the lower lip without crossing the upper (`jaw_side`), easing to 0 at the corners over five slots.
+- **Nose pad** with two nostrils on the nose grid; a **tongue** shell of five 8-vertex rings on tongue.01-.04.
+- **Keys:** `fit.flews.min/.max` (tucked / hanging flews and jowls, 0 at the mouth corner) and six expression
+  keys `expr.*` (brow raise, worried, snarl, smile, cheek puff, nostril flare), head only.
+- **Weights by tag** over bone heat, then mirrored and cut to 4 influences without splitting a .L/.R tie.
+
+Gates (all on the sheet's page 1, numbers from the summary): blink gap <= 0.1 mm with 0 crossings; eye +-20
+deg 0 hits; mouth open 25 deg with the tongue out at rest, muzzle min, muzzle max and full flews, 0 crossings,
+shells closed; expression keys head-only.
 
 ## Sockets (D-SOCKET-1)
 
@@ -51,10 +77,10 @@ About 61k triangles after subdivision: 1,918 cage quads x 16 x 2 at Multires lev
 | --- | ---: | --- | ---: |
 | trunk (body, neck, dewlap rows, rump grid) | 440 | 1a | 432 |
 | legs (4 legs, paws, 16 toes) | 670 | 1a | 664 |
-| head (skull, muzzle, stand-in face, flews and nose-roll rows) | 290 | 1a | 284 |
-| face (eyes, lids, socket walls, mouth, cavity, nose pad, nostrils; added to the head) | 260 | 1b | - |
-| eyeballs (2 quad spheres of 24) | 48 | 1b | - |
-| tongue (5 rings of 8) | 40 | 1b | - |
+| head (skull, muzzle, flews and nose-roll rows) | 250 | 1a | 244 |
+| face (eyes, lids, socket walls, mouth, cavity, nose pad, nostrils; cut out of the head) | 290 | 1b | 272 |
+| eyeballs (2 quad spheres of 24) | 48 | 1b | 48 |
+| tongue (5 rings of 8) | 40 | 1b | 40 |
 | ear parts (both) | 118 | 2 | - |
 | tail part | 52 | 2 | - |
 | **total with parts on** | **1,918** | | |
@@ -69,15 +95,18 @@ About 61k triangles after subdivision: 1,918 cage quads x 16 x 2 at Multires lev
 - **Expression keys (1b) are head-only and stored sparse.** A key may move only head vertices (1b's guard);
   Blender's glTF exporter writes shape keys as sparse accessors where that is smaller (`export_try_sparse_sk`,
   on by default), so a head-only key costs its moved vertices, not the whole dog. Fit keys stay dense.
-- **Budget** (`spec.json` `morphs`): 30 fit keys + at most 12 expression keys, at most 44 morph targets, and
+- **Budget** (`spec.json` `morphs`): 32 fit keys (the old 15 sliders plus flews) + at most 12 expression keys, at most 44 morph targets, and
   `detail.glb` at most 10 MB for a mid-range phone. The guard checks the key count now; the GLB size is checked
   from step 3, when the base is first exported (until then no GLB exists to measure).
 
-## Not in step 1a
+## Not yet built
 
-Weights (1b, by part tag, not bone heat), eyes, mouth, nose pad, eyeballs, tongue, expression keys (1b);
-ear and tail parts (2). Fit-key joint offsets are written to the summary (`jointOffsetsMm`) but not yet into
+Ear and tail parts (step 2). Expression keys are authored on the Labrador head; per-breed scaling by
+`headLengthMm` (in the summary) comes with step 4. Fit-key joint offsets are written to the summary (`jointOffsetsMm`) but not yet into
 any package.
 
-Debt: the shape tables are the Labrador's (`placeholder/labrador_anatomy.py`, metres, scaled by `cage_v2.MM`),
+Debt: the short muzzle (`fit.muzzle-length.min`) reads as a short box with a hard crease at the stop, and
+with the mouth open its tongue shows through the lower jaw (an allowed shell overlap, so no gate fails);
+both want a breed's own nose-roll and jaw-depth keys in step 5. The jaw is still thin in front of the
+corners. The shape tables are the Labrador's (`placeholder/labrador_anatomy.py`, metres, scaled by `cage_v2.MM`),
 and the trunk/leg/cap helpers are ported from the old master; when it is retired the anatomy file stays.

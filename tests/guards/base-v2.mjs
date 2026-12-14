@@ -2,8 +2,9 @@
 // Guard: base mesh v2 keeps its three fixed rules (research/base-mesh-v2-plan.md, D-BASE-2, D-SOCKET-1).
 // Usage: node base-v2.mjs [root=.]
 //  1. Skeleton: the bones make_base_v2.py built (blender/base_v2/base_v2.summary.json) have exactly the names
-//     and parents of BONE_TABLE in blender/k9_panel.py (.L lines mirrored to .R); the eye and both lids share
-//     one head (the eyeball's centre); five tail bones, each at least spec.skeleton.minTailBoneMm long.
+//     and parents of BONE_TABLE in blender/k9_panel.py (.L lines mirrored to .R); both lids pivot on the eye
+//     bone's line, inside one eye radius ahead of its head (the corner line); five tail bones, each at
+//     least spec.skeleton.minTailBoneMm long.
 //  2. Sockets: each ring has the spec's vertex count, winds counter-clockwise seen from outside, starts at
 //     the spec's vertex, and ear.R is ear.L's mirror vertex for vertex.
 //  3. Budget: every piece within its row of spec.budget, the rows within totalQuads, all faces quads, the
@@ -62,12 +63,25 @@ function checkSkeleton(summary, spec, table) {
   for (const n of have.keys()) if (!want.has(n)) problems.push(`skeleton: bone ${n} is in the base but not in BONE_TABLE`);
   const tableHead = new Map(table.map(([n, , h]) => [n, h]));
   const baseHead = new Map(summary.bones.map(([n, , h]) => [n, h]));
+  const tableTail = new Map(table.map(([n, , , t]) => [n, t]));
+  const baseTail = new Map(summary.bones.map(([n, , , t]) => [n, t]));
+  // Both lids pivot on the eye's corner line, which crosses the gaze ahead of the ball's centre (face_v2 Traps):
+  // a lid head must lie on the eye bone's line, ahead of its head by more than 0 and under one eye radius.
+  const radius = spec.skeleton.eyeRadiusMm;
   for (const s of ['L', 'R']) {
     for (const lid of [`eyelid.upper.${s}`, `eyelid.lower.${s}`]) {
-      for (const [where, heads, tol] of [['BONE_TABLE', tableHead, 1e-9], ['the base', baseHead, 0.01]]) {
+      for (const [where, heads, tails, unit, tol] of [['BONE_TABLE', tableHead, tableTail, 1000, 1e-6], ['the base', baseHead, baseTail, 1, 0.01]]) {
         const a = heads.get(lid);
-        const b = heads.get(`eye.${s}`);
-        if (a && b && dist(a, b) > tol) problems.push(`skeleton: ${lid} does not pivot at eye.${s}'s head in ${where} (${dist(a, b).toFixed(3)} off)`);
+        const h = heads.get(`eye.${s}`);
+        const t = tails.get(`eye.${s}`);
+        if (!a || !h || !t) continue;
+        const g = t.map((x, i) => x - h[i]);
+        const len = Math.hypot(...g);
+        const d = a.map((x, i) => x - h[i]);
+        const ahead = d.reduce((sum, x, i) => sum + x * g[i], 0) / len;
+        const off = Math.hypot(...d.map((x, i) => x - (ahead * g[i]) / len));
+        if (off * unit > tol * unit) problems.push(`skeleton: ${lid} is ${(off * unit).toFixed(3)} mm off eye.${s}'s line in ${where}`);
+        else if (ahead <= 0 || ahead * unit >= radius) problems.push(`skeleton: ${lid} is ${(ahead * unit).toFixed(3)} mm ahead of eye.${s}'s head in ${where}, not inside (0, ${radius})`);
       }
     }
   }

@@ -30,7 +30,6 @@ import sys
 import bpy
 import numpy as np
 from mathutils import Vector, kdtree
-from mathutils.bvhtree import BVHTree
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -45,6 +44,8 @@ def load(name, path):
 
 
 cv = load("cage_v2", os.path.join(HERE, "cage_v2.py"))
+fr = load("face_rig_v2", os.path.join(HERE, "face_rig_v2.py"))
+fv = cv.face_v2
 ph = load("make_placeholder_labrador", os.path.join(ROOT, "blender", "placeholder", "make_placeholder_labrador.py"))   # old fits, self_hits
 k9 = ph.k9
 anatomy = cv.anatomy
@@ -52,7 +53,9 @@ anatomy = cv.anatomy
 NAME = "BaseV2"
 SUMMARY = os.path.join(HERE, "base_v2.summary.json")
 SUBDIV = 2
-FIT_REACH = 0.33       # fit_surface: how far a cage vertex may move, as a share of its shortest edge
+FIT_REACH = 0.33
+# The fit sliders: the old master's 15, plus flews (step 1b: flat over the lip at .min, hanging flews and jowls at .max).
+FIT = {**ph.FIT, "flews": ("fit.flews.min", "fit.flews.max")}       # fit_surface: how far a cage vertex may move, as a share of its shortest edge
 MM = cv.MM
 
 
@@ -133,29 +136,33 @@ def mirror_of(co, reference):
     return co[pair] * [-1, 1, 1]
 
 
-def eyeball_centre(body):
-    """Where step 1b's eyeball sits: under the skin point anatomy.EYE, one eyeball radius plus 1.5 mm in
-    along the skin's normal there (the old master's rule). The eye and both lids pivot here."""
-    mesh = evaluated(body)
-    tree = BVHTree.FromPolygons([v.co for v in mesh.vertices], [p.vertices[:] for p in mesh.polygons])
-    hit, normal, _, _ = tree.find_nearest(Vector(anatomy.EYE) * MM)
-    return np.array(hit) - np.array(normal) * (anatomy.EYE_R * MM + 1.5)
-
-
-def fit_rig(rig, eye):
-    """Move the dog's copy of the master rig to the anatomy. Names, parents and count stay the table's."""
+def fit_rig(rig, cage):
+    """Move the dog's copy of the master rig to the anatomy. Names, parents and count stay the table's.
+    The eye looks along its gaze from the eyeball's centre; both lids pivot there and turn about the eye's
+    corner axis (their roll puts bone X on it), so a blink keeps the corners still. The tongue lies on the
+    cavity floor (face_v2.TONGUE)."""
     joints = {n: (np.array(h) * MM, np.array(t) * MM) for n, (h, t) in anatomy.JOINTS.items()}
-    lid = np.array((0, -27.0, 12.0))
-    joints["eye.L"] = (eye, eye + (0, -25.0, 0))
-    joints["eyelid.upper.L"] = (eye, eye + lid)
-    joints["eyelid.lower.L"] = (eye, eye + lid * (1, 1, -1))
+    c, n, a, b = (np.array(v) for v in cage["eyes"]["L"])
+    ahead, beta = fv.lid_pivot()
+    pivot, tilt = c + n * ahead, np.radians(beta)
+    joints["eye.L"] = (c, c + n * 25)
+    joints["eyelid.upper.L"] = (pivot, pivot + (n * np.cos(tilt) + b * np.sin(tilt)) * 25)   # along its margin plane
+    joints["eyelid.lower.L"] = (pivot, pivot + (n * np.cos(tilt) - b * np.sin(tilt)) * 25)
+    lip = lambda y: float(anatomy.lip_z(y / MM)) * MM
+    floor = [np.array((0, y, lip(y) - 7.0)) for y, _, _ in fv.TONGUE]
+    for k in range(4):
+        joints[f"tongue.0{k + 1}"] = (floor[k], floor[k + 1])
+    roll = {lid: np.cross(a, joints[lid][1] - pivot) for lid in ("eyelid.upper.L", "eyelid.lower.L")}
     with k9.edit_bones(rig) as bones:
         for name, _, _, _ in k9.expand_bone_table():
             left = name[:-2] + ".L" if name.endswith(".R") else name
             flip = np.array((-1, 1, 1)) if name.endswith(".R") else np.ones(3)
             bone = bones[name]
             bone.head, bone.tail = (Vector(p * flip) for p in joints[left])
-            bone.align_roll(Vector((0, -1, 0)) if abs(bone.y_axis.z) > 0.9 else Vector((0, 0, 1)))   # the panel's roll rule
+            if left in roll:   # Z = a x Y, so X = a; the right side's Z is the mirror (k9_panel symmetry_faults)
+                bone.align_roll(Vector(roll[left] * flip))
+            else:
+                bone.align_roll(Vector((0, -1, 0)) if abs(bone.y_axis.z) > 0.9 else Vector((0, 0, 1)))   # the panel's roll rule
     return rig
 
 
@@ -195,9 +202,11 @@ def add_fit_keys(body, rig, cage):
              "muzzle-length": (lambda p, k: cv.muzzle_shape(p, k, roll if p is co else None), -1.0, 1.0)}
     for control, (fn, lo, hi) in ph.FIT_MORPHS.items():
         rules.setdefault(control, (metres(fn), lo, hi))
+    lip = lambda y: float(anatomy.lip_z(y / MM)) * MM
+    rules["flews"] = (lambda p, k: fv.flews_key(p, cage["groups"], k, lip) if p is co else p, -1.0, 1.0)
     body.shape_key_add(name="Basis")
     offsets = {}
-    for control, names_ in ph.FIT.items():
+    for control, names_ in FIT.items():
         fn, lo, hi = rules[control]
         for name, k in zip(names_, (lo, hi)):
             key = body.shape_key_add(name=name)
@@ -206,6 +215,30 @@ def add_fit_keys(body, rig, cage):
             moved = fn(heads, k) - heads
             offsets[name] = {n: [round(float(x), 3) for x in d] for n, d in zip(names, moved) if np.abs(d).max() > 1e-6}
     return offsets
+
+
+def add_expression_keys(body, cage):
+    """expr.<name> for face_v2.EXPRESSIONS: authored once on the shared head, head-only (spec: sparse in the GLB).
+    Returns the names of keys that move anything outside the head (must be none)."""
+    co = coords(body.data)
+    piece = np.array([cv.PIECES[p] for p in cage["piece"]])
+    head = np.zeros(len(co), bool)
+    for f, p in zip(cage["faces"], piece):
+        if p in ("head", "face"):
+            head[f] = True
+    for f, p in zip(cage["faces"], piece):          # a vertex shared with the neck or an eyeball stays put
+        if p not in ("head", "face"):
+            head[f] = False
+    corner = co[max((v for v in cage["groups"]["mouth.upper"] if co[v, 0] > 0), key=lambda v: co[v, 1])]
+    keys = fv.expression_keys(co, cage["groups"], cage["eyes"]["L"], corner, head)
+    outside = []
+    for name, pts in keys.items():
+        key = body.shape_key_add(name="expr." + name)
+        key.data.foreach_set("co", pts.astype(np.float32).ravel())
+        key.value = 0.0
+        if np.abs(pts - co)[~head].max(initial=0) > 1e-6:
+            outside.append(name)
+    return outside
 
 
 def socket_report(body, cage):
@@ -218,13 +251,33 @@ def socket_report(body, cage):
 
 
 def crossings(body):
-    """Pairs of crossing triangles on the subdivided surface, at rest and at each key's end."""
-    out = {"rest": ph.self_hits(evaluated(body))}
+    """Pairs of crossing triangles on the subdivided surface, at rest and at each key's end; a shell against
+    anything else is an allowed overlap (face_rig_v2.crossings)."""
+    out = {"rest": fr.crossings(evaluated(body), cv.PIECES)}
     for key in body.data.shape_keys.key_blocks[1:]:
         key.value = 1.0
-        out[key.name] = ph.self_hits(evaluated(body))
+        out[key.name] = fr.crossings(evaluated(body), cv.PIECES)
         key.value = 0.0
     return out
+
+
+def face_gates(body, rig, slots):
+    """The face's gates (plan "Gates"): blink, eye turn, mouth open with the tongue out at rest, short and long
+    muzzle and full flews. The lids turn rigidly to meet (face_v2 Traps)."""
+    fr.JAW_OPEN_DEG *= fr.jaw_sign(rig, body)
+    for clear in fr.BLINK_CLEAR_MM:            # the smallest clearance at which the closed lids do not cross
+        spread = fr.set_blink(rig, body, fr.BLINK_BELOW, clear)
+        fr.pose(rig, {**fr.blink_turns("L"), **fr.blink_turns("R")})
+        blink_hits = fr.crossings(evaluated(body), cv.PIECES)
+        fr.pose(rig, {})
+        if not blink_hits:
+            break
+    gap = fr.blink_gap(body, rig, slots)
+    states = [None, "fit.muzzle-length.min", "fit.muzzle-length.max", "fit.flews.max"]
+    mouth, closed = fr.mouth_open_gate(body, rig, cv.PIECES, states)
+    return {"blinkGapMm": round(gap, 3), "blinkCrossings": blink_hits, 
+            "eyeTurnHits": fr.eye_turn_hits(body, rig, cv.PIECES), "mouthOpenCrossings": mouth, "mouthOpenClosed": closed,
+            "jawOpenDeg": fr.JAW_OPEN_DEG, "blinkDeg": [round(d, 2) for d in fr.BLINK_DEG], "lidMarginSpreadDeg": round(spread, 2)}
 
 
 def skeleton_rows(rig):
@@ -239,17 +292,20 @@ def build(out):
     rig = k9.dog_rig(coll)
     cage = cv.build_cage()
     body = cage_object(coll, cage)
-    fit_rig(rig, eyeball_centre(body))
-    body.parent = rig
-    arm = body.modifiers.new("Armature", "ARMATURE")
-    arm.object = rig
+    fit_rig(rig, cage)
+    lip = lambda y: float(anatomy.lip_z(y / MM)) * MM
     offsets = add_fit_keys(body, rig, cage)
+    outside = add_expression_keys(body, cage)
+    fr.skin(body, rig, cv.PIECES, lip, rig.data.bones["jaw"].head_local.y)     # parents the body, adds the Armature
+    if [m.type for m in body.modifiers] != ["SUBSURF", "ARMATURE"]:
+        raise RuntimeError(f"modifier order {[m.type for m in body.modifiers]}: the Armature must come after the Subdivision")
+    face = face_gates(body, rig, cage["lidSlots"])
     rings, outward = socket_report(body, cage)
     counts = cv.piece_counts(cage["piece"])
     crossed = crossings(body)
     summary = {
         "_": "Written by blender/base_v2/make_base_v2.py; read by tests/guards/base-v2.mjs. Do not edit by hand.",
-        "step": "1a", "units": "mm", "blender": bpy.app.version_string,
+        "step": "1b", "units": "mm", "blender": bpy.app.version_string,
         "vertices": len(body.data.vertices), "quads": sum(len(p.vertices) == 4 for p in body.data.polygons),
         "otherFaces": sum(len(p.vertices) != 4 for p in body.data.polygons),
         "pieces": counts,
@@ -265,7 +321,10 @@ def build(out):
             "crossings": {k: v for k, v in crossed.items() if v} or {"all": 0},
             "crossingsChecked": len(crossed),
             "closed": is_closed(body.data),
+            "expressionKeysOutsideHead": outside,
+            **face,
         },
+        "headLengthMm": round(float(coords(body.data)[:, 1].min() - rig.data.bones["head"].head_local.y) * -1, 1),
         "sizeMm": np.round(coords(evaluated(body)).max(axis=0) - coords(evaluated(body)).min(axis=0), 1).tolist(),
     }
     with open(SUMMARY, "w", encoding="utf-8") as f:
@@ -341,6 +400,54 @@ def render_all(body, folder):
                 bpy.ops.render.render(write_still=True)
 
 
+FACE_VIEWS = {"headside": ((900, -470, 640), (0, -470, 630), 240), "head34o": ((900, -1000, 760), (0, -480, 630), 240),
+              "eye": ((700, -900, 800), (40, -452, 680), 70)}
+# (shape key or None, pose, views): the face gates' states, shown (coordinator: open mouth short and long,
+# side and 3/4; the blink close up).
+FACE_STATES = {"open-rest": (None, "open", ("headside", "head34o")), "open-short": ("fit.muzzle-length.min", "open", ("headside", "head34o")),
+               "open-long": ("fit.muzzle-length.max", "open", ("headside", "head34o")), "open-flews": ("fit.flews.max", "open", ("headside", "head34o")),
+               "blink": (None, "blink", ("eye",)), "eyeopen": (None, None, ("eye",))}
+
+
+def render_face(body, folder):
+    """The smooth dog posed for the face gates (run after render_all: same camera and engine)."""
+    scene, cam, rig = bpy.context.scene, bpy.context.scene.camera, body.parent
+    for obj in scene.objects:
+        if obj.type == "MESH":
+            obj.hide_render = obj is not body
+    for state, (key, posed, views) in FACE_STATES.items():
+        for kb in body.data.shape_keys.key_blocks[1:]:
+            kb.value = 1.0 if kb.name == key else 0.0
+        turns = {"open": fr.mouth_open_turns(), "blink": {**fr.blink_turns("L"), **fr.blink_turns("R")}}.get(posed, {})
+        fr.pose(rig, turns)
+        for view in views:
+            at, look, scale = FACE_VIEWS[view]
+            cam.location = at
+            cam.rotation_euler = (Vector(look) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
+            cam.data.ortho_scale = scale
+            scene.render.filepath = os.path.join(folder, f"{state}_{view}_smooth.png")
+            bpy.ops.render.render(write_still=True)
+    fr.pose(rig, {})
+
+
+BLINK_GAP_MM = 0.1   # plan "Gates": the closed lids' margins within this after subdivision
+
+
+def face_problems(checks):
+    """The face gates that fail, as lines for the summary and the sheet."""
+    out = []
+    if checks["blinkGapMm"] > BLINK_GAP_MM:
+        out.append(f"blink gap {checks['blinkGapMm']} mm > {BLINK_GAP_MM}")
+    for name in ("blinkCrossings", "eyeTurnHits"):
+        if checks[name]:
+            out.append(f"{name} {checks[name]}")
+    out += [f"mouth open at {k}: {v} crossings" for k, v in checks["mouthOpenCrossings"].items() if v]
+    if not checks["mouthOpenClosed"]:
+        out.append("mouth open: a shell is not closed")
+    out += [f"expression {n} moves outside the head" for n in checks["expressionKeysOutsideHead"]]
+    return out
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
@@ -350,8 +457,10 @@ def main():
     body, rig, summary = build(args.out)
     if args.renders:
         render_all(body, os.path.join(args.out, "renders"))
+        render_face(body, os.path.join(args.out, "renders"))
     checks = summary["checks"]
-    ok = not (checks["sockets"] or checks["budget"] or checks["symmetry"]) and checks["crossings"] == {"all": 0} and checks["closed"]
+    ok = not (checks["sockets"] or checks["budget"] or checks["symmetry"]) and checks["crossings"] == {"all": 0} and checks["closed"] \
+        and not face_problems(checks)
     print(json.dumps({"k9": "base-v2", "ok": ok, "quads": summary["quads"], "pieces": summary["pieces"], "checks": checks,
                       "sizeMm": summary["sizeMm"]}))
     sys.exit(0 if ok else 1)
