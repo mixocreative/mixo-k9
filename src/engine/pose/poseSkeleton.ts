@@ -2,7 +2,8 @@
 // this breed, then the joints (solveSkeleton). The one door from a pose to matrices, for the dog on screen, the
 // export and the posing tools, so none of them can read a pose differently. Pure.
 import type { SkeletonData } from '../../contracts/meshData';
-import { composePose, readVec3, type PoseDocument } from './composePose';
+import { IDENTITY_QUAT, multiplyQuat } from '../math3d';
+import { composePose, readVec3, type PoseDeltas, type PoseDocument } from './composePose';
 import { BODY_BONE } from './rigJoints';
 import { solveSkeleton, type SolvedSkeleton } from './solveSkeleton';
 
@@ -30,9 +31,14 @@ export function measurePoseUnit(skeleton: SkeletonData): number {
   return height > 1e-6 ? height : 1;
 }
 
-/** Input: a skeleton and a pose document (null = rest). Output: its joints, solved. */
-export function poseSkeleton(skeleton: SkeletonData, pose: PoseDocument | null): SolvedSkeleton {
+/**
+ * Input: a skeleton, a pose document (null = rest) and, by bone name, turns to make on top of the document's
+ * (model axes, like its own: resolveDogState's tail on the floor). Output: its joints, solved.
+ */
+export function poseSkeleton(skeleton: SkeletonData, pose: PoseDocument | null, onTop: PoseDeltas = {}): SolvedSkeleton {
   const move = readVec3(pose?.bodyMoveNorm);
   const unit = move ? measurePoseUnit(skeleton) : 1;
-  return solveSkeleton(skeleton, composePose(pose), move ? { [BODY_BONE]: [move[0] * unit, move[1] * unit, move[2] * unit] } : {});
+  const deltas = composePose(pose);
+  for (const [bone, turn] of Object.entries(onTop)) deltas[bone] = multiplyQuat(turn, deltas[bone] ?? IDENTITY_QUAT);
+  return solveSkeleton(skeleton, deltas, move ? { [BODY_BONE]: [move[0] * unit, move[1] * unit, move[2] * unit] } : {});
 }

@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
 import type { Quat } from '../../contracts/meshData';
 import { evaluateGeometry } from '../evaluateGeometry';
-import { quatFromAxisDeg, writeTrsMatrix } from '../math3d';
+import { quatFromAxisDeg, rotateVec, writeTrsMatrix } from '../math3d';
 import { resolveDogState } from '../resolveDogState';
 import { makeTestRig } from '../testRig';
 import { composePose } from './composePose';
+import { findTailLift } from './layTailOnFloor';
 import { RIG_CONTROLS } from './rigControls';
 import { solveSkeleton } from './solveSkeleton';
 
@@ -55,6 +56,20 @@ test('the posed dog is put back on the floor by its lowest vertex', () => {
   const state = resolveDogState(rig, [0, 0], pose({ hip: { fkDelta: quatFromAxisDeg(X, 90) } }));
   expect(state.liftM).toBeCloseTo(0.1, 5);
   expect(Math.min(...Array.from(state.positions).filter((_, i) => i % 3 === 1))).toBeCloseTo(0, 5);
+});
+
+test('a tail hanging below the rest of the dog is swung up to the floor; one above it is left alone', () => {
+  // The rig's upper half is the tail here: hung from its root (y 0.5) down to y -0.2, under the floor at 0.
+  const rig = makeTestRig();
+  const dog = { ...rig, skeleton: { ...rig.skeleton, names: ['pelvis', 'tail.01'] } };
+  const { worldMatrices } = solveSkeleton(dog.skeleton, {});
+  const isTail = (vertex: number) => rig.positions[vertex * 3 + 1] > 0.5;
+  const hung = Float32Array.from(rig.positions, (value, i) => (i % 3 === 1 && isTail((i - 1) / 3) ? 0.5 - (value - 0.5) * 1.4 : value));
+  expect(findTailLift(dog, dog.skeleton, worldMatrices, rig.positions)).toBeNull();
+
+  const lift = findTailLift(dog, dog.skeleton, worldMatrices, hung)!;
+  const lifted = Array.from({ length: 8 }, (_, vertex) => vertex).filter(isTail).map((vertex) => 0.5 + rotateVec(lift['tail.01'], [hung[vertex * 3], hung[vertex * 3 + 1] - 0.5, hung[vertex * 3 + 2]])[1]);
+  expect(Math.min(...lifted)).toBeCloseTo(0, 2); // on the floor: not under it, and not waved in the air
 });
 
 test('a slider turns its bones on top of the preset, clamped to its range', () => {
