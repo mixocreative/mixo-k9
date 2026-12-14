@@ -101,6 +101,30 @@ def cage_object(coll, cage):
     return body
 
 
+def add_coat(body):
+    """The coat the app reads, as every shipped breed has it: a `Col` colour attribute (linear coat colour, dark on
+    the eyeballs and nose pad) and one matte material whose Base Color is that attribute, so the glTF export writes
+    COLOR_0 and a non-metallic material. Why both: with no material the export falls back to glTF's default (full
+    metal: the dog renders dark); a material with no COLOR_0 (scratch export 5de45e56, 2026-12-15) was invisible
+    in the app until the first brush stroke. The app reads the median colour as the coat and anything darker as a
+    fixed feature (src/engine/colour/mixCoatColour.ts), so the eyes and nose keep their darkness on any coat."""
+    linear = lambda h: np.array([((int(h[i:i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (1, 3, 5)])
+    rgb = np.tile(linear(ph.COAT), (len(body.data.vertices), 1))
+    for name in ("eyeball.L", "eyeball.R", "nose"):
+        for v, w in fr.group(body, name).items():
+            rgb[v] += (linear(ph.DARK) - rgb[v]) * w
+    attr = body.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+    attr.data.foreach_set("color", np.hstack([rgb, np.ones((len(rgb), 1))]).astype(np.float32).ravel())
+    mat = bpy.data.materials.new("K9_base_v2_coat")
+    shader = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    shader.inputs["Roughness"].default_value = 0.72
+    shader.inputs["Metallic"].default_value = 0.0
+    colour = mat.node_tree.nodes.new("ShaderNodeVertexColor")
+    colour.layer_name = "Col"
+    mat.node_tree.links.new(colour.outputs["Color"], shader.inputs["Base Color"])
+    body.data.materials.append(mat)
+
+
 def add_regions(body, cage):
     """The region.* groups the K9 panel exports as _REGION_* attributes (k9_panel.baked_surface), for the app:
     - region.ear-own.L/.R, region.tail-own: each socket's patch, its ring included, at 1: what a part replaces
@@ -250,7 +274,9 @@ def add_fit_keys(body, rig, cage):
     # The short muzzle key is fitted on its own, from the DESIGNED points: the basis cage's fit offsets,
     # squeezed with it to a third of their spacing, would stand out as ridges round a short muzzle.
     # The long key stays the basis cage moved (fitted on its own it crossed itself at the nose: 84 pairs).
-    muzzle = {-1.0: fit_surface(body, target=cv.muzzle_shape(cage["co"], -1.0, roll)), 1.0: cv.muzzle_shape(co, 1.0, roll)}
+    carry = np.arange(len(co))
+    carry[list(cage["carry"])] = list(cage["carry"].values())
+    muzzle = {-1.0: fit_surface(body, target=cv.muzzle_shape(cage["co"], -1.0, roll, carry)), 1.0: cv.muzzle_shape(co, 1.0, roll)}
     names = [b.name for b in rig.data.bones]
     heads = np.array([rig.data.bones[n].head_local for n in names])
     ear_bones = np.array([n.startswith("ear.") for n in names], float)
@@ -352,6 +378,7 @@ def build(out):
     cage = cv.build_cage()
     body = cage_object(coll, cage)
     add_regions(body, cage)
+    add_coat(body)
     fit_rig(rig, cage)
     lip = lambda y: float(anatomy.lip_z(y / MM)) * MM
     offsets = add_fit_keys(body, rig, cage)

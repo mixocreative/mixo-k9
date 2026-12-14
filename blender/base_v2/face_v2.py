@@ -193,6 +193,8 @@ def add_mouth(cg, V, F, grid, grid_faces, first_k, lip_j, n, lip_z):
             pts.append(r)
         ring, _ = cg.grow(ring, pts, "face")
         rings.append(ring)
+    lips = upper + lower[::-1]
+    cg.carry.update({x: lips[i] for r in rings for i, x in enumerate(r)})     # the short muzzle moves each with its lip
     cg.cap_grid(ring, len(upper) - 1, 1, "face", corner=0, bulge=(0, 3.0, 0))
     half = len(upper)
     # 0 at the mouth corners, full five slots in. Three slots folded the corner of a SHORT muzzle, whose lip

@@ -78,7 +78,8 @@ RUMP_DOME = (0, 52, -8)
 JAW_DEPTH = {22: .005, 23: .010, 24: .015, 25: .016, 26: .016, 27: .015, 28: .013, 29: .010}
 JAW_U = ((1.0, 0.5), (0.66, 0.9), (0.0, 1.0))   # jaw_point: lines LIP_J + 2 .. N / 2
 NECK_FILL = {14: (1.04, .000), 15: (1.08, .004), 16: (1.12, .008), 17: (1.14, .012), 18: (1.10, .010), 19: (1.04, .004)}
-FLANK_RELAX = 3        # rounds of evening the trunk's faces round each leg's rim (owner's 1a note: big faces at shoulder and hip)
+FLANK_RELAX = 12       # rounds of evening the trunk's faces round each leg's rim (owner's 1a note: big faces at shoulder and hip)
+FLANK_REACH = 3        # stations before and after each leg's rim that are evened (was 2)
 EYE_FACES = ((22, 23), (2, 3, 4))   # the eye hole: faces between stations 22..24 and lines 2..5 (2 x 3, a 10-vertex rim)
 # Where the cornea meets the skin (mm). Lower and further out than anatomy.EYE (41, -452, 697), which sat on the
 # top of this head, so the eye looked at the sky through a slit (1b first try).
@@ -241,6 +242,7 @@ class Cage:
         self.co, self.faces, self.piece = [], [], []
         self.groups = {}             # vertex group name -> {vertex: weight}
         self.frames = {}             # eye side -> (centre, gaze, corner axis, up), mm
+        self.carry = {}              # cavity vertex -> the lip vertex it moves with under the short muzzle (muzzle_shape)
         self.lid_slots = {}          # "upper.L" -> [[margin, support, inner, outer lid vertex] per slot]
 
     def add(self, points):
@@ -441,24 +443,35 @@ def build_cage():
 
 def relax_flanks(cg, V, F):
     """Even the trunk's quads round the four leg rims: each nearby trunk vertex moves halfway to its
-    neighbours' middle, FLANK_RELAX times. The rims, the top and bottom lines stay. Why: a leg's rim is placed
-    on the leg, so the trunk faces beside it are left stretched (the big light faces of the 1a sheet)."""
-    nbr = {}
+    neighbours' middle ALONG THE SURFACE (the normal part of the move is dropped), FLANK_RELAX times. The rims,
+    the top and bottom lines stay. Why: a leg's rim is placed on the leg, so the trunk faces beside it are left
+    stretched (the big light faces of the 1a sheet). Trap: a plain average also pulls each vertex INTO the
+    curve, so more rounds shrank the shoulder and hip; that is why the quality pass stopped at 3 rounds and left
+    the faces uneven. Tangential rounds keep the shape, so FLANK_RELAX can be as many as evening needs."""
+    nbr, touching = {}, {}
     for f in cg.faces:
         if f is None:
             continue
         for a, b in zip(f, f[1:] + f[:1]):
             nbr.setdefault(a, set()).add(b)
             nbr.setdefault(b, set()).add(a)
+        for x in f:
+            touching.setdefault(x, []).append(f)
     near = set()
     for ka, kb in (HIND_K, FRONT_K):
-        for k in range(max(ka - 2, 0), kb + 3):
+        for k in range(max(ka - FLANK_REACH, 0), kb + FLANK_REACH + 1):
             for j in list(range(6, 12)) + list(range(13, 19)):
                 near.add(V[k][j])
     legs = {x for i, f in enumerate(cg.faces) if f is not None and cg.piece[i] == "legs" for x in f}
     move = [x for x in near if x not in legs and x in nbr]   # rims are leg vertices and stay; a hole's inner vertices are gone
     for _ in range(FLANK_RELAX):
-        new = {x: 0.5 * cg.at(x) + 0.5 * np.mean([cg.at(y) for y in nbr[x]], axis=0) for x in move}
+        new = {}
+        for x in move:
+            p = cg.at(x)
+            normal = np.sum([newell([cg.at(y) for y in f]) for f in touching[x]], axis=0)
+            normal /= np.linalg.norm(normal)
+            step = np.mean([cg.at(y) for y in nbr[x]], axis=0) - p
+            new[x] = p + 0.5 * (step - normal * (step @ normal))
         for x, p in new.items():
             cg.co[x] = p
 
@@ -501,7 +514,8 @@ def compact(cg, sockets, cap_verts, cap_faces):
                 sockets={name: [new[x] for x in ring] for name, ring in sockets.items()},
                 slot={new[x]: i + 1 for ring in sockets.values() for i, x in enumerate(ring)},
                 capFaces={name: [keep.index(f) for f in fs] for name, fs in cap_faces.items()}, eyes=cg.frames,
-                lidSlots={k: [[new[x] for x in slot] for slot in v] for k, v in cg.lid_slots.items()})
+                lidSlots={k: [[new[x] for x in slot] for slot in v] for k, v in cg.lid_slots.items()},
+                carry={new[x]: new[lip] for x, lip in cg.carry.items()})
 
 
 # ----------------------------------------------------------------------------------------
@@ -519,29 +533,39 @@ SHORT_BROAD = (0.06, 0.19)   # width x (1 + a + b * tip): never wider than the e
 SHORT_JOWL = 0.08            # and x (1 + this) more under the muzzle's middle line: padded jowls into the cheeks
 SHORT_FILL_MM = 9.0          # the muzzle's top lifted toward the brow at the stop, fading by mid muzzle
 SHORT_DOME_MM = 7.0          # the front's edges drawn back by this x (r / 55 mm)^2 at the nose: a rounded, padded front
-# The short muzzle's length ahead of the stop: L (1 - exp(-ahead / tau)) mm. Its slope is ~1 at the stop, so the
-# face runs into the muzzle with no kink, and the rings stay evenly spaced (a straight 0.35 x squeeze packed
-# the stop ring and the two nose-roll rings into 8 mm, and their subdivided surface folded into a ridge
-# round the muzzle, quality pass). 125 mm of Labrador muzzle become 48 (0.38 of it).
-SHORT_MAP = (55.0, 60.0)
+# The short muzzle's length ahead of the stop: m ahead + (1 - m) tau (1 - exp(-ahead / tau)) mm. Its slope is 1
+# at the stop, so the face runs into the muzzle with no kink (a straight 0.35 x squeeze packed the stop ring and
+# the two nose-roll rings into 8 mm, and their subdivided surface folded into a ridge round the muzzle, quality
+# pass), and falls to m, not to 0, toward the nose. Trap (quality round 2): the first map, 55 (1 - exp(-ahead /
+# 60)), had slope 0.115 at the nose, so the front 30 mm of muzzle (lips, nose pad, the cavity's front rings)
+# were packed into 4 mm and the open mouth's palate folded into a crease. 125 mm of Labrador muzzle become 51.
+SHORT_MAP = (0.3, 20.0)
+# How much of its lip's pull-back a mouth cavity vertex takes (muzzle_shape `carry`); the rest by its own place.
+# 1 took the cavity's back out through the cheeks behind the mouth corner (886 crossings at the short key).
+CARRY = 0.3
 
 
-def muzzle_shape(co, k, roll=None):
+def muzzle_shape(co, k, roll=None, carry=None):
     """Points (n,3) mm with the muzzle at k: -1 short (Pug, Bulldog), 0 as built (Labrador), +1 long (Borzoi).
     Short: the muzzle pulled back toward the stop, broadened to the face's width, its top filled up to the
     brow, its front domed, the nose-roll rows (`roll`, 0..1 per point) lifted into a fold. Long: pulled out
-    and tapered toward the nose.
+    and tapered toward the nose. carry (n,) ints: the point whose place along the muzzle sets each point's
+    pull-back (cage["carry"]: a mouth cavity vertex goes back with its lip). Trap (quality round 2): pulled
+    back by its own place, the cavity behind a front lip went back less than the lip and the short muzzle's
+    mouth was 9 mm deep; opened, its palate and floor met in a crease just behind the lips.
     Why a monotone squeeze along y: stations keep their order, so the key cannot fold the head through itself
     (the dome's draw-back, at most 1.5 x 1.2^2 x SHORT_DOME_MM / MUZZLE_REACH per mm, stays under SHORT_MAP's
-    slope at the nose, 0.115).
+    slope at the nose, 0.3).
     Trap: `tip` is measured against MUZZLE_REACH, not the points passed: the same function moves the bone
     heads (make_base_v2.add_fit_keys), and a tip normalised on them put the bones' muzzle elsewhere."""
     co = np.asarray(co, float)
     out = co.copy()
     ahead = np.maximum(STOP_Y - co[:, 1], 0)                 # mm ahead of the stop
     if k < 0:
-        length, tau = SHORT_MAP
-        out[:, 1] = co[:, 1] + ahead - ((1 + k) * ahead - k * length * (1 - np.exp(-ahead / tau)))
+        m, tau = SHORT_MAP
+        at = ahead if carry is None else ahead + CARRY * (ahead[np.asarray(carry)] - ahead)
+        short = m * at + (1 - m) * tau * (1 - np.exp(-at / tau))
+        out[:, 1] = co[:, 1] + at - ((1 + k) * at - k * short)
     else:
         out[:, 1] = co[:, 1] - k * (MUZZLE_LONG - 1) * ahead
     tip = np.clip(ahead / MUZZLE_REACH, 0, 1)                # 0 at the stop, 1 at the nose

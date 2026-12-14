@@ -121,6 +121,11 @@ def skin(body, rig, pieces, lip_mm, hinge_y):
     jaw = reach * below * head_part * jaw_side(body.data, lower, upper, below)
     for x in lower:                       # the lower lip and the cavity floor: the same field, wherever they sit
         jaw[x] = reach[x]
+    floor = np.array(sorted(lower))
+    for x, depth in upper.items():        # the palate's back rings bend down with the floor under them: a throat, not a V
+        if round(depth, 1) in THROAT:
+            under = floor[np.argmin(np.sum((co[floor, :2] - co[x, :2]) ** 2, axis=1))]
+            jaw[x] = jaw[under] * THROAT[round(depth, 1)]
     rest = w.copy()
     rest[:, col["jaw"]] = 0
     rest[:, col["head"]] += 1e-9
@@ -142,6 +147,11 @@ def skin(body, rig, pieces, lip_mm, hinge_y):
     return bones, w
 
 
+# The palate's cavity rings take this share of the jaw weight of the floor under them, by their mouth.upper tag
+# (face_v2.add_mouth: 0.6, 0.3, 0.1 from the lip back). Trap (quality round 2): with none, the palate stayed with the head and the floor went with the
+# jaw, so the open mouth met at its back in a sharp V; on the short muzzle that V sits just behind the lips
+# and read as a crumpled palate.
+THROAT = {0.3: 0.2, 0.1: 0.45}
 JAW_EASE_MM = 20.0       # the jaw's weight rises from 0 to 1 over this distance ahead of the corner line
 JAW_ANGLE = (15.0, 35.0)  # the corner line runs from the mouth corner to this far ahead of the hinge, and below the corner
 

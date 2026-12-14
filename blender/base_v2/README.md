@@ -70,11 +70,29 @@ shells closed, and no tongue vertex outside the skin (`tongueOutsideSkin`, 0 in 
 head-only. Close-ups for the eye are rendered by `compare_shots.py` (fixed cameras on the face and parts, for
 before/after sheets).
 
-Known (quality pass): the short muzzle still shows a soft step where the cheek (76 mm) meets the muzzle
-(~65 mm) at ring 23/24, and its open mouth folds the palate into a crease; the next cut is a wider
-`SHORT_BROAD` near the stop once the eye ring can move with it. Not done in the quality pass: the uneven
-quads round the shoulder and hip rims (`relax_flanks`, `FLANK_RELAX` 3); the next cut is more rounds over a
-wider region, checked against the 39-state crossing gate.
+Quality round 2 (2026-12-15):
+- **Short muzzle length.** `SHORT_MAP` is now m x ahead + (1 - m) tau (1 - exp(-ahead / tau)), m 0.3, tau 20:
+  slope 1 at the stop as before, 0.3 at the nose (was 0.115, which packed the front 30 mm of muzzle, lips and
+  the cavity's front rings, into 4 mm). 125 mm of Labrador muzzle become 51 (was 48).
+- **The mouth cavity moves with its lip.** `cage["carry"]` names the lip vertex of each cavity vertex
+  (`face_v2.add_mouth`); the short key pulls a cavity vertex back by `CARRY` 0.3 of its lip's pull-back plus the
+  rest by its own place, so the short mouth keeps more depth (1 took its back out through the cheeks: 886
+  crossings; 0.5: 572).
+- **A throat, not a V.** The palate's two back cavity rings take 0.2 and 0.45 of the jaw weight of the floor
+  under them (`face_rig_v2.THROAT`), so the open mouth's palate bends down into the floor at the back.
+- **Shoulder and hip faces** (debt item 6): `relax_flanks` moves each vertex along the surface only (the
+  normal part of the move is dropped; a plain average pulled the flank into the curve, which is why it stopped
+  at 3 rounds), 12 rounds over 3 stations each side of a leg's rim (`FLANK_RELAX`, `FLANK_REACH`).
+- **Coat material** (`make_base_v2.add_coat`): a `Col` colour attribute (the placeholder Labrador's coat colour,
+  dark on the eyeballs and the nose pad) and one matte material reading it, so the export writes COLOR_0 and a
+  non-metallic material as every shipped breed has (see Step 3).
+
+Known (round 2): the short muzzle's open mouth is better at the lips but still meets in a soft fold at its
+back, visible on the 3/4 view; the next cut is a deeper cavity for the short key only (its own cavity key, or
+cavity rings that the short key spreads back toward the throat). The soft step where the cheek meets the short
+muzzle is unchanged: a wider `SHORT_BROAD` near the stop (0.12, tried) still framed the muzzle in a ring from
+the front, because the eye's ring (`eye` ramp, 12-20 mm) stays narrow; the next cut moves that ring with the
+muzzle.
 
 ## Step 2: the ear and tail parts
 
@@ -120,6 +138,11 @@ holding none. Re-exported (6.39 MB) and packaged to `.tmp/dogbuild/v2/breeds`: t
 `src/engine/export/allowedShells.ts`. The app side of D-PARTS-3 is in `src/engine/parts/` (README there).
 Not done: the v2 parts are not exported to the catalogue, so a part on the base is still a v1 closed part joined
 by the union; the phone run. base-v2 is NOT in `breeds/`: that folder is the shipped catalogue.
+
+The base's material (round 2): an export with no material falls back to glTF's default material, metallic 1,
+and the dog rendered dark grey in the app. A scratch re-export with a material but no COLOR_0 (package
+5de45e564cbb) went invisible in the viewport. `add_coat` now gives the base what every shipped breed's GLB has:
+COLOR_0 (linear VEC3, from the `Col` attribute) plus one matte, non-metallic, double-sided material.
 
 ## Sockets (D-SOCKET-1)
 
