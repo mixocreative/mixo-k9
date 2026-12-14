@@ -10,9 +10,17 @@ HOW TO USE (in Blender)
        New dog from master  - asks a breed name, makes collection <Breed> with <Breed>_rig.
        Check                - lists every problem of the active dog in plain words.
        Sync from master     - adds bones the master has and this dog lacks. Never moves any.
-       Export selected/all  - writes <out>/<breed>/detail.glb per dog. Refuses a dog with errors.
-                              A low-poly cage with a Subdivision modifier is exported as its SMOOTH
-                              surface (viewport level), shape keys and weights kept; the cage is not changed.
+       Dog                  - the dropdown lists every dog in the file. Check, Sync and Export act on
+                              the dog chosen there, whatever is selected in the 3D View.
+       Export / Export all  - writes <out>/<breed>/detail.glb per dog. Refuses a dog with errors. The
+                              panel shows the FULL output folder before, and every written file after.
+                              A dog is one low-poly mesh with Multires (or Subdivision) then Armature;
+                              it is exported as its smooth, detailed surface, baked once per fit shape
+                              key (DECISIONS D-MODEL-1).
+                              Beside each detail.glb: export-settings.json (every option used, what was
+                              baked) and HOW-TO-USE.txt (where the file goes next).
+  If this panel ever fails, blender/MANUAL-EXPORT.md (in dogs.blend: Text block README_K9) is the
+  same export done by hand, menu by menu.
   Run the script again after editing it: it removes its old self first.
   Restart Blender and it is gone: nothing is installed, no preference is written.
   It changes the scene ONLY when you press a button.
@@ -106,6 +114,22 @@ MASTER_COLLECTION = "K9_MASTER"
 DEFAULT_OUT = "//k9_out"          # "//" means "next to the .blend"
 PINNED_BLENDER = (5, 2)           # D-BLENDER-1
 DOG_TAG = "k9_dog"                # custom property that marks a collection as a dog
+PANEL_VERSION = "2026-12-14.2"    # written into export-settings.json; bump it when the export changes
+# Every option the glTF exporter is called with, and why. One table: the call below reads it and
+# export-settings.json prints it, so the record can never differ from what was done. filepath and
+# collection are added per dog. blender/MANUAL-EXPORT.md lists the same settings as menu items.
+GLTF_OPTIONS = {
+    "export_format": "GLB",
+    "export_yup": True,             # glTF is +Y up
+    "export_apply": False,          # Trap: applying modifiers would drop the morph targets (see baked_surface)
+    "export_skins": True,
+    "export_morph": True,
+    "export_attributes": True,      # the _REGION_* attributes a bake adds
+    "export_morph_normal": False,   # the app reads morph positions only; normals would double every fit key's bytes
+    "export_animations": False,     # detail.glb is the rest dog; poses live in the app
+}
+# A dog's package id in the app, where it is not its folder name (tools/export-dog.mjs holds the same table).
+PACKAGE_IDS = {"labrador": ("labrador-placeholder", "Labrador (draft base mesh)")}
 # Blender forgets a pasted script's variables between runs, so the list of classes to
 # unregister is kept here. It lives in memory only: not in the .blend, not in preferences.
 SESSION_KEY = "k9_panel_registered_classes"
@@ -182,7 +206,12 @@ def dog_of(obj):
 
 
 def active_dog(context):
-    """The dog the buttons act on: the active collection, else the active object's dog."""
+    """The dog the buttons act on: the one chosen in the panel's Dog dropdown; if none is chosen (the
+    script was only just run), the active collection, else the active object's dog."""
+    chosen = getattr(context.scene, "k9_dog", "")
+    for coll in dog_collections():
+        if coll.name == chosen:
+            return coll
     coll = context.collection
     if coll and coll.get(DOG_TAG):
         return coll
@@ -434,7 +463,9 @@ def baked_surface(obj):
     Why by hand: the glTF exporter can apply modifiers, but then it drops every shape key. So the
     surface is evaluated once per key (that key at 1, the rest at 0) and the results, which share
     one topology, become the baked mesh's keys.
-    Trap: it uses the VIEWPORT subdivision level, the one the owner is looking at."""
+    Trap: it uses the VIEWPORT subdivision level, the one the owner is looking at.
+    Trap: it is read at REST. The Armature modifier is switched off while it is read, or a posed rig
+    would be baked in."""
     keys = obj.data.shape_keys.key_blocks[1:] if obj.data.shape_keys else []
     was = [(k, k.value, k.mute) for k in keys] + [(md, md.show_viewport) for md in obj.modifiers if md.type == "ARMATURE"]
     solo, obj.show_only_shape_key = obj.show_only_shape_key, False
@@ -468,8 +499,9 @@ def baked_surface(obj):
         baked.vertex_groups.new(name=group.name)
     # Marking regions (region.mark.chest ...) go out as glTF vertex attributes, _REGION_MARK_CHEST:
     # the exporter writes custom attributes whose name starts with "_", and only bone groups as skin.
+    # So do a dog's own ears and tail (region.ear-own.L, region.tail-own): what a swapped part replaces.
     for group in obj.vertex_groups:
-        if group.name.startswith("region.mark."):
+        if group.name.startswith(("region.mark.", "region.ear-own.", "region.tail-own")):
             weights = [next((g.weight for g in v.groups if g.group == group.index), 0.0) for v in mesh.vertices]
             name = "_" + "".join(c if c.isalnum() else "_" for c in group.name).upper()
             mesh.attributes.new(name, "FLOAT", "POINT").data.foreach_set("value", weights)
@@ -487,17 +519,16 @@ def baked_surface(obj):
 
 @contextlib.contextmanager
 def surfaces_for_export(coll):
-    """While exporting, every cage in the dog is swapped for its baked surface; then put back."""
-    swapped = []
+    """While exporting, every cage in the dog (a low-poly mesh with Subdivision or Multires) is
+    swapped for its baked surface; then put back (DECISIONS D-MODEL-1).
+    Trap: every bake is made BEFORE anything is unlinked: a mesh out of the scene is not evaluated."""
+    swapped = [(obj, list(obj.users_collection), baked_surface(obj)) for obj in list(coll.all_objects) if is_cage(obj)]
     try:
-        for obj in [o for o in coll.all_objects if is_cage(o)]:
-            homes = list(obj.users_collection)
-            baked = baked_surface(obj)
-            swapped.append((obj, homes, baked))
+        for obj, homes, baked in swapped:
             for home in homes:
                 home.objects.link(baked)
                 home.objects.unlink(obj)
-        yield
+        yield [{"object": obj.name, "how": "baked: Subdivision or Multires applied, once per shape key"} for obj, homes, baked in swapped]
     finally:
         for obj, homes, baked in swapped:
             for home in homes:
@@ -523,19 +554,53 @@ def export_dogs(colls, out, backup=False):
             continue
         path = os.path.join(report["out"], breed_folder(coll.name), "detail.glb")
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with surfaces_for_export(coll):   # a low-poly cage with a Subdivision modifier exports its smooth surface
-            bpy.ops.export_scene.gltf(
-                filepath=path, export_format="GLB",
-                collection=coll.name,      # this dog only; no selection is changed
-                export_yup=True,           # glTF is +Y up
-                export_apply=False,        # Trap: applying modifiers would drop the morph targets (see baked_surface)
-                export_skins=True, export_morph=True,
-                export_attributes=True,    # the _REGION_MARK_* attributes a cage's bake adds
-                export_morph_normal=False, # the app reads morph positions only; normals would double every fit key's bytes
-                export_animations=False,   # detail.glb is the rest dog; poses live in the app
-            )
+        with surfaces_for_export(coll) as baked:   # each cage's smooth (and detailed) surface stands in while the file is written
+            objects = sorted(o.name for o in coll.all_objects)
+            bpy.ops.export_scene.gltf(filepath=path, collection=coll.name, **GLTF_OPTIONS)   # this dog only; no selection is changed
         entry["file"] = path
+        entry["notes"] = write_export_notes(coll, path, objects, baked)
     return report
+
+
+def write_export_notes(coll, glb, objects, baked):
+    """Beside a detail.glb: export-settings.json (what was done, exactly) and HOW-TO-USE.txt (what to do
+    with the file next), so an export can be understood and repeated by a person with no other help.
+    Returns the two paths."""
+    folder = os.path.dirname(glb)
+    name = breed_folder(coll.name)
+    package_id, title = PACKAGE_IDS.get(name, (name, f"{coll.name} (draft)"))
+    settings = os.path.join(folder, "export-settings.json")
+    with open(settings, "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"dog": coll.name, "file": glb, "exportedAt": datetime.datetime.now().isoformat(timespec="seconds"),
+                   "blend": bpy.data.filepath, "blender": bpy.app.version_string, "panel": PANEL_VERSION,
+                   "gltfExporter": {"operator": "bpy.ops.export_scene.gltf", "collection": coll.name, **GLTF_OPTIONS},
+                   "objectsExported": objects, "bakedOrSwapped": baked, "packageId": package_id, "packageTitle": title}, f, indent=2)
+        f.write("\n")
+    how = os.path.join(folder, "HOW-TO-USE.txt")
+    with open(how, "w", encoding="utf-8", newline="\n") as f:
+        f.write(f"""{coll.name}: exported {datetime.datetime.now():%Y-%m-%d %H:%M} by the K9 panel {PANEL_VERSION}
+
+This folder:  {folder}
+  detail.glb            the dog the app loads (skin, 50 bones, fit shape keys, marking regions)
+  export-settings.json  every exporter option used and what was baked
+  breed.json            (if present) the ear and tail part a new dog of this breed starts with
+
+To put it in the app (from the mixo-k9 folder, in a terminal):
+  1. The folder must be  blender/placeholder/k9_out/{name}/  . If you exported somewhere else, copy
+     detail.glb (and breed.json) there.
+  2. Either, in one step (exports again from the saved dogs.blend, then packages):
+         npm run export:dog -- "{coll.name}" --replace
+     or package this folder as it is:
+         npm run package:breed -- blender/placeholder/k9_out/{name} --id {package_id} --title "{title}"
+     If that refuses with "topologyRevision changed", the dog has new triangles: use the first
+     command (it deletes the old draft first), or see breeds/README.md.
+  3. npm test
+
+Trap: Blender exports the file ON DISK only in the command-line way. From the panel it exports what
+is open, saved or not. Trap: do not rename detail.glb.
+The whole export by hand, if the panel is broken: blender/MANUAL-EXPORT.md (in dogs.blend: Text block README_K9).
+""")
+    return [settings, how]
 
 
 # ----------------------------------------------------------------------------------------
@@ -642,16 +707,13 @@ class K9_OT_export(K9Operator):
     everything: bpy.props.BoolProperty()
 
     def work(self, context):
-        if self.everything:
-            colls = dog_collections()
-        else:
-            colls = list({c.name: c for c in map(dog_of, context.selected_objects) if c}.values())
-            colls = colls or [self.need_dog(context)]
+        colls = dog_collections() if self.everything else [self.need_dog(context)]   # the Dog dropdown, never the selection
         if not colls:
             raise K9Error("There are no dogs in this file yet. Use 'New dog from master'.")
         report = export_dogs(colls, context.scene.k9_out_dir, backup=self.everything)
-        notes = [f"{d['breed']}: {'exported to ' + d['file'] if d['ok'] else 'REFUSED, fix the errors below'}"
-                 for d in report["dogs"]]
+        notes = [f"Output folder: {report['out']}"]
+        notes += [f"{d['breed']}: {'exported to ' + d['file'] + ' (with export-settings.json and HOW-TO-USE.txt)' if d['ok'] else 'REFUSED, fix the errors below'}"
+                  for d in report["dogs"]]
         if report["backup"]:
             notes.append(f"Backup: {report['backup']}")
         refused = [d for d in report["dogs"] if not d["ok"]]
@@ -676,13 +738,19 @@ class K9_PT_panel(bpy.types.Panel):
         layout.operator("k9.create_master", icon="ARMATURE_DATA")
         layout.operator("k9.new_dog", icon="COLLECTION_NEW")
         layout.separator()
-        layout.label(text=f"Active dog: {dog.name if dog else 'none (click its collection)'}", icon="OUTLINER_COLLECTION")
+        layout.prop(context.scene, "k9_dog", icon="OUTLINER_COLLECTION")
+        if not dog:
+            layout.label(text="No dog in this file yet.")
         layout.operator("k9.check", icon="CHECKMARK")
         layout.operator("k9.sync", icon="FILE_REFRESH")
         layout.separator()
         layout.prop(context.scene, "k9_out_dir")
+        try:
+            self.wrapped(layout, f"Writes to: {os.path.join(resolve_out_dir(context.scene.k9_out_dir), breed_folder(dog.name) if dog else '<dog>', 'detail.glb')}")
+        except K9Error as err:                               # an unsaved file has no "next to the .blend"
+            self.wrapped(layout, str(err), "ERROR")
         row = layout.row(align=True)
-        row.operator("k9.export", text="Export selected", icon="EXPORT").everything = False
+        row.operator("k9.export", text=f"Export {dog.name}" if dog else "Export", icon="EXPORT").everything = False
         row.operator("k9.export", text="Export all").everything = True
         if not LAST["title"]:
             return
@@ -702,6 +770,14 @@ class K9_PT_panel(bpy.types.Panel):
             layout.label(text=line, icon=icon if i == 0 else "NONE")
 
 
+DOG_ITEMS = []   # Trap: Blender keeps no reference to the strings of a dynamic enum; without this list the names turn to garbage
+
+
+def dog_items(self, context):
+    DOG_ITEMS[:] = [(c.name, c.name, f"Collection '{c.name}'") for c in dog_collections()]
+    return DOG_ITEMS
+
+
 CLASSES = (K9_OT_create_master, K9_OT_new_dog, K9_OT_check, K9_OT_sync, K9_OT_export, K9_PT_panel)
 
 
@@ -715,8 +791,9 @@ def unregister():
             bpy.utils.unregister_class(cls)
         except RuntimeError:
             pass   # already gone
-    if hasattr(bpy.types.Scene, "k9_out_dir"):
-        del bpy.types.Scene.k9_out_dir
+    for prop in ("k9_out_dir", "k9_dog"):
+        if hasattr(bpy.types.Scene, prop):
+            delattr(bpy.types.Scene, prop)
 
 
 def register():
@@ -724,6 +801,8 @@ def register():
     bpy.types.Scene.k9_out_dir = bpy.props.StringProperty(
         name="Output folder", subtype="DIR_PATH", default=DEFAULT_OUT,
         description="Dogs are written to <this folder>/<breed>/detail.glb. // means next to the .blend")
+    bpy.types.Scene.k9_dog = bpy.props.EnumProperty(
+        name="Dog", items=dog_items, description="The dog that Check, Sync and Export act on: every dog collection in this file")
     for cls in CLASSES:
         bpy.utils.register_class(cls)
     bpy.app.driver_namespace[SESSION_KEY] = CLASSES
@@ -806,16 +885,19 @@ def selftest(out):
          (bad_rig.data.bones["tail.05"].tail_local - master.data.bones["tail.05"].tail_local).length < 1e-5)
 
     # A cage: the same box with a live Subdivision before the Armature. Its export must be the
-    # smooth surface and still carry the skin and the morph.
+    # smooth surface and still carry the skin, the morph and its own-part region (D-MODEL-1).
     cage = new_dog("Cage")
     box = add_test_mesh(cage, dog_rig(cage), "selftest_cage")
     box.modifiers.new("Subdivision", "SUBSURF").levels = 2
     box.modifiers.move(len(box.modifiers) - 1, 0)
+    box.vertex_groups.new(name="region.tail-own").add([0, 1, 2], 1.0, "REPLACE")
 
     report = export_dogs([good, bad, cage], out)
     by_name = {d["breed"]: d for d in report["dogs"]}
     glb = by_name["Selftest"]["file"]
     step("good dog exported", glb and os.path.getsize(glb) > 0, glb)
+    step("export-settings.json and HOW-TO-USE.txt are beside it", glb and all(os.path.getsize(p) > 0 for p in by_name["Selftest"]["notes"])
+         and json.load(open(by_name["Selftest"]["notes"][0], encoding="utf-8"))["gltfExporter"]["export_apply"] is False)
     step("broken dog refused", not by_name["Broken"]["ok"] and not by_name["Broken"]["file"] and not report["ok"])
 
     if glb:
@@ -841,10 +923,11 @@ def selftest(out):
         meshes = [o for o in set(bpy.data.objects) - before if o.type == "MESH" and o.find_armature()]
         keys = meshes[0].data.shape_keys.key_blocks if len(meshes) == 1 and meshes[0].data.shape_keys else {}
         lift = max((d.co.z - v.co.z for d, v in zip(keys["selftest_morph"].data, meshes[0].data.vertices)), default=0) if "selftest_morph" in keys else 0
-        step("cage exports its subdivided surface with skin and morph", len(meshes) == 1 and len(meshes[0].data.vertices) >= 98
-             and "spine.02" in meshes[0].vertex_groups and lift > 0.002, (len(meshes), lift))
+        step("cage exports its subdivided surface with skin, morph and own-part region", len(meshes) == 1 and len(meshes[0].data.vertices) >= 98
+             and "spine.02" in meshes[0].vertex_groups and lift > 0.002 and "_REGION_TAIL_OWN" in meshes[0].data.attributes, (len(meshes), lift))
     else:
         step("cage exported", False, by_name["Cage"]["problems"])
+
 
     ok = all(s["ok"] for s in steps)
     return {"k9": "selftest", "ok": ok, "bones": len(names), "out": report["out"], "steps": steps}
