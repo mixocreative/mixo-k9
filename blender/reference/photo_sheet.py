@@ -5,12 +5,14 @@ ours) and, for the head views, its base-mesh wire, with IoU and landmark error. 
 Two steps, because Blender's Python has no image library and plain Python has no Blender:
   B = "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup
   B <dogs.blend> --python blender/reference/photo_sheet.py -- "<Dog name>" <breed-id> <out-prefix>
-      renders <out-prefix>_<view>[_wire].png and writes <out-prefix>.json ({view: iou, landmarkMm, cam})
+      renders <out-prefix>_<view>[_wire].png and writes <out-prefix>.json ({view: iou, landmarkMm, cam (R rows, s, t)})
   python blender/reference/photo_sheet.py --compose <breed-id> <out-prefix> <sheet.jpg>   (writes <sheet>_1.jpg, _2.jpg, _3.jpg head close-ups)
   --show "<object>" (render step): the cameras are still solved on the dog's landmarks, but the result and wire
       cells (and the IoU) are that object, e.g. a retopologised head on the cut body (retopo_head.py, R1).
   --views front,head-front,... (compose step): ONE sheet at <sheet.jpg>, those rows, then their head close-ups.
   --ears (compose step, with --views): ONE sheet of close-ups round the ears and eyes of every asked view.
+  --face (compose step, with --views): ONE sheet: the asked rows, their head close-ups (side too), then an eye
+      close-up and a mouth close-up of each asked head view (retopo_face.py, R2).
 The cameras are photo_fit's (solved from landmarks.json); the numbers are photo_fit.measure on the
 subdivided rest mesh, the one that prints. Views in BAD_PHOTOS are not in masks.npz: listed, not drawn.
 Trap: the subdivided mesh keeps the cage's vertices first, in order (Blender's Catmull-Clark), so the
@@ -127,7 +129,8 @@ def render(name, breed_id, prefix, show=None):
             scene.render.filepath = f"{prefix}_{view}_target.png"
             bpy.ops.render.render(write_still=True)
             body.hide_render, target.hide_render = False, True
-        out[view] = {"iou": round(seen[view]["iou"], 3), "landmarkMm": None if show else round(seen[view]["landmarkMm"], 1)}
+        out[view] = {"iou": round(seen[view]["iou"], 3), "landmarkMm": None if show else round(seen[view]["landmarkMm"], 1),
+                     "cam": [np.asarray(R).tolist(), float(s), np.asarray(t).tolist()]}   # retopo_face --cams triangulates the photo's eyes through these
     bpy.data.objects.remove(wire)
     with open(prefix + ".json", "w") as f:
         json.dump({"breed": breed_id, "views": out}, f)
@@ -150,7 +153,22 @@ def head_box(marks, shape, names=HEAD_MARKS):
     return x0, y0, x1, y1
 
 
-def compose(breed_id, prefix, sheet, only=None, ears=False):
+def mark_box(marks, shape, centre, half_share, names=HEAD_MARKS):
+    """(x0, y0, x1, y1) a square round the point `centre` ((x, y) photo px), its half side `half_share` of the
+    head's landmark spread (head_box's); None when the view has too few landmarks."""
+    pts = np.array([p for n, p in marks.items() if n.startswith(names)], float)
+    if len(pts) < 3:
+        return None
+    half = half_share * np.ptp(pts, 0).max()
+    x0, y0 = np.clip(np.asarray(centre, float) - half, 0, None).astype(int)
+    x1, y1 = np.minimum(np.asarray(centre, float) + half, (shape[1], shape[0])).astype(int)
+    return x0, y0, x1, y1
+
+
+FACE_CUTS = (("eye", ("eye.L", "eye.R"), 0.13), ("mouth", ("nose", "chin"), 0.3))   # --face: what, its landmarks, half size
+
+
+def compose(breed_id, prefix, sheet, only=None, ears=False, face=False):
     """One row per view: photo | raw target | our dog | (head views) base-mesh wire, all at the photo's solved
     camera and scale; split in two sheets (<sheet>_1.jpg, _2.jpg) to stay readable (1920 px wide), and a
     third (<sheet>_3.jpg) of head close-ups of the head views: the same cells cut to the photo's head.
@@ -172,7 +190,7 @@ def compose(breed_id, prefix, sheet, only=None, ears=False):
         head = np.full((34, 1920, 3), 255, np.uint8)
         cv2.putText(head, label, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 160), 2)
         return np.vstack([head, np.hstack(cells)])
-    rows, close = [], []
+    rows, close, parts = [], [], []
     for view in (only or VIEWS):
         photo = cv2.imread(os.path.join(PHOTOS, breed_id, view + ".png"))
         if photo is None:
@@ -186,7 +204,19 @@ def compose(breed_id, prefix, sheet, only=None, ears=False):
         if ears:
             box = head_box(marks.get(view, {}), photo.shape, EAR_MARKS) if view in got else None
         else:
-            box = head_box(marks.get(view, {}), photo.shape) if view in ("front", "head-front", "head-34") and view in got else None
+            heads = ("front", "head-front", "head-34") + (("side",) if face else ())
+            box = head_box(marks.get(view, {}), photo.shape) if view in heads and view in got else None
+        if face and view in ("head-front", "head-34") and view in got:
+            m = marks.get(view, {})
+            for what, names, half in FACE_CUTS:
+                seen = [m[n] for n in names if n in m]
+                if what == "eye" and seen:
+                    seen = seen[:1]                                # one eye: the first the photo shows
+                if len(seen) == (1 if what == "eye" else 2):
+                    fbox = mark_box(m, photo.shape, np.mean(seen, 0) + (0 if what == "eye" else 0.25 * (seen[1][1] - seen[0][1])) * np.array((0, 1)), half)
+                    sh = np.array(fbox, float) / (photo.shape[1], photo.shape[0], photo.shape[1], photo.shape[0])
+                    cutf = lambda c, sh=sh: c[round(sh[1] * c.shape[0]):round(sh[3] * c.shape[0]), round(sh[0] * c.shape[1]):round(sh[2] * c.shape[1])]
+                    parts.append(row(f"{view} {what} close-up   |  photo | raw target | result | wire", [cutf(c) for c in cells]))
         if box:
             share = np.array(box, float) / (photo.shape[1], photo.shape[0], photo.shape[1], photo.shape[0])
             cut = lambda c: c[round(share[1] * c.shape[0]):round(share[3] * c.shape[0]), round(share[0] * c.shape[1]):round(share[2] * c.shape[1])]
@@ -195,7 +225,7 @@ def compose(breed_id, prefix, sheet, only=None, ears=False):
         cv2.imwrite(sheet, np.vstack(close), [cv2.IMWRITE_JPEG_QUALITY, 85])
         return
     if only:                                                  # one sheet: the asked rows, then their close-ups
-        cv2.imwrite(sheet, np.vstack(rows + close), [cv2.IMWRITE_JPEG_QUALITY, 85])
+        cv2.imwrite(sheet, np.vstack(rows + close + parts), [cv2.IMWRITE_JPEG_QUALITY, 85])
         return
     half = (len(rows) + 1) // 2
     stem = os.path.splitext(sheet)[0]
@@ -207,7 +237,7 @@ def compose(breed_id, prefix, sheet, only=None, ears=False):
 if __name__ == "__main__":
     if "--compose" in sys.argv:
         a = sys.argv[sys.argv.index("--compose") + 1:]
-        compose(a[0], a[1], a[2], a[a.index("--views") + 1].split(",") if "--views" in a else None, "--ears" in a)
+        compose(a[0], a[1], a[2], a[a.index("--views") + 1].split(",") if "--views" in a else None, "--ears" in a, "--face" in a)
     else:
         a = sys.argv[sys.argv.index("--") + 1:]
         render(a[0], a[1], a[2], a[a.index("--show") + 1] if "--show" in a else None)
