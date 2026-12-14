@@ -44,3 +44,16 @@ Traps:
 
 Not built yet: `k9 check` (goldens), `k9 release` (the approval commit, `approvedBy` and `approvedOn`), and
 `K9_PACKAGE_ROOT` in the dev server. START-HERE "k9 package: assumptions and debt" has the rest.
+
+## export:dog
+
+```
+npm run export:dog -- "<Breed>" [--out <folder>] [--replace] [--blend <file>] [--root <folder>]
+```
+
+Exports one dog from `blender/placeholder/dogs.blend` with the K9 panel's own code (Blender headless), to
+`blender/placeholder/k9_out/<id>/` or `--out`, and carries the builder's `breed.json` along. `--replace` also
+packages it as the app's dog: a draft whose triangles changed is deleted and re-packaged; an approved breed is
+refused (saved projects depend on its triangles); `labrador-placeholder` is kept first in `breeds.json`. Try it
+with `--root <scratch>` first. Save the .blend before running: Blender reads the file on disk. Blender's path
+is `K9_BLENDER` or the 5.2 default.
