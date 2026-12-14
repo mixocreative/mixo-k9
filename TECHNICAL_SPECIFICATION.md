@@ -169,7 +169,7 @@ Right-handed glTF coordinates, metres (1 world unit = 1 m). Set `scene.useRightH
 
 ### Pose solver
 
-- Compose semantic controls and FK deltas, then resolve pelvis height and paw contacts from the fitted rest's measurements. Paw contact accounts for paw geometry, not bone origins.
+- Compose semantic controls and FK deltas, then resolve pelvis height and paw contacts from the fitted rest's measurements. Paw contact accounts for paw geometry, not bone origins. Built so far: the lowest vertex goes on the floor, after a tail the pose drove below the rest of the dog is swung up about its root to lie on it (`pose/layTailOnFloor.ts`; a preset's tail turn suits a level tail, and a tail that hangs at rest ended under the dog).
 - Analytic two-bone IK for two-bone limb chains; constrained FABRIK or CCD for longer chains (O-RIG). Preserve bend planes, joint limits and limb lengths.
 - Tail and ear sliders distribute lift, swing and curl along the chain **relative to the fitted rest shape**, so "curl" on an already-curled tail means more curl from that shape, not from straight.
 - Breed-specific corrective morphs or preset overrides fix what generic retargeting cannot. A shared gesture is intent, not identical joint angles.

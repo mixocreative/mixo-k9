@@ -4,6 +4,7 @@ import type { MeshData, SkeletonData } from '../contracts/meshData';
 import { evaluateGeometry, findLowestY } from './evaluateGeometry';
 import { fitJoints, placeViewportBones } from './fit/fitJoints';
 import type { PoseDocument } from './pose/composePose';
+import { findTailLift } from './pose/layTailOnFloor';
 import { poseSkeleton } from './pose/poseSkeleton';
 
 export interface DogState {
@@ -33,16 +34,25 @@ export interface DogState {
  * Paw contact (spec §03, the smallest version): the posed dog is moved straight up or down until its lowest
  * VERTEX is where the rest dog's lowest vertex was, so a sitting dog sits on the floor and a long-legged one
  * does not sink into it. Skin, not bone origins: a lying dog rests on its belly.
+ * A tail the pose drove below the rest of the dog is turned up to lie on that floor first (pose/layTailOnFloor.ts),
+ * or the dog would stand on its tail tip.
  * Fit moves the joints as well as the skin (fit/fitJoints.ts): the pose is solved on the fitted skeleton.
  * Trap: the floor is measured on the same mesh that is shown or exported. Preview and detail each find their
  * own; reusing the preview's lift for the detail mesh leaves the print a fraction of a millimetre off the floor.
  */
 export function resolveDogState(mesh: MeshData, morphWeights: number[], pose: PoseDocument | null): DogState {
   const skeleton = fitJoints(mesh, morphWeights);
-  const solved = poseSkeleton(skeleton, pose);
+  let solved = poseSkeleton(skeleton, pose);
+  let positions = evaluateGeometry(mesh, { morphWeights, skinMatrices: solved.skinMatrices, liftM: 0 });
+  const tailLift = findTailLift(mesh, skeleton, solved.worldMatrices, positions);
+  if (tailLift) {
+    // Debt: the posing tools measure the document alone (pose/editPose.ts), so on such a dog the tail's handles
+    // sit where the tail would have hung. Fold the lift into measurePose when a second tool needs it.
+    solved = poseSkeleton(skeleton, pose, tailLift);
+    positions = evaluateGeometry(mesh, { morphWeights, skinMatrices: solved.skinMatrices, liftM: 0 });
+  }
   const { localRotations, skinMatrices, worldMatrices } = solved;
   const localTranslations = skeleton === mesh.skeleton ? solved.localTranslations : placeViewportBones(mesh.skeleton, solved);
-  const positions = evaluateGeometry(mesh, { morphWeights, skinMatrices, liftM: 0 });
   const liftM = findLowestY(mesh.positions) - findLowestY(positions);
   for (let at = 1; at < positions.length; at += 3) positions[at] += liftM;
   return { morphWeights, skeleton, localRotations, localTranslations, worldMatrices, skinMatrices, liftM, positions };

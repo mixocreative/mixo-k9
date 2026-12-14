@@ -13,6 +13,7 @@ import { listFitControls, resolveMorphWeights } from '../../src/engine/fit/apply
 import { runExportPipeline } from '../../src/engine/export/runExportPipeline';
 import { validateGeometry } from '../../src/engine/export/validateGeometry';
 import { boundsTolMm, DEFAULT_TARGET_HEIGHT_MM, GOLDEN_DRIFT_TOL_M } from '../../src/engine/limits';
+import { findOwnSkin } from '../../src/engine/parts/cutOwnSkin';
 import type { PoseDocument } from '../../src/engine/pose/composePose';
 import { multiplyMatrices, writeTrsMatrix } from '../../src/engine/math3d';
 import { resolveDogState } from '../../src/engine/resolveDogState';
@@ -114,6 +115,12 @@ describe.each(breeds)('%s', (id, entry) => {
     expect(report.signedVolume).toBeGreaterThan(0);
     // Paws (or whatever is lowest) on the floor the rest dog stood on.
     expect(report.bounds.min[1]).toBeCloseTo(Math.min(...mesh.positions.filter((_, i) => i % 3 === 1)), 5);
+    // And on its body: a tail that hangs at rest is laid on the floor, not stood on (pose/layTailOnFloor.ts).
+    // Before that a sitting German Shepherd was 16 % of its height in the air, on its tail tip.
+    const tailBones = mesh.skeleton.names.flatMap((name, joint) => (name.startsWith('tail.') ? [joint] : []));
+    const isTail = findOwnSkin(mesh, tailBones);
+    const bodyLowest = Math.min(...Array.from(isTail, (own, vertex) => (own ? Infinity : state.positions[vertex * 3 + 1])));
+    expect((bodyLowest - report.bounds.min[1]) / (report.bounds.max[1] - report.bounds.min[1])).toBeLessThan(0.01);
   });
 
   // The coat patterns and coats this breed is offered (DECISIONS D-COLOUR-1): each is data alone, so this row is

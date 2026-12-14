@@ -98,7 +98,7 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | Folder | Holds | Read first |
 | --- | --- | --- |
 | `src/engine/` | pure code, no React, no Babylon: `resolveDogState.ts` (fit + pose → vertices, the one path preview and export share), `evaluateGeometry.ts` (morphs, skinning), `math3d.ts` | `resolveDogState.ts`, then `limits.ts` (every tolerance and limit) |
-| `src/engine/pose/` | `composePose` (pose document → bone turns), `solveSkeleton` (turns → joint matrices), `rigControls` (the four sliders) | `solveSkeleton.ts` (the frame a turn is written in) |
+| `src/engine/pose/` | `composePose` (pose document → bone turns), `solveSkeleton` (turns → joint matrices), `rigControls` (the four sliders), `layTailOnFloor` (the one thing the floor changes in a pose) | `solveSkeleton.ts` (the frame a turn is written in) |
 | `src/engine/fit/` | `applyFit` (slider list from shape keys, values → morph weights), `fitJoints` (the rest joints moved with the fitted skin, D-FIT-JOINTS; and where the viewport's bones go for it), `measureShoulderHeight` | `applyFit.ts` |
 | `src/engine/colour/` | the coat, per vertex: `composeCoat` (base and belly → pattern → paint → features; the one function screen and file both call), `stencil` (patterns from catalogue data), `paintLayer` (the paint, its saved form, its move to a new model), `brush`, `castRay`, `pointGrid`, `photoProjection` (the owner's photo: where it sits, a colour from it, the paint it gives the vertices the camera sees) | `composeCoat.ts` |
 | `src/engine/parts/` | the swapped ear and tail parts (D-PARTS-2): `fitPart` (a part onto a breed, and its pose), `cutOwnSkin` (the breed's own ear or tail off its skin), `joinParts` (both, for one dog) | `joinParts.ts` |
@@ -315,7 +315,9 @@ The first wiring of Gate B. Each is a choice to confirm or change, or a piece no
    Presets are bone turns, not the spec's portable intent (contacts, IK): a short-legged breed sits with the
    Labrador's angles.
 4. **Paw contact is one number**: the posed dog is moved up or down until its lowest vertex is on the floor
-   (`resolveDogState.ts`). No IK, no per-paw contact, no pelvis solve.
+   (`resolveDogState.ts`). No IK, no per-paw contact, no pelvis solve. One exception: a tail the pose drove
+   under the rest of the dog is first swung up to lie on that floor (`pose/layTailOnFloor.ts`), or a breed
+   whose tail hangs at rest sat on its tail tip. The posing handles do not know of that swing yet.
 5. **Fit moves the joints by measurement, not by authored offsets** (D-FIT-JOINTS, `fit/fitJoints.ts`).
    Packages carry no per-morph joint offsets, so each joint goes with the skin its bone shares with its
    parent's, and inverse binds are recomputed from that in every resolved state. A long-legged dog bends at
