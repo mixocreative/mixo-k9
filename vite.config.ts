@@ -35,11 +35,15 @@ function serveBreeds(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   // The GitHub Pages subpath (spec §01 Deployment). Trap: every asset URL is relative to this; a root-absolute
   // path like /wordmark.svg works on the dev server and 404s once deployed.
   base: BASE,
   plugins: [react(), serveBreeds()],
+  // The catalogue the app bundles (src/catalogue/shippedCatalogue.ts). K9_CATALOGUE_ROOT swaps in a test catalogue
+  // (base v2's parts: `.tmp/dogbuild/v2/catalogue`, written by blender/base_v2/export_parts_v2.py, a whole
+  // catalogue with its own index.json) on the dev server and in tests only: a build always bundles catalogue/.
+  resolve: { alias: { '@k9-catalogue': path.resolve((command === 'serve' && process.env.K9_CATALOGUE_ROOT) || 'catalogue') } },
   // The export worker imports modules (the engine, the GLB reader), so it is built as an ES module worker.
   worker: { format: 'es' },
   test: {
@@ -48,4 +52,4 @@ export default defineConfig({
     include: process.env.npm_lifecycle_event === 'test:slow' ? ['tests/slow/**/*.slow.ts'] : ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     exclude: ['**/node_modules/**', 'tests/guards/*.bad/**'],
   },
-});
+}));

@@ -24,7 +24,9 @@ const readGlb = (file: string) => {
   const bytes = readFileSync(file);
   return readBreedMesh(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
 };
-const catalogue = loadCatalogue(readJson('catalogue/index.json').items as IndexEntry[], (path) => readJson(`catalogue/${path}`));
+// K9_CATALOGUE_ROOT: a test catalogue in place of catalogue/ (base v2's parts: `.tmp/dogbuild/v2/catalogue`).
+const CATALOGUE = process.env.K9_CATALOGUE_ROOT ?? 'catalogue';
+const catalogue = loadCatalogue(readJson(`${CATALOGUE}/index.json`).items as IndexEntry[], (path) => readJson(`${CATALOGUE}/${path}`));
 // K9_BREEDS_ROOT: a test package outside the shipped catalogue (base v2: `.tmp/dogbuild/v2/breeds`).
 const ROOT = process.env.K9_BREEDS_ROOT ?? 'breeds';
 const breeds = Object.entries(readJson(`${ROOT}/breeds.json`) as Record<string, { live: string }>);

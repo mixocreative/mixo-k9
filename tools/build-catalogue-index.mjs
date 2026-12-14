@@ -2,6 +2,7 @@
 // Builds catalogue/index.json from the catalogue folders (spec §01 rule 2: indexes are generated, never
 // hand-edited, so two additions never conflict). Usage: npm run gen:catalogue (also runs before dev, build, test).
 // The index is not committed (.gitignore). An item is catalogue/<kind folder>/<id>/<version>.json.
+// `node tools/build-catalogue-index.mjs <root>` indexes another catalogue root (a test one, K9_CATALOGUE_ROOT).
 import { readdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -30,10 +31,11 @@ export function listCataloguePaths(root = 'catalogue') {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const root = process.argv[2] ?? 'catalogue';
   const index = {
     generated: 'GENERATED FILE: do not edit. Source: the folders of catalogue/. Regenerate: npm run gen:catalogue',
-    items: indexFromPaths(listCataloguePaths()),
+    items: indexFromPaths(listCataloguePaths(root)),
   };
-  writeFileSync('catalogue/index.json', `${JSON.stringify(index, null, 2)}\n`);
-  console.log(`catalogue/index.json: ${index.items.length} item(s)`);
+  writeFileSync(`${root}/index.json`, `${JSON.stringify(index, null, 2)}\n`);
+  console.log(`${root}/index.json: ${index.items.length} item(s)`);
 }

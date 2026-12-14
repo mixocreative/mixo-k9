@@ -7,6 +7,10 @@
 - **Change an item's meaning:** a new version file beside the old one. Released versions are never deleted and
   ids are never reused or renamed. To hide an item, set `"retired": true`.
 - **`index.json` is generated and not committed** (`npm run gen:catalogue`, run before dev, build and test).
+- **A test catalogue can stand in for this folder** on the dev server and in tests (never in a build):
+  `K9_CATALOGUE_ROOT=<folder>` (vite.config.ts, `tests/unit/breed-evaluation.test.ts`), a whole catalogue with its
+  own `index.json` (`node tools/build-catalogue-index.mjs <folder>`). Base v2's parts are tried that way
+  (`.tmp/dogbuild/v2/catalogue`, `blender/base_v2/export_parts_v2.py`) before any of them comes here.
   Never hand-edit it.
 - An item says what it `needs` (bones, capabilities, regions); a breed without them does not list it.
 - Code never names an item: the `catalogue-ids` guard fails on an id in `src/`.
