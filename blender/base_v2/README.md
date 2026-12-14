@@ -40,19 +40,39 @@ upper neck is thickened into the skull base (`NECK_FILL`).
 - **Eyes.** A 2x3-face hole per eye, four ten-slot lid rings (outer, supporting loop, margin, inner lid), a
   socket wall behind the ball and a 3x2 back cap; a 24-quad eyeball shell in it (`eyeball.iris.*` for paint).
   Each lid's rings lie in a plane through the eye's corner line, and both lid bones pivot on that line,
-  7.7 mm ahead of the ball's centre: a blink turns each lid rigidly until the margins meet (gap 0.025 mm,
+  7.7 mm ahead of the ball's centre: a blink turns each lid rigidly until the margins meet (gap 0.023 mm,
   no crossings), and an eye turned 20 deg never meets a lid. The inner lid is tucked 4 deg past the margin.
+  Quality pass (2026-12-15): the opening is a wider almond (58 x 34 deg on the ball, was 50 x 30), the cornea
+  sits level with the skin (`EYE_PROUD` 0, was 1 mm: the lids stood up as a button), the outer lid ring is
+  thicker, the socket wall stands 3.5 mm off the ball (2.5 put the subdivided inner-lid corners 0.3 mm off a
+  turned ball), and `cage_v2.brow()` pushes a brow ridge out over each eye.
 - **Mouth.** The band under the lip is opened from mouth corner to mouth corner; the lower lip sits 4 mm inside
-  and 2.5 mm under the upper; three cavity rings and a back strip close it. The jaw takes the vertices joined
-  to the lower lip without crossing the upper (`jaw_side`), easing to 0 at the corners over five slots.
-- **Nose pad** with two nostrils on the nose grid; a **tongue** shell of five 8-vertex rings on tongue.01-.04.
+  and 4 mm under the upper; three cavity rings and a back strip close it. The jaw takes the vertices joined
+  to the lower lip without crossing the upper (`jaw_side`), weighted by ONE field for lip and skin alike
+  (`face_rig_v2.jaw_reach`: the distance ahead of a line from the mouth corner down and back to the hinge,
+  eased over 20 mm), so the corner stretches instead of shearing; the mandible's underside is a U
+  (`cage_v2.JAW_U`, `JAW_DEPTH` deepest just ahead of the corners) instead of a flat slab.
+- **Nose pad** with two nostrils on the nose grid; a **tongue** shell of five 8-vertex rings on tongue.01-.04,
+  4 mm under the lip line (`TONGUE_DROP`), its weights blended between neighbouring bones so the app's
+  `fitJoints` finds shared skin and moves its joints with the muzzle key (rigid weights left the tongue's
+  bones behind and the tip came out through the chin of a short muzzle).
+- **Muzzle length** (`cage_v2.muzzle_shape`): the long end stretches the muzzle ahead of the stop; the short end
+  pulls it in on an exponential (slope 1 at the stop, so no crease), broadens and pads it (Frenchie-style
+  jowls), domes the front round the nose and lifts the nose roll. The short key is fitted on its own
+  (`fit_surface(target=...)`); the long one stays the moved basis (fitted on its own it crossed: 84).
 - **Keys:** `fit.flews.min/.max` (tucked / hanging flews and jowls, 0 at the mouth corner) and six expression
   keys `expr.*` (brow raise, worried, snarl, smile, cheek puff, nostril flare), head only.
 - **Weights by tag** over bone heat, then mirrored and cut to 4 influences without splitting a .L/.R tie.
 
 Gates (all on the sheet's page 1, numbers from the summary): blink gap <= 0.1 mm with 0 crossings; eye +-20
 deg 0 hits; mouth open 25 deg with the tongue out at rest, muzzle min, muzzle max and full flews, 0 crossings,
-shells closed; expression keys head-only.
+shells closed, and no tongue vertex outside the skin (`tongueOutsideSkin`, 0 in all four); expression keys
+head-only. Close-ups for the eye are rendered by `compare_shots.py` (fixed cameras on the face and parts, for
+before/after sheets).
+
+Known (quality pass): the short muzzle still shows a soft step where the cheek (76 mm) meets the muzzle
+(~65 mm) at ring 23/24, and its open mouth folds the palate into a crease; the next cut is a wider
+`SHORT_BROAD` near the stop once the eye ring can move with it.
 
 ## Step 2: the ear and tail parts
 

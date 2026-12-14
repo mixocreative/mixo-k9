@@ -152,13 +152,15 @@ def bare_part_chains(body, rig):
         src.remove(range(len(body.data.vertices)))
 
 
-def fit_surface(body, rounds=4):
+def fit_surface(body, rounds=4, target=None):
     """Move the cage so the subdivided surface passes through where the cage was put (ported from the old
     master). Trap: unbounded, this folds the cage where rings sit close; no vertex leaves its place by more
-    than FIT_REACH of its shortest edge."""
+    than FIT_REACH of its shortest edge. With `target` (designed points, before any key is on), returns the
+    cage fitted to them and leaves the mesh as it was: a shape key's own fit (see add_fit_keys)."""
     mesh = body.data
     n = len(mesh.vertices)
-    target = coords(mesh).copy()
+    keep = coords(mesh).copy() if target is not None else None
+    target = coords(mesh).copy() if target is None else np.asarray(target, float)
     co = target.copy()
     edges = np.array([e.vertices[:] for e in mesh.edges])
     length = np.linalg.norm(target[edges[:, 0]] - target[edges[:, 1]], axis=1)
@@ -173,8 +175,9 @@ def fit_surface(body, rounds=4):
         far = np.linalg.norm(move, axis=1)
         co = target + move * np.minimum(1, FIT_REACH * shortest / np.maximum(far, 1e-9))[:, None]
     co = 0.5 * (co + mirror_of(co, target))                  # exact symmetry, whatever rounding the fit had
-    mesh.vertices.foreach_set("co", co.ravel())
+    mesh.vertices.foreach_set("co", (co if keep is None else keep).ravel())
     mesh.update()
+    return co
 
 
 def mirror_of(co, reference):
@@ -200,7 +203,7 @@ def fit_rig(rig, cage):
     joints["eyelid.upper.L"] = (pivot, pivot + (n * np.cos(tilt) + b * np.sin(tilt)) * 25)   # along its margin plane
     joints["eyelid.lower.L"] = (pivot, pivot + (n * np.cos(tilt) - b * np.sin(tilt)) * 25)
     lip = lambda y: float(anatomy.lip_z(y / MM)) * MM
-    floor = [np.array((0, y, lip(y) - 7.0)) for y, _, _ in fv.TONGUE]
+    floor = [np.array((0, y, lip(y) - fv.TONGUE_DROP)) for y, _, _ in fv.TONGUE]
     for k in range(4):
         joints[f"tongue.0{k + 1}"] = (floor[k], floor[k + 1])
     roll = {lid: np.cross(a, joints[lid][1] - pivot) for lid in ("eyelid.upper.L", "eyelid.lower.L")}
@@ -244,13 +247,17 @@ def add_fit_keys(body, rig, cage):
     for v in cage["groups"]["loops.nose-roll"]:
         roll[v] = 1.0
     ears = ear_weight(co, cage)
+    # The short muzzle key is fitted on its own, from the DESIGNED points: the basis cage's fit offsets,
+    # squeezed with it to a third of their spacing, would stand out as ridges round a short muzzle.
+    # The long key stays the basis cage moved (fitted on its own it crossed itself at the nose: 84 pairs).
+    muzzle = {-1.0: fit_surface(body, target=cv.muzzle_shape(cage["co"], -1.0, roll)), 1.0: cv.muzzle_shape(co, 1.0, roll)}
     names = [b.name for b in rig.data.bones]
     heads = np.array([rig.data.bones[n].head_local for n in names])
     ear_bones = np.array([n.startswith("ear.") for n in names], float)
     metres = lambda fn: (lambda p, k: fn(p / MM, k) * MM)
     rules = {"build": (lambda p, k: thicken(k) if p is co else p, -8.0, 14.0),
              "ear-set": (lambda p, k: p + np.outer(ears if p is co else ear_bones, (0, 0, k)), -ph.EAR_SET_M * MM, ph.EAR_SET_M * MM),
-             "muzzle-length": (lambda p, k: cv.muzzle_shape(p, k, roll if p is co else None), -1.0, 1.0)}
+             "muzzle-length": (lambda p, k: muzzle[k] if p is co else cv.muzzle_shape(p, k), -1.0, 1.0)}
     for control, (fn, lo, hi) in ph.FIT_MORPHS.items():
         rules.setdefault(control, (metres(fn), lo, hi))
     lip = lambda y: float(anatomy.lip_z(y / MM)) * MM
@@ -325,9 +332,10 @@ def face_gates(body, rig, slots):
             break
     gap = fr.blink_gap(body, rig, slots)
     states = [None, "fit.muzzle-length.min", "fit.muzzle-length.max", "fit.flews.max"]
-    mouth, closed = fr.mouth_open_gate(body, rig, cv.PIECES, states)
+    mouth, closed, tongue = fr.mouth_open_gate(body, rig, cv.PIECES, states)
     return {"blinkGapMm": round(gap, 3), "blinkCrossings": blink_hits, 
             "eyeTurnHits": fr.eye_turn_hits(body, rig, cv.PIECES), "mouthOpenCrossings": mouth, "mouthOpenClosed": closed,
+            "tongueOutsideSkin": tongue,
             "jawOpenDeg": fr.JAW_OPEN_DEG, "blinkDeg": [round(d, 2) for d in fr.BLINK_DEG], "lidMarginSpreadDeg": round(spread, 2)}
 
 
@@ -469,10 +477,8 @@ def render_face(body, folder):
         if obj.type == "MESH":
             obj.hide_render = obj is not body
     for state, (key, posed, views) in FACE_STATES.items():
-        for kb in body.data.shape_keys.key_blocks[1:]:
-            kb.value = 1.0 if kb.name == key else 0.0
         turns = {"open": fr.mouth_open_turns(), "blink": {**fr.blink_turns("L"), **fr.blink_turns("R")}}.get(posed, {})
-        fr.pose(rig, turns)
+        rest = fr.set_state(body, rig, key, turns)       # joints fitted to the key, as the app poses a fitted dog
         for view in views:
             at, look, scale = FACE_VIEWS[view]
             cam.location = at
@@ -480,7 +486,7 @@ def render_face(body, folder):
             cam.data.ortho_scale = scale
             scene.render.filepath = os.path.join(folder, f"{state}_{view}_smooth.png")
             bpy.ops.render.render(write_still=True)
-    fr.pose(rig, {})
+        fr.reset_state(body, rig, rest)
 
 
 BLINK_GAP_MM = 0.1   # plan "Gates": the closed lids' margins within this after subdivision
@@ -495,6 +501,7 @@ def face_problems(checks):
         if checks[name]:
             out.append(f"{name} {checks[name]}")
     out += [f"mouth open at {k}: {v} crossings" for k, v in checks["mouthOpenCrossings"].items() if v]
+    out += [f"mouth open at {k}: {v} tongue vertices outside the skin" for k, v in checks["tongueOutsideSkin"].items() if v]
     if not checks["mouthOpenClosed"]:
         out.append("mouth open: a shell is not closed")
     out += [f"expression {n} moves outside the head" for n in checks["expressionKeysOutsideHead"]]

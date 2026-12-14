@@ -29,18 +29,22 @@ import math
 import numpy as np
 
 EYE_R = 11.0                      # mm, the eyeball's radius (anatomy.EYE_R)
-EYE_PROUD = 1.0                   # mm the cornea stands out past the skin point anatomy.EYE
-EYE_THETA = (math.radians(50), math.radians(30))   # the opening's half size on the ball: along the corners, across
+EYE_PROUD = 0.0                   # mm the cornea stands out past the skin point (1.0 stood the lids up as a button, quality pass)
+EYE_THETA = (math.radians(58), math.radians(34))   # the opening's half size on the ball: along the corners, across (50, 30 read as a slit)
 GAZE = np.array((0.25, -0.4, 0.05))  # the left eye looks out and forward; added to the skin's normal (half its weight)
 EYE_SLOTS = 10
 # (radius over the ball, share of the opening's angle) per ring, outermost first; the socket wall is at an angle.
-LID_RINGS = [(2.4, 1.32), (1.5, 1.10), (1.0, 1.0), (0.6, 1.0)]
+LID_RINGS = [(2.2, 1.6), (1.4, 1.16), (1.0, 1.0), (0.6, 1.0)]
 # The inner lid's plane sits this far INSIDE the margin's (toward the gaze), nearer the ball. Rolled the other
 # way (past the margin) the two inner lids passed through each other once the margins met (1b: 1,144).
 INNER_TUCK = math.radians(-4)
 SOCKET_THETA = math.radians(100)  # the socket wall: just behind the ball's equator
+SOCKET_OVER = 3.5                 # mm the wall stands off the ball. 2.5 with the wider opening put the inner lid's subdivided corners 0.3 mm off the turned ball (8 hits, quality pass)
 LIP_GAP = (4.0, 2.5)              # mm the lower lip sits inside and under the upper at rest
 TONGUE = [(-410, 15, 3.5), (-445, 16, 3.5), (-480, 15, 3.0), (-515, 13, 2.5), (-548, 9, 2.0)]   # y, half width, half thickness
+# mm the tongue's middle (and its bones) lie under the lip line. 7 put its middle ON the cavity floor (lip - 7), half
+# of it in the jaw, so a little curl took it out through the jaw's skin (quality pass); 5 lays it on the floor.
+TONGUE_DROP = 4.0
 
 
 def unit(v):
@@ -114,7 +118,7 @@ def add_eye(cg, faces, frame, side):
         beta = margin_beta - INNER_TUCK if k == 3 else None
         ring, _ = cg.grow(ring, lens_ring(frame, EYE_R + over, EYE_THETA[1] * scale, beta), "face")
         rings.append(ring)
-    wall, _ = cg.grow(ring, lid_ring(frame, EYE_R + 2.5, 0.0, SOCKET_THETA), "face")
+    wall, _ = cg.grow(ring, lid_ring(frame, EYE_R + SOCKET_OVER, 0.0, SOCKET_THETA), "face")
     grid, _ = cg.cap_grid(wall, 3, 2, "face", corner=0, bulge=-n * EYE_R * 0.7)
     s = "L" if side > 0 else "R"
     upper, lower = range(1, EYE_SLOTS // 2), range(EYE_SLOTS // 2 + 1, EYE_SLOTS)
@@ -176,7 +180,7 @@ def add_mouth(cg, V, F, grid, grid_faces, first_k, lip_j, n, lip_z):
     ring = upper + lower[::-1]
     corner_y = cg.at(upper[0])[1]
     rings = []
-    for t, up, down, narrow in ((0.12, 2.0, -1.5, 0.93), (0.45, 8.0, -5.0, 0.8), (0.85, 9.0, -6.0, 0.6)):
+    for t, up, down, narrow in ((0.12, 2.0, -4.0, 0.93), (0.45, 8.0, -5.0, 0.8), (0.85, 9.0, -6.0, 0.6)):
         pts = []
         for i, x in enumerate(ring):
             p = cg.at(x)
@@ -230,7 +234,7 @@ def add_tongue(cg, lip_z, S):
     phi = np.arange(8) * 2 * np.pi / 8
     rings = []
     for k, (y, w, t) in enumerate(TONGUE):
-        z = lip_z(y) - 7.0
+        z = lip_z(y) - TONGUE_DROP
         pts = np.column_stack([w * S(np.sin(phi), 2.6), np.full(8, y), z + t * S(np.cos(phi), 2.6)])
         if rings:
             ring, _ = cg.grow(rings[-1], pts, "tongue")

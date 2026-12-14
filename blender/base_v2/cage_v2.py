@@ -73,13 +73,20 @@ RUMP_DOME = (0, 52, -8)
 # and how much lower the throat sits, per neck station.
 # The lower jaw made deeper under the lip line (m lower bottom, per head station): the Labrador table's muzzle
 # bottom is 1-3 cm under the lip, too thin a jaw to open (1b first try: a paper jaw).
-JAW_DEPTH = {22: .004, 23: .008, 24: .012, 25: .014, 26: .014, 27: .014, 28: .013, 29: .010}
+# Deepest just ahead of the mouth corners, where a mandible is deepest (quality pass: 12-14 mm left the jaw a
+# thin plate there once the mouth opened).
+JAW_DEPTH = {22: .005, 23: .010, 24: .015, 25: .016, 26: .016, 27: .015, 28: .013, 29: .010}
+JAW_U = ((1.0, 0.5), (0.66, 0.9), (0.0, 1.0))   # jaw_point: lines LIP_J + 2 .. N / 2
 NECK_FILL = {14: (1.04, .000), 15: (1.08, .004), 16: (1.12, .008), 17: (1.14, .012), 18: (1.10, .010), 19: (1.04, .004)}
 FLANK_RELAX = 3        # rounds of evening the trunk's faces round each leg's rim (owner's 1a note: big faces at shoulder and hip)
 EYE_FACES = ((22, 23), (2, 3, 4))   # the eye hole: faces between stations 22..24 and lines 2..5 (2 x 3, a 10-vertex rim)
 # Where the cornea meets the skin (mm). Lower and further out than anatomy.EYE (41, -452, 697), which sat on the
 # top of this head, so the eye looked at the sky through a slit (1b first try).
 EYE_MM = (45.0, -454.0, 680.0)
+# The brow ridge (brow()): its centre (mm, left), how far it stands out (mm) and its spread (sigma, mm), and the
+# way it pushes (out, a little forward, up).
+BROW = ((46.0, -444.0, 714.0), 5.0, 11.0)
+BROW_DIR = np.array((0.75, -0.25, 0.6)) / np.linalg.norm((0.75, -0.25, 0.6))
 # Leg ring heights, top down (the first is the tilted rim on the trunk); two rings at elbow and wrist, stifle and hock.
 FRONT_Z = [.296, .262, .222, .175, .132, .108, .080, .058]
 HIND_Z = [.330, .296, .262, .222, .178, .140, .112, .084, .060]
@@ -170,10 +177,35 @@ def trunk_points():
                     p[:] = (p[0] + .002, p[1], lip(p[1]) + .005)
                 elif j == FLEWS_J[0]:
                     p[:] = (p[0] + .001, p[1], lip(p[1]) + .012)
+                elif j > LIP_J + 1 and k < len(rows) - 1:   # the last ring is the nose grid's rim: its bottom is the front lip
+                    p[:] = jaw_point(P[k, LIP_J], rows[k]["zb"], j)
                 elif j > LIP_J:
                     p[0] *= .84
             P[k, N - j] = p * [-1, 1, 1]
-    return P * MM
+    return brow(P * MM)
+
+
+def brow(P):
+    """The brow ridge over each eye (mm in, mm out): the skin above and behind the eye pushed out and up by a
+    Gaussian, so the eye sits under a ledge in its orbit. Why: on a smooth skull the lids were a button stuck
+    on a flat cheek (quality pass). Symmetric: the right side's x is the left's mirror."""
+    centre, (out, sigma) = np.asarray(BROW[0], float), BROW[1:]
+    d = np.linalg.norm(np.abs(P) * [1, 1, 1] - centre, axis=-1)
+    move = out * np.exp(-0.5 * (d / sigma) ** 2)[..., None] * BROW_DIR
+    move[..., 0] *= np.sign(P[..., 0])
+    return P + move
+
+
+def jaw_point(lip, zb, j):
+    """Line j (LIP_J + 2 .. N / 2) of a muzzle ring, metres: the lower jaw as a U under the lower lip (where
+    face_v2.add_mouth puts it, LIP_GAP inside and under the upper lip `lip`): straight down from the lip,
+    then rounded under to the bottom line at zb (JAW_U: (share of the lip's x, share of the depth) per line).
+    Why: the table's ring ran flat from the lip's side to the midline, so the open jaw read as a slab with a
+    flat floor and plate-thin sides (quality pass). Trap: a line tucked inside the lip's x (a round U from
+    the lip down) let the lip's inner roll cross the jaw's skin under it once the mouth opened (38 crossings)."""
+    x9, z9 = lip[0] - face_v2.LIP_GAP[0] / MM, lip[2] - face_v2.LIP_GAP[1] / MM
+    sx, sz = JAW_U[j - LIP_J - 2]
+    return np.array([x9 * sx, lip[1], z9 - (z9 - zb) * sz])
 
 
 def leg_ring(table, z, lean_x=0.0, lean_y=None, square=1.0):
@@ -476,27 +508,56 @@ def compact(cg, sockets, cap_verts, cap_faces):
 # The muzzle shapes: short and long are the two ends of ONE key on the same head (fit.muzzle-length.min/.max),
 # never two meshes, so paint, keys and topologyRevision stay the same for every breed.
 # ----------------------------------------------------------------------------------------
-STOP_Y = -455.0        # mm: the stop; nothing behind it moves
-MUZZLE_SHORT, MUZZLE_LONG = 0.35, 1.55   # the muzzle's length ahead of the stop, as a share of the Labrador's
+STOP_Y = -462.0        # mm: the stop, just ahead of the eye holes (ring 24 at -468 is their front rim)
+STOP_EASE = 20.0       # mm: the short muzzle's broadening eases in from this far behind the stop; nothing further back moves
+MUZZLE_LONG = 1.55     # the long muzzle's length ahead of the stop, as a share of the Labrador's (the short one: SHORT_MAP)
+MUZZLE_REACH = 125.0   # mm from the stop to the nose's front: `tip` is 0 at the stop and 1 there, whatever points are passed
+MUZZLE_MID_Z = 637.0   # the muzzle's middle line (MUZZLE_MID_Z of the old fits)
+# The short muzzle's padding (quality pass; the first short muzzle was the long one squeezed into 44 mm, a box
+# framed by a hard ridge where the stop's ring met the squeezed rings):
+SHORT_BROAD = (0.06, 0.19)   # width x (1 + a + b * tip): never wider than the eye's ring behind it (wider, it read as a waist round the stop), broad at the nose
+SHORT_JOWL = 0.08            # and x (1 + this) more under the muzzle's middle line: padded jowls into the cheeks
+SHORT_FILL_MM = 9.0          # the muzzle's top lifted toward the brow at the stop, fading by mid muzzle
+SHORT_DOME_MM = 7.0          # the front's edges drawn back by this x (r / 55 mm)^2 at the nose: a rounded, padded front
+# The short muzzle's length ahead of the stop: L (1 - exp(-ahead / tau)) mm. Its slope is ~1 at the stop, so the
+# face runs into the muzzle with no kink, and the rings stay evenly spaced (a straight 0.35 x squeeze packed
+# the stop ring and the two nose-roll rings into 8 mm, and their subdivided surface folded into a ridge
+# round the muzzle, quality pass). 125 mm of Labrador muzzle become 48 (0.38 of it).
+SHORT_MAP = (55.0, 60.0)
 
 
 def muzzle_shape(co, k, roll=None):
     """Points (n,3) mm with the muzzle at k: -1 short (Pug, Bulldog), 0 as built (Labrador), +1 long (Borzoi).
-    Short: the muzzle pulled back toward the stop and broadened, the nose-roll rows (`roll`, 0..1 per
-    point) lifted into a fold. Long: pulled out and tapered toward the nose.
-    Why a monotone squeeze along y: stations keep their order, so the key cannot fold the head through itself."""
+    Short: the muzzle pulled back toward the stop, broadened to the face's width, its top filled up to the
+    brow, its front domed, the nose-roll rows (`roll`, 0..1 per point) lifted into a fold. Long: pulled out
+    and tapered toward the nose.
+    Why a monotone squeeze along y: stations keep their order, so the key cannot fold the head through itself
+    (the dome's draw-back, at most 1.5 x 1.2^2 x SHORT_DOME_MM / MUZZLE_REACH per mm, stays under SHORT_MAP's
+    slope at the nose, 0.115).
+    Trap: `tip` is measured against MUZZLE_REACH, not the points passed: the same function moves the bone
+    heads (make_base_v2.add_fit_keys), and a tip normalised on them put the bones' muzzle elsewhere."""
     co = np.asarray(co, float)
     out = co.copy()
     ahead = np.maximum(STOP_Y - co[:, 1], 0)                 # mm ahead of the stop
-    share = MUZZLE_SHORT if k < 0 else MUZZLE_LONG
-    f = 1 + abs(k) * (share - 1)
-    out[:, 1] = co[:, 1] - (f - 1) * ahead
-    tip = ahead / max(float(ahead.max()), 1e-9)              # 0 at the stop, 1 at the nose
-    mid_z = 637.0                                            # the muzzle's middle line (MUZZLE_MID_Z of the old fits)
     if k < 0:
-        out[:, 0] *= 1 + abs(k) * 0.12 * ramp(co[:, 1], STOP_Y, STOP_Y - 25)
+        length, tau = SHORT_MAP
+        out[:, 1] = co[:, 1] + ahead - ((1 + k) * ahead - k * length * (1 - np.exp(-ahead / tau)))
+    else:
+        out[:, 1] = co[:, 1] - k * (MUZZLE_LONG - 1) * ahead
+    tip = np.clip(ahead / MUZZLE_REACH, 0, 1)                # 0 at the stop, 1 at the nose
+    mid_z = MUZZLE_MID_Z
+    if k < 0:
+        s = abs(k)
+        near = ramp(co[:, 1], STOP_Y + STOP_EASE, STOP_Y - STOP_EASE)      # eased in round the stop, so its ring widens too (no groove)
+        eye = ramp(np.linalg.norm(np.abs(co) - EYE_MM, axis=1), 12.0, 20.0)   # the lids keep their shape
+        jowl = SHORT_JOWL * np.clip((mid_z + 10 - co[:, 2]) / 40.0, 0, 1)      # the lower muzzle fuller still
+        out[:, 0] *= 1 + s * (SHORT_BROAD[0] + SHORT_BROAD[1] * tip + jowl) * near * eye
+        top = np.clip((co[:, 2] - mid_z) / 45.0, 0, 1)
+        out[:, 2] += s * SHORT_FILL_MM * top * (1 - tip) ** 2 * near * eye
+        r = np.hypot(co[:, 0], (co[:, 2] - mid_z) * 1.1) / 55.0
+        out[:, 1] += s * SHORT_DOME_MM * np.minimum(r, 1.2) ** 2 * tip ** 1.5
         if roll is not None:
-            out[:, 2] += abs(k) * 4.0 * np.asarray(roll, float) * (co[:, 2] > mid_z)
+            out[:, 2] += s * 4.0 * np.asarray(roll, float) * (co[:, 2] > mid_z)
     else:
         taper = 1 - k * 0.15 * tip
         out[:, 0] *= taper
@@ -585,7 +646,8 @@ def selftest():
     assert budget_problems({**counts, "legs": 10_000}), "an over-budget piece must fail"
     for k in (-1, 1):                                         # the muzzle keys keep every station in order
         moved = muzzle_shape(co, k)
-        assert np.allclose(moved[co[:, 1] > STOP_Y + 1], co[co[:, 1] > STOP_Y + 1], atol=1e-9), "behind the stop nothing moves"
+        still = co[:, 1] > STOP_Y + STOP_EASE + 1
+        assert np.allclose(moved[still], co[still], atol=1e-9), "behind the stop nothing moves"
         rows = trunk_points()[:, 0, 1]
         assert np.all(np.diff(muzzle_shape(np.column_stack([np.zeros_like(rows), rows, np.full_like(rows, 700)]), k)[:, 1]) < 0)
     print(json.dumps({"cage_v2": "selftest PASS", "vertices": len(co), "quads": len(faces), **counts}))

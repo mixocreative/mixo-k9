@@ -18,6 +18,7 @@ import math
 
 import bpy
 import numpy as np
+from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 BLINK_DEG = (76.0, 56.0)          # upper, lower lid turn at blink = 1; make_base_v2 sets it from face_v2.lid_pivot()
@@ -25,7 +26,7 @@ BLINK_CLEAR_MM = (0.02, 0.05, 0.08, 0.1, 0.15, 0.2, 0.3)   # clearances tried at
 BLINK_BELOW = 10.0                # the lids meet this many degrees below the gaze: the upper lid does more of the work
 EYE_TURN_DEG = 20.0
 JAW_OPEN_DEG = 25.0
-TONGUE_OUT_DEG = (-8.0, -10.0, -12.0)   # tongue.02-.04 curl down over the lower lip
+TONGUE_OUT_DEG = (-2.0, -3.0, -4.0)   # tongue.02-.04 curl down a little on the floor. -8, -10, -12 took the tip out through the chin (quality pass)
 MAX_INFLUENCES = 4
 SHELLS = ("eyeballs", "tongue")
 
@@ -100,20 +101,26 @@ def skin(body, rig, pieces, lip_mm, hinge_y):
             w[ids] = 0
             w[ids, col[f"eyelid.{lid}.{s}"]] = share
             w[ids, col["head"]] = 1 - share
+    # The tongue: blended between neighbouring bones' middles, so the skin at each joint is shared by the bone
+    # and its parent. Trap: rigid (one bone per vertex) the app's fitJoints finds no shared skin at a tongue
+    # joint and leaves it at the Labrador's place on a short muzzle; the curl then turns the squeezed tongue
+    # about points ahead of it and out through the chin (quality pass).
     tongue = [i for i, p in enumerate(piece) if p == "tongue"]
-    heads = np.array([rig.data.bones[f"tongue.0{k}"].head_local.y for k in range(1, 5)])
+    mids = np.array([(rig.data.bones[f"tongue.0{k}"].head_local.y + rig.data.bones[f"tongue.0{k}"].tail_local.y) / 2 for k in range(1, 5)])
     for i in tongue:
-        k = int(np.clip(np.searchsorted(-heads, -co[i, 1]) - 1, 0, 3))
+        s = np.interp(-co[i, 1], -mids, np.arange(4))
+        k = int(min(s, 2))
         w[i] = 0
-        w[i, col[f"tongue.0{k + 1}"]] = 1.0
+        w[i, col[f"tongue.0{k + 1}"]] = 1 - (s - k)
+        w[i, col[f"tongue.0{k + 2}"]] = s - k
     # The jaw: under the lip line and ahead of the hinge, never the upper lip or palate.
-    ahead = np.clip((hinge_y - 20 - co[:, 1]) / 70, 0, 1) ** 1.5      # eased in from behind the mouth corner
     below = np.clip((np.array([lip_mm(y) for y in co[:, 1]]) - 1.0 - co[:, 2]) / 10.0, 0, 1)
     upper = group(body, "mouth.upper")
     lower = group(body, "mouth.lower")
-    jaw = ahead * below * head_part * jaw_side(body.data, lower, upper, below)
-    for x, share in lower.items():
-        jaw[x] = share
+    reach = jaw_reach(co, upper, hinge_y)
+    jaw = reach * below * head_part * jaw_side(body.data, lower, upper, below)
+    for x in lower:                       # the lower lip and the cavity floor: the same field, wherever they sit
+        jaw[x] = reach[x]
     rest = w.copy()
     rest[:, col["jaw"]] = 0
     rest[:, col["head"]] += 1e-9
@@ -133,6 +140,27 @@ def skin(body, rig, pieces, lip_mm, hinge_y):
     w /= w.sum(axis=1, keepdims=True)
     write_weights(body, bones, w)
     return bones, w
+
+
+JAW_EASE_MM = 20.0       # the jaw's weight rises from 0 to 1 over this distance ahead of the corner line
+JAW_ANGLE = (15.0, 35.0)  # the corner line runs from the mouth corner to this far ahead of the hinge, and below the corner
+
+
+def jaw_reach(co, upper, hinge_y):
+    """0..1 per vertex: how far ahead of the line from the mouth corner down and back to the jaw's angle it
+    lies (side view), eased over JAW_EASE_MM, and 0 behind the hinge. Why one field for the lip AND the skin
+    under it: the lower lip eased over five slots while the skin under it took the jaw fully, so the skin
+    sheared past the lip once the mouth opened (quality pass: 4-38 crossings), and the open jaw hinged like a
+    box lid from the corner. Along this line the cheek stretches from the corner to the jaw's angle as a
+    dog's does."""
+    corner = co[max((v for v in upper if co[v, 0] > 0), key=lambda v: co[v, 1])]
+    angle = np.array((hinge_y - JAW_ANGLE[0], corner[2] - JAW_ANGLE[1]))
+    d = angle - corner[1:]
+    n = np.array((-d[1], d[0])) / np.linalg.norm(d)
+    n = n if n[0] < 0 else -n                                  # pointing ahead (toward -y) of the line
+    dist = (co[:, 1:] - corner[1:]) @ n
+    ease = lambda t: (lambda c: c * c * (3 - 2 * c))(np.clip(t, 0, 1))
+    return ease(dist / JAW_EASE_MM) * ease((hinge_y - co[:, 1]) / 20.0)
 
 
 def jaw_side(mesh, lower, upper, below):
@@ -287,22 +315,99 @@ def is_closed(mesh):
     return all(n == 2 for n in uses.values())
 
 
+def fit_joints(body, rig, key):
+    """Move the rig's rest joints as the app does for a fit key at 1 (src/engine/fit/fitJoints.ts): each joint
+    by the mean move of the skin it shares with its parent bone (weight x parent weight), a root joint by all
+    its skin, a joint sharing none by its parent's move; head and tail move together, so no bone turns.
+    Returns the rest (head, tail) per bone to put back with unfit_joints. Why: a pose on a fitted dog turns
+    about the fitted joints; with the Labrador's, a short muzzle's jaw and tongue turned about points ahead
+    of their own skin (quality pass)."""
+    names = [b.name for b in rig.data.bones]
+    rest = {n: (rig.data.bones[n].head_local.copy(), rig.data.bones[n].tail_local.copy()) for n in names}
+    if not key:
+        return rest
+    kb = body.data.shape_keys.key_blocks
+    delta = np.array([v.co for v in kb[key].data]) - np.array([v.co for v in kb[0].data])
+    w = np.zeros((len(delta), len(names)))
+    index = {body.vertex_groups[n].index: i for i, n in enumerate(names) if n in body.vertex_groups}
+    for v in body.data.vertices:
+        for g in v.groups:
+            if g.group in index:
+                w[v.index, index[g.group]] = g.weight
+    total = w.sum(axis=1, keepdims=True)
+    w = np.divide(w, total, out=np.zeros_like(w), where=total > 0)
+    shift = {}
+    for i, n in enumerate(names):                       # bones come parents first
+        parent = rig.data.bones[n].parent
+        share = w[:, i] * (w[:, names.index(parent.name)] if parent else 1.0)
+        shift[n] = share @ delta / share.sum() if share.sum() > 0 else (shift[parent.name] if parent else np.zeros(3))
+    with_edit(rig, lambda bones: [setattr(bones[n], "head", rest[n][0] + Vector(shift[n])) or setattr(bones[n], "tail", rest[n][1] + Vector(shift[n])) for n in names])
+    return rest
+
+
+def unfit_joints(rig, rest):
+    with_edit(rig, lambda bones: [setattr(bones[n], "head", h) or setattr(bones[n], "tail", t) for n, (h, t) in rest.items()])
+
+
+def with_edit(rig, fn):
+    layer = bpy.context.view_layer
+    active = layer.objects.active
+    layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    fn(rig.data.edit_bones)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    layer.objects.active = active
+
+
+def set_state(body, rig, key, turns):
+    """The dog with one fit key at 1 (or none), its joints fitted to it, posed by `turns`. Returns what
+    reset_state needs."""
+    for kb in body.data.shape_keys.key_blocks[1:]:
+        kb.value = 1.0 if kb.name == key else 0.0
+    rest = fit_joints(body, rig, key)
+    pose(rig, turns)
+    return rest
+
+
+def reset_state(body, rig, rest):
+    pose(rig, {})
+    unfit_joints(rig, rest)
+    for kb in body.data.shape_keys.key_blocks[1:]:
+        kb.value = 0.0
+
+
+def skin_outside(mesh, names, inner=("tongue",)):
+    """Vertices of the `inner` pieces that lie outside the dog's outer skin (the head, trunk and the rest, not
+    the face's lips and cavity): a tongue showing through the jaw or the chin. The cavity is outside the solid
+    too, so a vertex counts only when its NEAREST surface is outer skin and it lies on that skin's outer side."""
+    points = [v.co.copy() for v in mesh.vertices]
+    tris, piece = tris_of(mesh, names)
+    outer = [t for t, p in zip(tris, piece) if p not in SHELLS and p != "face"]
+    tree = BVHTree.FromPolygons(points, outer)
+    near = BVHTree.FromPolygons(points, [t for t, p in zip(tris, piece) if p not in SHELLS])
+    ids = {x for t, p in zip(tris, piece) if p in inner for x in t}
+    count = 0
+    for v in ids:
+        hit = near.find_nearest(points[v])
+        out = tree.find_nearest(points[v])
+        if out[0] is not None and hit[3] is not None and abs(out[3] - hit[3]) < 1e-6 and (points[v] - out[0]).dot(out[1]) > 0:
+            count += 1
+    return count
+
+
 def mouth_open_gate(body, rig, names, keys):
     """{state: crossings} with the mouth open and the tongue out, at rest and at each key in `keys` (a key's
-    name, or None for rest); and whether the opened mesh stays closed."""
-    out, closed = {}, True
-    blocks = body.data.shape_keys.key_blocks
-    pose(rig, mouth_open_turns())
+    name, or None for rest), on joints fitted to that key; whether the opened mesh stays closed; and
+    {state: tongue vertices outside the outer skin}."""
+    out, closed, tongue = {}, True, {}
     for key in keys:
-        for kb in blocks[1:]:
-            kb.value = 1.0 if kb.name == key else 0.0
+        rest = set_state(body, rig, key, mouth_open_turns())
         mesh = evaluated(body)
         out[key or "rest"] = crossings(mesh, names)
+        tongue[key or "rest"] = skin_outside(mesh, names)
         closed &= is_closed(mesh)
-    for kb in blocks[1:]:
-        kb.value = 0.0
-    pose(rig, {})
-    return out, closed
+        reset_state(body, rig, rest)
+    return out, closed, tongue
 
 
 def set_blink(rig, body, below, clear_mm=0.0):
