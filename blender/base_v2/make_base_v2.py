@@ -101,6 +101,57 @@ def cage_object(coll, cage):
     return body
 
 
+def add_regions(body, cage):
+    """The region.* groups the K9 panel exports as _REGION_* attributes (k9_panel.baked_surface), for the app:
+    - region.ear-own.L/.R, region.tail-own: each socket's patch, its ring included, at 1: what a part replaces
+      on a socket base (DECISIONS D-PARTS-3; the app cuts the patch and seats the part on its rim);
+    - region.mark.blaze: the white strip up the top of the muzzle for pattern-blaze, the old master's rule
+      (placeholder/make_labrador_cage.add_marks) in mm, on head and face skin only.
+    Trap: the patch is tagged exactly 1. The subdivision spreads the tag onto the faces round it (0.75, 0.5 ...),
+    and the app keeps only what is still 1 (SOCKET_TAG in src/engine/limits.ts)."""
+    faces = cage["faces"]
+    for socket, name in (("ear.L", "region.ear-own.L"), ("ear.R", "region.ear-own.R"), ("tail", "region.tail-own")):
+        body.vertex_groups.new(name=name).add(sorted({int(x) for f in cage["capFaces"][socket] for x in faces[f]}), 1.0, "REPLACE")
+    mesh = body.data
+    co = coords(mesh)
+    normal = np.empty(len(co) * 3)
+    mesh.vertex_normals.foreach_get("vector", normal)
+    normal = normal.reshape(-1, 3)
+    on_head = np.zeros(len(co), bool)
+    for f, piece in zip(faces, cage["piece"]):
+        if cv.PIECES[piece] in ("head", "face"):
+            on_head[list(f)] = True
+    # Not the eyes, the mouth's inside, the tongue or the nostrils: they face up in places but are not coat.
+    for name, group in cage["groups"].items():
+        if name.startswith(("eye", "lid", "mouth", "tongue", "nostril")):
+            on_head[[int(v) for v in group]] = False
+    eye_y = cage["eyes"]["L"][0][1]
+    blaze = on_head * cv.ramp(np.abs(co[:, 0]), 26.0, 12.0) * cv.ramp(normal[:, 2], 0.0, 0.4) * cv.ramp(co[:, 1], eye_y + 90.0, eye_y + 50.0)
+    group = body.vertex_groups.new(name="region.mark.blaze")
+    for i in np.nonzero(blaze > 0.01)[0]:
+        group.add([int(i)], float(blaze[i]), "REPLACE")
+
+
+def bare_part_chains(body, rig):
+    """The ear and tail chains hold no skin on the base: bone heat gives ear.* and tail.* a share of the skull and
+    rump round the sockets, which is handed to the chain's parent (head, pelvis). A part brings its own chain skin;
+    the app tells a socket base by its chains holding none (DECISIONS D-PARTS-3), and otherwise cuts that share
+    out of the head as if it were the breed's own ear. The groups stay, empty: the export's bones come from the rig."""
+    for bone in rig.data.bones:
+        if not bone.name.startswith(("ear.", "tail.")) or bone.name not in body.vertex_groups:
+            continue
+        up = bone.parent
+        while up.name.startswith(("ear.", "tail.")):
+            up = up.parent
+        src = body.vertex_groups[bone.name]
+        dst = body.vertex_groups.get(up.name) or body.vertex_groups.new(name=up.name)
+        for v in body.data.vertices:
+            moved = sum(g.weight for g in v.groups if g.group == src.index)
+            if moved > 0:
+                dst.add([v.index], moved + sum(g.weight for g in v.groups if g.group == dst.index), "REPLACE")
+        src.remove(range(len(body.data.vertices)))
+
+
 def fit_surface(body, rounds=4):
     """Move the cage so the subdivided surface passes through where the cage was put (ported from the old
     master). Trap: unbounded, this folds the cage where rings sit close; no vertex leaves its place by more
@@ -292,11 +343,13 @@ def build(out):
     rig = k9.dog_rig(coll)
     cage = cv.build_cage()
     body = cage_object(coll, cage)
+    add_regions(body, cage)
     fit_rig(rig, cage)
     lip = lambda y: float(anatomy.lip_z(y / MM)) * MM
     offsets = add_fit_keys(body, rig, cage)
     outside = add_expression_keys(body, cage)
     fr.skin(body, rig, cv.PIECES, lip, rig.data.bones["jaw"].head_local.y)     # parents the body, adds the Armature
+    bare_part_chains(body, rig)
     if [m.type for m in body.modifiers] != ["SUBSURF", "ARMATURE"]:
         raise RuntimeError(f"modifier order {[m.type for m in body.modifiers]}: the Armature must come after the Subdivision")
     face = face_gates(body, rig, cage["lidSlots"])

@@ -81,12 +81,15 @@ keys), packages with `npm run package:breed -- <export>/basev2 --id base-v2 --ro
 (55,040 triangles, preview 13,760), and `tests/unit/breed-evaluation.test.ts` pointed at that root passes
 reading, rest, fit, Printable export (R23), own-part regions and nine of ten patterns.
 
-Fails, and why: the 21 pose rows want ONE raw piece and get four (body, two eyeballs, tongue: shells on purpose,
-D-BASE-2; the rule predates them and must count shells at the switch, step 4); the blaze pattern marks 0 %
-(the base has no `region.mark.blaze` group yet).
-Not done: the parts as separate pieces in the app (D-PARTS-3: `src/engine/parts/joinParts.ts`, `cutOwnSkin.ts`
-still cut the old way), and the browser and phone run (paint, sliders, part swap, export). base-v2 is NOT in
-`breeds/`: that folder is the shipped catalogue.
+Then (2026-12-15, D-PARTS-3): `make_base_v2.add_regions` tags each socket patch, ring included, at 1 as
+`region.ear-own.L/.R` and `region.tail-own` (what a part replaces; the export's subdivision leaves 153 / 81 vertices at
+1 and a 48 / 32-vertex rim) and draws `region.mark.blaze` by the old master's rule; `bare_part_chains` hands the
+skin bone heat gave the ear and tail chains to `head` and `pelvis`, so the app tells a socket base by its chains
+holding none. Re-exported (6.39 MB) and packaged to `.tmp/dogbuild/v2/breeds`: the breed evaluation
+(`K9_BREEDS_ROOT=.tmp/dogbuild/v2/breeds`) passes all 43 rows; the pose rows count the eyeballs and tongue by
+`src/engine/export/allowedShells.ts`. The app side of D-PARTS-3 is in `src/engine/parts/` (README there).
+Not done: the v2 parts are not exported to the catalogue, so a part on the base is still a v1 closed part joined
+by the union; the phone run. base-v2 is NOT in `breeds/`: that folder is the shipped catalogue.
 
 ## Sockets (D-SOCKET-1)
 
