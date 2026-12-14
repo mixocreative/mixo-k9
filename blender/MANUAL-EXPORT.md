@@ -120,7 +120,8 @@ Name the file `detail.glb`. In the options on the right:
 | Data > Skinning | Bone Influences | 4 (the default); Include All Bone Influences off | the app reads four per vertex |
 | Animation | Animation (the section's tick box) | **off** | the file is the resting dog; poses are the app's |
 
-Press Export.
+Press Export. The file is in millimetres (Blender units); leave it so, packaging scales it (Traps, Units).
+The K9 panel calls the exporter with exactly these settings, so both ways give the same file.
 
 ### C4. Put things back
 
@@ -136,6 +137,10 @@ Then section B.
   adding or removing a loop makes a new topology: the fit keys, the own-part tags and every saved
   project's paint are then for another mesh. Rebuild with `blender/make_dog.py -- "<Breed>" --force`.
 - Never remove the Multires modifier with a script's `modifiers.remove()`: the detail stays in the mesh.
-- Units are metres (Scene > Units: Metric, Unit Scale 1.0). The dog faces -Y and stands on Z = 0.
+- Units are millimetres (DECISIONS D-UNITS-1): Scene > Units: Metric, Unit Scale 0.001, Length Millimeters, so
+  1 Blender unit is 1 mm and every dog is at true size (a French Bulldog about 389 units tall). The glTF
+  exporter writes Blender units as they are, so `detail.glb` is in mm; `npm run package:breed` sees a rest height
+  over 10 and scales it by 0.001 (a metre file is taken as it is). Do not change the unit scale or apply a scale
+  to the dog. The dog faces -Y and stands on Z = 0.
 - A dog whose surface is not closed (a hole, an inner face) is refused by Check. Edit Mode > Select >
   Select All by Trait > Non Manifold shows where.

@@ -14,6 +14,7 @@ import { NodeIO } from '@gltf-transform/core';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { BREEDS_BUDGET_MB, FIT_JOINT_TOL_M } from '../../src/engine/limits.ts';
 import { checkCompatibleRevision, type RevisionFacts } from './checkCompatibleRevision.ts';
+import { metresPerUnit, scaleDocumentLengths } from './glbUnits.ts';
 import { hashTopology, type PrimitiveTopology } from './hashTopology.ts';
 
 /** Share of the detail mesh's triangles the preview LOD aims for. A starting guess until Gate A measures a phone. */
@@ -161,7 +162,7 @@ export async function packageBreed(options: PackageOptions): Promise<PackageResu
 
   const detailFile = path.join(inputDir, 'detail.glb');
   if (!existsSync(detailFile)) throw new Error(`${inputDir}: no detail.glb (export the breed from the K9 panel first)`);
-  const glb = await readGlbFacts(detailFile);
+  let glb = await readGlbFacts(detailFile);
   // Staged inside the root so the final rename never crosses drives. Trap: it counts against the budget while
   // it exists, so it is removed on every way out.
   const staging = path.join(root, id, '.staging');
@@ -172,7 +173,18 @@ export async function packageBreed(options: PackageOptions): Promise<PackageResu
       mkdirSync(path.dirname(path.join(staging, file)), { recursive: true });
       copyFileSync(path.join(inputDir, file), path.join(staging, file));
     }
-    const preview = await buildPreview(detailFile, glb, path.join(staging, 'preview.glb'));
+    // A millimetre export (dogs.blend is modelled in mm, D-UNITS-1) is shipped in metres, like every package.
+    // Trap: the topology hash reads indices only, so a mm and a metre export of one dog are the same revision family.
+    const stagedDetail = path.join(staging, 'detail.glb');
+    const factor = metresPerUnit(glb.boundsMax[1] - glb.boundsMin[1]);
+    if (factor !== 1) {
+      const io = new NodeIO();
+      const doc = await io.read(stagedDetail);
+      scaleDocumentLengths(doc, factor);
+      await io.write(stagedDetail, doc);
+      glb = await readGlbFacts(stagedDetail);
+    }
+    const preview = await buildPreview(stagedDetail, glb, path.join(staging, 'preview.glb'));
     const previewTriangles = (await readGlbFacts(path.join(staging, 'preview.glb'))).triangleCount;
 
     // breed.json holds what only a person can say (traits, colours, fit controls, other-language names).

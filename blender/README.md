@@ -35,6 +35,10 @@ dog**, a 1,918-quad mesh with Multires (2 levels) then Armature, exported as its
    `.max` each). Nothing in the file is changed.
 5. Package (`breeds/README.md`), or `npm run export:dog -- "French Bulldog" --replace` for both steps.
 
+**Units: millimetres** (DECISIONS D-UNITS-1). dogs.blend's scene unit scale is 0.001, so 1 Blender unit is
+1 mm and each dog is at true size. A plain glTF export is in mm; `npm run package:breed` detects that
+(rest height over 10) and scales it to metres (`tools/k9/glbUnits.ts`). Every threshold in `make_dog.py` is in mm.
+
 ### Why no Mirror modifier
 
 Each dog is one full, exactly symmetric mesh; edit it with X-mirror and Topology Mirror on (saved on in

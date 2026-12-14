@@ -11,8 +11,9 @@ import { packageBreed } from '../../tools/k9/package';
 const sha256 = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 
-/** Writes <dir>/detail.glb: a bumpy square sheet of `cells` x `cells` quads, 0.4 m wide, two joints, one shape key. */
-async function writeSheetGlb(dir: string, cells: number): Promise<void> {
+/** Writes <dir>/detail.glb: a bumpy square sheet of `cells` x `cells` quads, 0.4 m wide, two joints, one shape key;
+ * every length times `unit` (1000: the millimetre file a plain Blender export of dogs.blend gives, D-UNITS-1). */
+async function writeSheetGlb(dir: string, cells: number, unit = 1): Promise<void> {
   const side = cells + 1;
   const positions = new Float32Array(side * side * 3);
   const lifted = new Float32Array(side * side * 3);
@@ -20,8 +21,8 @@ async function writeSheetGlb(dir: string, cells: number): Promise<void> {
   const weights = new Float32Array(side * side * 4);
   for (let row = 0; row < side; row++) for (let col = 0; col < side; col++) {
     const vertex = row * side + col;
-    positions.set([(col / cells) * 0.4, 0.05 * Math.sin(col) * Math.cos(row), (row / cells) * 0.4], vertex * 3);
-    lifted[vertex * 3 + 1] = 0.01;
+    positions.set([(col / cells) * 0.4 * unit, 0.05 * Math.sin(col) * Math.cos(row) * unit, (row / cells) * 0.4 * unit], vertex * 3);
+    lifted[vertex * 3 + 1] = 0.01 * unit;
     joints[vertex * 4] = col < side / 2 ? 0 : 1;
     weights[vertex * 4] = 1;
   }
@@ -43,9 +44,10 @@ async function writeSheetGlb(dir: string, cells: number): Promise<void> {
     .addTarget(doc.createPrimitiveTarget('fit.chest.max').setAttribute('POSITION', accessor(lifted, 'VEC3')));
   const mesh = doc.createMesh('sheet').addPrimitive(primitive).setWeights([0]);
   const root = doc.createNode('root');
-  const head = doc.createNode('head');
+  const head = doc.createNode('head').setTranslation([0, 0.1 * unit, 0]);
   root.addChild(head);
-  const body = doc.createNode('body').setMesh(mesh).setSkin(doc.createSkin().addJoint(root).addJoint(head).setSkeleton(root));
+  const body = doc.createNode('body').setMesh(mesh).setSkin(doc.createSkin().addJoint(root).addJoint(head).setSkeleton(root)
+    .setInverseBindMatrices(doc.createAccessor().setType('MAT4').setBuffer(buffer).setArray(new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -0.1 * unit, 0, 1]))));
   doc.createScene().addChild(root).addChild(body);
   mkdirSync(dir, { recursive: true });
   await new NodeIO().write(path.join(dir, 'detail.glb'), doc);
@@ -132,4 +134,26 @@ test('a test id is packaged but never listed; a landmark outside the mesh and a 
   const index = readJson(path.join(root, 'breeds.json'));
   writeFileSync(path.join(root, 'breeds.json'), JSON.stringify({ ...index, sheet: { ...index.sheet, retired: true } }));
   await expect(packageBreed({ inputDir: input, id: 'sheet', root })).rejects.toThrow(/retired/);
+});
+
+test('a millimetre export (plain Blender glTF of dogs.blend) is packaged in metres, the same dog as a metre export', async () => {
+  const mmInput = path.join(scratch, 'out/sheet-mm');
+  const mInput = path.join(scratch, 'out/sheet-m');
+  await writeSheetGlb(mmInput, 24, 1000);
+  await writeSheetGlb(mInput, 24);
+  const mmRoot = path.join(scratch, 'breeds-mm');
+  const mRoot = path.join(scratch, 'breeds-m');
+  const fromMm = await packageBreed({ inputDir: mmInput, id: 'sheet', title: 'Sheet', root: mmRoot });
+  const fromM = await packageBreed({ inputDir: mInput, id: 'sheet', title: 'Sheet', root: mRoot });
+  const [mmManifest, mManifest] = [fromMm, fromM].map((result) => readJson(path.join(result.packageDir, 'manifest.json')));
+  expect(mmManifest.restBoundsM[0]).toBeCloseTo(0.4, 5);
+  expect(mmManifest.topologyRevision).toBe(mManifest.topologyRevision);
+  const read = async (dir: string) => (await new NodeIO().read(path.join(dir, 'detail.glb'))).getRoot();
+  const [mmDoc, mDoc] = [await read(fromMm.packageDir), await read(fromM.packageDir)];
+  const positions = (root: Awaited<ReturnType<typeof read>>) => Array.from(root.listMeshes()[0].listPrimitives()[0].getAttribute('POSITION')!.getArray()!);
+  const morph = (root: Awaited<ReturnType<typeof read>>) => Array.from(root.listMeshes()[0].listPrimitives()[0].listTargets()[0].getAttribute('POSITION')!.getArray()!);
+  positions(mmDoc).forEach((value, i) => expect(value).toBeCloseTo(positions(mDoc)[i], 6));
+  morph(mmDoc).forEach((value, i) => expect(value).toBeCloseTo(morph(mDoc)[i], 6));
+  expect(mmDoc.listNodes().find((node) => node.getName() === 'head')!.getTranslation()[1]).toBeCloseTo(0.1, 6);
+  expect(mmDoc.listSkins()[0].getInverseBindMatrices()!.getArray()![29]).toBeCloseTo(-0.1, 6);
 });
