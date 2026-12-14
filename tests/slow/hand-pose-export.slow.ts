@@ -13,10 +13,11 @@ import { quatFromAxisDeg, type Vec3 } from '../../src/engine/math3d';
 import type { PoseDocument } from '../../src/engine/pose/composePose';
 import { dragTarget, lockPaw, measurePose, moveBody, rotateJoint } from '../../src/engine/pose/editPose';
 import { RIG_CHAINS } from '../../src/engine/pose/rigJoints';
+import { breedDirOf, breedsUnderTest } from './breedsUnderTest';
 
 const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 const catalogue = loadCatalogue(readJson('catalogue/index.json').items as IndexEntry[], (path) => readJson(`catalogue/${path}`));
-const breeds = Object.entries(readJson('breeds/breeds.json') as Record<string, { live: string }>);
+const breeds = breedsUnderTest;
 
 const tipOf = (skeleton: SkeletonData, pose: PoseDocument, chainId: string): Vec3 => {
   const frame = measurePose(skeleton, pose);
@@ -42,7 +43,7 @@ const HAND_POSES: Record<string, (skeleton: SkeletonData, stand: PoseDocument) =
 };
 
 describe.each(breeds)('%s', (id, entry) => {
-  const dir = `breeds/${id}/${entry.live.slice(0, 12)}`;
+  const dir = breedDirOf(id, entry);
   const manifest = readJson(`${dir}/manifest.json`);
   const stand = listForBreed(catalogue, manifest).find((item) => item.kind === 'pose' && item.id === 'stand')!.pose as PoseDocument;
   const bytes = readFileSync(`${dir}/detail.glb`);

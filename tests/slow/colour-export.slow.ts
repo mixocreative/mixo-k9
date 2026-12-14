@@ -14,10 +14,11 @@ import { resolveMorphWeights } from '../../src/engine/fit/applyFit';
 import { DEFAULT_TARGET_HEIGHT_MM, SDF_MAX_VOXELS_PHONE } from '../../src/engine/limits';
 import type { PoseDocument } from '../../src/engine/pose/composePose';
 import { resolveDogState } from '../../src/engine/resolveDogState';
+import { breedDirOf, breedsUnderTest } from './breedsUnderTest';
 
 const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 const catalogue = loadCatalogue(readJson('catalogue/index.json').items as IndexEntry[], (path) => readJson(`catalogue/${path}`));
-const breeds = Object.entries(readJson('breeds/breeds.json') as Record<string, { live: string }>);
+const breeds = breedsUnderTest;
 
 /** The area of a mesh's triangles, and of those whose three corners all pass `marked`. */
 function measureArea(positions: ArrayLike<number>, indices: ArrayLike<number>, marked: (corner: number, vertex: number) => boolean): { all: number; marked: number } {
@@ -33,7 +34,7 @@ function measureArea(positions: ArrayLike<number>, indices: ArrayLike<number>, m
 }
 
 describe.each(breeds)('%s', (id, entry) => {
-  const dir = `breeds/${id}/${entry.live.slice(0, 12)}`;
+  const dir = breedDirOf(id, entry);
   const manifest = readJson(`${dir}/manifest.json`);
   const shapeKeys: string[] = manifest.shapeKeys ?? [];
   const poses = listForBreed(catalogue, manifest).filter((item) => item.kind === 'pose');

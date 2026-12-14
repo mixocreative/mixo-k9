@@ -10,6 +10,7 @@ import { readBreedMesh } from '../../src/assets/readBreedMesh';
 import { loadCatalogue, type IndexEntry } from '../../src/catalogue/loadCatalogue';
 import type { PoseDocument } from '../../src/engine/pose/composePose';
 import { resolveDogState } from '../../src/engine/resolveDogState';
+import { breedDirOf, breedsUnderTest } from './breedsUnderTest';
 
 const dump = process.env.K9_POSE_DUMP;
 /** Blender skins in doubles and the app in float32; a real axis or order mistake is centimetres. */
@@ -18,8 +19,8 @@ const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 
 describe.skipIf(!dump)('Blender pose = app pose', () => {
   const catalogue = loadCatalogue(readJson('catalogue/index.json').items as IndexEntry[], (path) => readJson(`catalogue/${path}`));
-  const [[breed, entry]] = Object.entries(readJson('breeds/breeds.json') as Record<string, { live: string }>);
-  const bytes = readFileSync(`breeds/${breed}/${entry.live.slice(0, 12)}/detail.glb`);
+  const [[breed, entry]] = breedsUnderTest;
+  const bytes = readFileSync(`${breedDirOf(breed, entry)}/detail.glb`);
   const detail = readBreedMesh(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
   // A retired version shares its id with the one that replaced it; the dump is of the listed one.
   const poses = catalogue.items.filter((item) => item.kind === 'pose' && !item.retired && existsSync(`${dump}/${item.id}.f32`));

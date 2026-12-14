@@ -17,16 +17,17 @@ import { runExportPipeline } from '../../src/engine/export/runExportPipeline';
 import { listFitControls, resolveMorphWeights } from '../../src/engine/fit/applyFit';
 import { DEFAULT_TARGET_HEIGHT_MM, SDF_MAX_VOXELS_DESKTOP, SDF_MAX_VOXELS_PHONE } from '../../src/engine/limits';
 import type { PoseDocument } from '../../src/engine/pose/composePose';
+import { breedDirOf, breedsUnderTest } from './breedsUnderTest';
 
 const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 const catalogue = loadCatalogue(readJson('catalogue/index.json').items as IndexEntry[], (path) => readJson(`catalogue/${path}`));
-const breeds = Object.entries(readJson('breeds/breeds.json') as Record<string, { live: string }>);
+const breeds = breedsUnderTest;
 const EXPORT_TIMEOUT_MS = 120_000;
 /** One pose in this many also exports on the desktop's budget. */
 const DESKTOP_EVERY = 4;
 
 describe.each(breeds)('%s', (id, entry) => {
-  const dir = `breeds/${id}/${entry.live.slice(0, 12)}`;
+  const dir = breedDirOf(id, entry);
   const manifest = readJson(`${dir}/manifest.json`);
   const shapeKeys: string[] = manifest.shapeKeys ?? [];
   const controls = listFitControls(shapeKeys).map((control) => control.id);
