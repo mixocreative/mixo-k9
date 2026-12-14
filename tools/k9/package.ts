@@ -19,7 +19,9 @@ import { hashTopology, type PrimitiveTopology } from './hashTopology.ts';
 /** Share of the detail mesh's triangles the preview LOD aims for. A starting guess until Gate A measures a phone. */
 const PREVIEW_TRIANGLE_RATIO = 0.25;
 /** Files in the input folder that are read into the manifest, or rebuilt, instead of shipped. */
-const NOT_PAYLOAD = ['landmarks.json', 'breed.json', 'manifest.json', 'preview.glb'];
+// Trap: the K9 panel writes export-settings.json and HOW-TO-USE.txt beside every detail.glb. They hold the
+// export's time and this machine's paths: shipped, they would change a package's hash on every export.
+const NOT_PAYLOAD = ['landmarks.json', 'breed.json', 'manifest.json', 'preview.glb', 'export-settings.json', 'HOW-TO-USE.txt'];
 
 const SCHEMA_DIR = fileURLToPath(new URL('../../schemas/', import.meta.url));
 const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));

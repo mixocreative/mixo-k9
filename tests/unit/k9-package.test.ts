@@ -62,6 +62,8 @@ beforeAll(async () => {
   await writeSheetGlb(input, 24);
   writeFileSync(path.join(input, 'landmarks.json'), JSON.stringify({ pelvis: [0.2, 0, 0.1] }));
   writeFileSync(path.join(input, 'region-belly.png'), 'not a real mask');
+  // The K9 panel's notes beside an export: never payload (they hold a time and local paths).
+  for (const note of ['export-settings.json', 'HOW-TO-USE.txt']) writeFileSync(path.join(input, note), 'written by the panel');
 });
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
