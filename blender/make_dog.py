@@ -127,6 +127,14 @@ SINK = 0.0                   # of the eye's width: how far the eye form's ring i
 PART_SOURCE = {
     "labrador": {"ear": "target", "tail": "target"},   # photos: soft drop ear lying on the cheek, long otter tail; the template's ear stood off the head and its tail was short
 }
+# Breeds whose template ear is laid on the target's ear as a whole shape (fit_ears): the target's ear is
+# good (mv, French Bulldog) but laying the ear chain on it row by row stretched it into a 0.03 mm antler.
+EAR_ONTO_TARGET = {"french-bulldog"}
+EAR_ICP = 30                 # rounds of the whole-shape fit
+# Breeds whose target is photo-faithful (a multi-view run): the photo fit only judges them. Its warps and
+# pulls were a fix for a side-photo target; on a good one they drag the head off it (French Bulldog,
+# 2026-12-14: head 4 mm mean off the target, a rhino snout, after the head warp).
+PHOTO_TARGET = {"french-bulldog"}
 HEAD_GLB = os.path.join(HERE, "reference", "{}_head_hunyuan.glb")   # the HEAD AND EAR target, from the close-up photo (reference/align_head.py)
 
 
@@ -325,6 +333,37 @@ def model_landmarks(body, rig, parts, points):
     out["withers"] = back[[np.argmax(points[back, 2])]]
     out["tail_root"], out["tail_tip"] = parts.tail[0], np.array([parts.tip])
     return {name: np.atleast_1d(idx).astype(int) for name, idx in out.items()}
+
+
+def fit_ears(points, parts, target, least):
+    """Each template ear (rows above the root ring) moved, turned and scaled as a whole onto the target's
+    ear (region.ear-own.L/.R), by ICP both ways (ear to target and target to ear: one way alone shrinks
+    it into the middle of the target), then thickened to `least` per row. Returns the points."""
+    tp = ph.coords(target.data).astype(float)
+    points = points.copy()
+    for side, rows in (("L", parts.ear), ("R", parts.mirror[parts.ear])):
+        goal = tp[weights(target.data, target.vertex_groups, (f"region.ear-own.{side}",)) > 0.5]
+        if len(goal) < 10:
+            continue
+        idx = rows[1:].ravel()
+        tree = kdtree.KDTree(len(goal))
+        for i, q in enumerate(goal):
+            tree.insert(q, i)
+        tree.balance()
+        for _ in range(EAR_ICP):
+            ear = points[idx]
+            mine = kdtree.KDTree(len(ear))
+            for i, q in enumerate(ear):
+                mine.insert(q, i)
+            mine.balance()
+            sample = goal[:: max(1, len(goal) // 400)]
+            src = np.concatenate([ear, ear[[mine.find(q)[1] for q in sample]]])
+            dst = np.concatenate([np.array([tree.find(q)[0] for q in ear]), sample])
+            points[idx] = similarity(src, dst)(ear)
+        # shortcut: a whole-shape fit keeps the template's narrow tube; the bat ear is broader. Stretching it
+        # (whole: root 4 -> 1.3 mm) or ring by ring (flap 0.02 mm, 624 crossings) both failed, 2026-12-14.
+        points = thicken_rows(points, rows[1:], least)
+    return points
 
 
 def symmetrize_weights(body, mirror):
@@ -1326,9 +1365,8 @@ def build(name, breed_id, report, coll, rig, body, target, leg_target, force, ex
     report["earsFound"] = sorted(ears)
     least = ear_least(len(parts.ear) - 1, height)
     placed = move_ears(placed, ears, parts, least)
-    if parts.source.get("ear") != "target":                    # a template ear is kept as laid: it must print as it is
-        for rows in (parts.ear, parts.mirror[parts.ear]):
-            placed = thicken_rows(placed, rows[1:], least)
+    for rows in (parts.ear, parts.mirror[parts.ear]):          # template or target ear, it must print (the target's mv flap was 0.06 mm)
+        placed = thicken_rows(placed, rows[1:], least)
     if parts.source.get("tail") != "target":
         placed = thicken_rings(placed, parts.tail[1:-2], TAIL_PRINT * to_dog)
         placed = thicken_rings(placed, parts.tail[-2:], TAIL_PRINT * to_dog, TAIL_TIP_GROW)   # the tip rings touch no other turn
@@ -1359,8 +1397,17 @@ def build(name, breed_id, report, coll, rig, body, target, leg_target, force, ex
     shaped, ways = hug_ears(shaped, hang, parts, skin_tree(body, shaped, np.concatenate([parts.ear.ravel(), parts.mirror[parts.ear].ravel()])), EAR_GAP * to_dog)
     lifts += ways
     shaped, fixed = correct_head(breed_id, shaped)
+    if breed_id in EAR_ONTO_TARGET:
+        shaped = fit_ears(shaped, parts, target, least)
     shaped = symmetrize(shaped, mirror)
-    if os.path.exists(os.path.join(photo_fit.PHOTOS, breed_id, "masks.npz")):   # every photo view, outline and landmarks
+    if breed_id in PHOTO_TARGET:                              # the target IS the photos: judge only, never pull off it
+        quads = np.array([f.vertices[:] for f in body.data.polygons])
+        tris = np.concatenate([quads[:, :3], quads[:, [0, 2, 3]]])
+        proxy = photo_fit.smoothed(shaped, neighbours_mean(edges, len(shaped)))
+        at = model_landmarks(body, rig, parts, shaped)
+        seen = photo_fit.measure(photo_fit.load_views(breed_id), proxy, tris, {n: proxy[i].mean(0) for n, i in at.items()})
+        report["photoFit"] = [{"judgeOnly": True, "views": {k: [round(v["iou"], 3), round(v["landmarkMm"], 1)] for k, v in seen.items()}}]
+    elif os.path.exists(os.path.join(photo_fit.PHOTOS, breed_id, "masks.npz")):   # every photo view, outline and landmarks
         quads = np.array([f.vertices[:] for f in body.data.polygons])
         marks_at = model_landmarks(body, rig, parts, shaped)
         group = lambda names: weights(body.data, body.vertex_groups, names) > 0.5
@@ -1443,9 +1490,10 @@ def gates(report):
         failed.append(f"earGap {thin['earGap']} mm < {EAR_GAP_MIN} mm at 80 mm")
     if report.get("symmetryMm", 0) > k9.SYMMETRY_TOL:
         failed.append(f"surface asymmetry {report['symmetryMm']} mm > {k9.SYMMETRY_TOL} mm")
-    body = (report.get("distance") or {}).get("body")
-    if body and (body[0] > 0.5 or body[1] > 1.5):
-        failed.append(f"body distance mean/p95 {body[0]}/{body[1]} mm (limit 0.5/1.5)")
+    for part in ("body", "head"):                             # the head and ears too: the target is the truth there (2026-12-14)
+        d = (report.get("distance") or {}).get(part)
+        if d and (d[0] > 0.5 or d[1] > 1.5):
+            failed.append(f"{part} distance mean/p95 {d[0]}/{d[1]} mm (limit 0.5/1.5)")
     return failed
 
 
