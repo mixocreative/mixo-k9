@@ -1,93 +1,143 @@
 # Base mesh v2: one modular dog for every breed
 
-Status: PLAN, owner agreed in principle 2026-12-15 ("if Fable agrees go ahead; make it clean and applicable to
-all"). Replaces the Labrador-derived master (`blender/placeholder/make_labrador_cage.py`, D-MODEL-1) as the base
-every breed is fitted from. Nothing here is built yet.
+Status: PLAN v2, building. The owner agreed on 2026-12-15 with the words "go ahead; make it clean and applicable to
+all; same bones for everyone". An Opus review on 2026-12-15 returned "agree with changes", and those changes are folded
+in below. Fable re-checks the plan, and the step 1 sheet, before step 2 starts.
+
+This plan replaces the Labrador-derived master (`blender/placeholder/make_labrador_cage.py`, D-MODEL-1) as the base
+that every breed is fitted from.
 
 ## Why the old master is retired
-The Labrador master is one closed shell. Its ear joins the skull through a small 8-vertex ring, so no ear can have a
-wide base. It has no eyelids, socket, eyeball, lips, mouth cavity or tongue, so the rig's `eye`, `eyelid.*`, `jaw` and
-`tongue.*` bones have nothing to move. Four French Bulldog review rounds failed in the same places. Fitting cannot add
-structure that the topology lacks.
+The Labrador master is one closed shell.
+- Its ear joins the skull through a small 8-vertex ring, so no ear can have a wide base.
+- It has no eyelids, socket, eyeball, lips, mouth cavity or tongue. The rig's `eye`, `eyelid.*`, `jaw` and `tongue.*`
+  bones have nothing to move.
+- Four French Bulldog review rounds failed in the same places.
+- Fitting cannot add structure the topology lacks. Multires cannot add an overhang the cage lacks either.
 
-## What every dog shares, and what differs
+## The pieces
 Every dog has the same skeleton, two eyes with lids, a mouth with lips, jaw and tongue, a neck, four legs and paws.
-Breeds differ in proportion. They differ in structure only at the ears, the tail, the muzzle length and, for heavy
-coats, the coat volume.
+Breeds differ in proportion. Structure differs only at the ears and the tail, and for heavy coats in coat volume.
 
 | Piece | Kind | Notes |
 |---|---|---|
-| Core body | one, shared | torso, neck, legs, paws; neck ring and tail socket at fixed places |
-| Head, short muzzle | variant | Pug, French Bulldog, Boston, Boxer, Bulldog, Shih Tzu ... |
-| Head, long muzzle | variant | Labrador, GSD, Collie, Greyhound ... |
-| Ears | catalogue parts | erect, drop, rose, button, pendant: the five existing kinds (`catalogue/ears/`), rebuilt |
-| Tails | catalogue parts | bob, curled, otter, plume, saber (`catalogue/tails/`), rebuilt |
-| Eyeball | one shared shell per side | separate object-in-mesh, overlaps the socket |
-| Tongue | one shared shell | separate, inside the mouth |
-| Heavy coat | later | a fluff layer on the core, not a new skeleton |
+| Body + head | ONE mesh, one vertex order for every breed | short and long muzzle are two shapes (fit presets / a muzzle-length key) of the same head, not two meshes |
+| Ears | catalogue parts | erect, drop, rose, button, pendant (`catalogue/ears/`), rebuilt on the ear socket |
+| Tails | catalogue parts | bob, curled, otter, plume, saber (`catalogue/tails/`), rebuilt on the tail socket |
+| Eyeball | shared shell per side | separate, overlaps the socket |
+| Tongue | shared shell | separate, inside the mouth |
+| Heavy coat | later | a fluff layer on the body, not a new skeleton |
 
-## Sockets: how pieces join with clean quads
-Every join is a ring of a FIXED vertex count at a fixed place in the loop flow. Joining merges ring to ring point for
-point: no booleans, no triangles, loops continue across the seam. The joined breed is one all-quad, exactly symmetric
-mesh that can be edited with X-Mirror and subdivided.
+Why one head, not two: the paint moves by index between breeds, one set of shape keys serves every breed, and
+`topologyRevision` stays the same across breeds.
 
-| Socket | Ring | Joins |
+The head carries the loops that only some breeds use; a lean breed just flattens them:
+- flews and jowls: two extra loop rows along the upper lip (Basset, Mastiff, Boxer);
+- a nose-roll band (Pug, Bulldog);
+- dewlap loops under the throat.
+
+## Sockets: clean quad joins
+Every socket is the outline of a quad patch on the body, at a fixed place in the loop flow. A vertex group marks its
+start vertex and winding, so a join can never twist.
+
+| Socket | Ring | Notes |
 |---|---|---|
-| Neck | N vertices (fixed in step 1) | core body ↔ either head |
-| Ear root | 12 vertices, long and wide: crown down the skull side toward eye level | head ↔ any ear part |
-| Tail root | M vertices | core body ↔ any tail part |
+| Ear root | 12 vertices, outline of a 4×2 patch, long and wide from the crown down the skull side toward eye level | Enough for erect, rose and pendant ears: a pendant root is the same patch squashed thin. The part steps down from 12 to its 8-vertex flap rings (D-EAR-1) INSIDE the part, never on the head. |
+| Tail root | 8 vertices, outline of a 2×2 patch on the rump | |
+| (Neck) | no socket: body and head are one mesh | |
 
-The ring counts are fixed once and never change. A guard test fails if any head, ear or tail part does not match its
-socket (count, winding, and a start vertex marked by a vertex group, so a join can never twist).
+The ring sizes are fixed once and never change. A guard test fails if any part does not match its socket in count,
+winding or start vertex. With no part on it, a socket closes with its own patch faces, so there is no hole-cap fan.
 
-## The face (both heads have the SAME face topology)
-- **Eye:** orbit rings, outer lid, lid edge, inner lid rolling into a socket wall, closed back. Upper and lower lids
-  meet at the corners and can close fully over the eyeball without crossing. The eyeball is a separate quad sphere
-  (iris/pupil region marked as a vertex group for the colour design, `research/colour-layers-design.md`).
-- **Mouth:** lip loops running back to the corners, rolling inward into gums, palate and a mouth floor: a short closed
-  cavity. Rest pose is mouth closed.
-- **Tongue:** a separate shell lying on the mouth floor, five rings along `tongue.01`–`.04`.
-- **Muscle flow:** loops follow the face's muscle lines: rings around eyes and mouth, lines along the cheek, muzzle and
-  brow, so folds and expressions bend cleanly.
-- Same face topology on both heads means every expression and every app slider works on every breed.
+**In Blender,** for editing, the parts are joined to the body by merging ring to ring: one all-quad, exactly
+symmetric mesh that X-Mirror can edit and Subdivision can smooth.
 
-## Rig and expressions
-- **One skeleton for every dog** (owner, 2026-12-15): the same bones, names and hierarchy on every breed, head
-  variant and part (`BONE_TABLE` in `blender/k9_panel.py`; the app and export depend on them). A breed changes only
-  bone positions and lengths, fitted to its shape; no breed adds, drops or re-parents a bone. Ear and tail parts
-  ride the shared `ear.*` and `tail.*` chains (a bob tail keeps all tail bones, just short). Eyelid bones pivot at
-  the eyeball centre. A guard test fails if any breed's armature differs from `BONE_TABLE` in names or parents.
-- **Shape keys** (saved as glTF morph targets) for what bones do badly: brow raise, worried brow, snarl (upper lip
-  lifts), lip-corner smile, cheek puff, nostril flare. Made once per head variant on the shared face topology.
-- **Weights by part tag, not bone heat.** Bone heat gives near-zero weight to shells inside the head (eyeball,
-  tongue). Eyeball 100 % to `eye.L/R`; upper lip and palate no jaw weight; lower lip and floor on `jaw`, easing off at
-  the corners.
+**In the app** (D-PARTS-3, replaces `cutOwnSkin` and the caps in `src/engine/parts/joinParts.ts`):
+- The export splits the mesh back at the socket rings. The body+head ships as one mesh and each ear or tail part as
+  its own piece on the same skin.
+- The app copies the posed ring positions onto the part's root ring.
+- Swapping a part never changes the body's `topologyRevision`, and paint is stored per piece.
+- At export the rings weld by position. The voxel union is only for the allowed overlaps: eyeball, tongue, ears
+  sunk into the head, a curled tail lying on the back.
 
-## Rules carried over
-- Low-poly editable quad cage + Multires (or Subdivision) + Armature; mm units (scale 0.001), true size.
-- Exact left/right symmetry; Topology Mirror must work.
-- Print minimums at 80 mm: ear flap ≥ 2.5 mm, ear root ≥ 4 mm, tail and legs ≥ 1 mm. Parts may sink into the body;
-  overlaps are unioned at export.
-- 0 crossings at rest and at every pose/slider end, except allowed overlaps (body vs eyeball, tongue).
-- Generated, not hand-edited: the base is built by a script, so every vertex list, mirror map and region tag is
-  regenerated from it (changing the head reorders later vertices).
+## The face
+- **Eye:**
+  - Orbit rings, outer lid, lid edge with a supporting loop (so subdivision does not shrink the lid back), an inner
+    lid rolling into the socket wall, and a closed back.
+  - Upper and lower lids meet at the corners.
+  - The eyeball is a separate quad sphere. Its iris and pupil region is a vertex group, for
+    `research/colour-layers-design.md`.
+- **Mouth:**
+  - Lip loops run back to the corners and roll inward into gums, palate and floor: a short closed cavity.
+  - At rest the lips are SLIGHTLY APART. Lips that touch cross after subdivision.
+  - Lower lip and floor are weighted to `jaw`, easing off toward the corners. The upper lip and palate get no jaw
+    weight.
+- **Tongue:** a separate shell on the cavity floor, five rings along `tongue.01`–`.04`.
+- **Muscle flow:** loops follow the face's muscle lines: rings around the eyes and mouth, and lines along the cheek,
+  muzzle and brow.
+- **Weights by part tag, not bone heat.** Bone heat gives near zero to shells inside the head. Each eyeball is 100 %
+  `eye.L`/`eye.R`.
 
-## Build order, each step stopped for the owner's review sheet
-1. **Core body + short-muzzle head with the full face**, joined at the neck socket. Sheet: bare mesh (wire +
-   subdivided) at rest, eyes closed, eyes turned 20°, mouth open 25° with tongue out, snarl, brow raise; front, 3/4,
-   side.
-2. **Long-muzzle head** on the same face topology. Same sheet.
-3. **Ear and tail parts** rebuilt on the sockets (five each). Sheet per part on both heads.
-4. **Pipeline switch:** `make_dog.py` fits from v2 (conform to the Hunyuan target, photo judge), breed picks head,
-   ears and tail. French Bulldog first (short head, erect ears, bob tail), reviewed round by round.
-5. **Other breeds** one by one, each reviewed.
-6. **App:** sockets replace the cut-and-union join for parts; sliders for blink, eye look, tongue and the shape keys.
+## Skeleton: one for every dog (owner, 2026-12-15)
+- Every breed and part has the same bones, names, hierarchy and count (`BONE_TABLE` in `blender/k9_panel.py`; the app
+  and export depend on it).
+- A breed changes only bone positions, lengths and, per part, direction and roll. A pendant ear's chain points down,
+  an erect one's points up.
+- No breed adds, drops or re-parents a bone. A guard test fails on any difference in names or parents.
+- Curled tails are modelled curled, with the bones laid along the curl. A bob tail keeps all five tail bones, each at
+  least a minimum length (guard test).
+- The eyelid bones pivot at the eyeball centre. The upper lid may follow the eye's up and down turn.
+- The "ears back" and "tail up" sliders are defined in each socket's own frame, not along the bone, so a slider means
+  the same thing on every part.
+
+## Expressions: bones plus shape keys
+- **Bones** for the big moves: jaw, eyes, lids, tongue, ears.
+- **Shape keys** (glTF morph targets) for brow raise, worried brow, snarl, lip-corner smile, cheek puff and nostril
+  flare. They are authored once on the shared head.
+- **Each key is scaled per breed by head length.** A key moves a fixed number of mm, so a Labrador-sized snarl would
+  be about 3× too big on a Chihuahua.
+- **Multires and keys** (settle in step 0, before any key is authored):
+  - Export does not apply modifiers, so detail must be baked into each morph target.
+  - Expression keys are stored sparse and head-only.
+  - A guard test checks the GLB size and morph count against a mid-range phone budget.
+
+## Quad budget
+About 61k triangles after subdivision is about 1,918 cage quads at Multires level 2. The eyelids, cavity, eyeballs,
+tongue and parts must all fit inside it. Each piece gets a quad count, enforced by a guard test. Step 0 writes the
+table.
+
+## Gates (every review sheet lists these numbers as pass/fail, not only renders)
+- 0 crossings at rest and at every pose and slider end, apart from the allowed overlaps.
+- Blink = 1: lid gap ≤ 0.1 mm and no lid crossing after subdivision.
+- Eye turned ±20°: the eyeball never pokes through a lid.
+- Mouth open 25° with the tongue out: no crossing.
+- Print minimums at 80 mm: ear flap ≥ 2.5 mm, ear root ≥ 4 mm, tail and legs ≥ 1 mm.
+- Exact symmetry (≤ 0.01 mm). mm units (scale 0.001), true size.
+
+## Build order
+0. **Spec and guards.** No visual review.
+   - Socket spec, quad budget table, the Multires-and-keys decision.
+   - Eyelid pivots updated in `BONE_TABLE` (positions only).
+   - Guard tests: skeleton, sockets, budget.
+1. **Core first, then the face.** Each sub-step stops for the owner's sheet.
+   - 1a: core body plus head mesh with a stand-in face, the sockets closed, and the fit keys.
+   - 1b: the full face (eyes, lids, eyeball, mouth, cavity, tongue, flews, nose roll), the expression keys, and the
+     gate numbers.
+2. **Ear and tail parts** rebuilt on the sockets, five each. Sheet per part.
+3. **One dog end to end in the app,** proving the whole chain before mass fitting: paint, sliders, part swap, export,
+   phone.
+4. **Pipeline switch.**
+   - `make_dog.py` fits from v2; each breed picks its head shape, ears and tail.
+   - A Labrador regression goes first, to compare v2 directly with v1.
+   - Then the French Bulldog: short muzzle, erect ears, bob tail, reviewed round by round.
+5. **The other breeds,** one by one, each reviewed. Bull Terrier and Borzoi early, as the extreme cases.
+6. **App sliders** for blink, eye look, tongue and the expression keys.
 
 ## Decisions to record when built
-D-BASE-2 (v2 modular base replaces D-MODEL-1's master), D-SOCKET-1 (fixed socket rings), D-FACE-1 (face topology,
-eyeball and tongue shells, shape keys, tag weights).
+- D-BASE-2: the v2 modular base.
+- D-SOCKET-1: fixed socket rings.
+- D-FACE-1: face topology, shells, keys and tag weights.
+- D-PARTS-3: parts kept as separate pieces in the app.
 
-## Open
-- Shape keys and Multires: shape keys live on the base mesh; check that Multires still reshapes cleanly per breed
-  with keys present, or move detail to a baked normal map.
-- Whether two head variants are enough (extreme cases: Bull Terrier egg head, Borzoi).
+## Later
+Teeth and canines as a separate shell.
