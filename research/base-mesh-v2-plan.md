@@ -127,7 +127,9 @@ Built so far: steps 0, 1a and 1b (2026-12-15, `blender/base_v2/`, D-BASE-2, D-SO
 from its own raw multiview target; the body stays the v2 fit. Order per dog: R1 a quad head that reads as the photo
 (owner judges the likeness sheet) -> R2 eyes and mouth cut in at the photo landmarks -> R3 the face rig (lids, jaw,
 tongue) on the one skeleton -> weld at the neck ring. R1 built for the French Bulldog (`blender/retopo_head.py`, sheet
-`.tmp/dogbuild/r1-frenchie_head.jpg`): skull, muzzle, nose roll and flews read as the target; ears not yet (paddles).
+`.tmp/dogbuild/r1-frenchie_head.jpg`): skull, muzzle, nose roll and flews read as the target. R1b (2026-12-15, D-EAR-3, sheet
+`.tmp/dogbuild/r1b-frenchie_ears.jpg`): the ears rebuilt as cupped bat ears from the front photo's outline, temple
+stumps gone; from the front they read as the photo's, from 3/4 and the side still thick and blunt-tipped (print rule).
 Open consequences: paint, parts and sliders across dogs whose heads differ in topology; the fit keys do not exist on
 an R1 head; the shared face of steps 1b-4b is no longer what ships.
 

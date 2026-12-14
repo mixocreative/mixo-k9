@@ -10,6 +10,7 @@ Two steps, because Blender's Python has no image library and plain Python has no
   --show "<object>" (render step): the cameras are still solved on the dog's landmarks, but the result and wire
       cells (and the IoU) are that object, e.g. a retopologised head on the cut body (retopo_head.py, R1).
   --views front,head-front,... (compose step): ONE sheet at <sheet.jpg>, those rows, then their head close-ups.
+  --ears (compose step, with --views): ONE sheet of close-ups round the ears and eyes of every asked view.
 The cameras are photo_fit's (solved from landmarks.json); the numbers are photo_fit.measure on the
 subdivided rest mesh, the one that prints. Views in BAD_PHOTOS are not in masks.npz: listed, not drawn.
 Trap: the subdivided mesh keeps the cage's vertices first, in order (Blender's Catmull-Clark), so the
@@ -133,10 +134,14 @@ def render(name, breed_id, prefix, show=None):
     print(json.dumps({"k9": "photo-sheet", "breed": breed_id, "views": out}))
 
 
-def head_box(marks, shape):
-    """(x0, y0, x1, y1) a square round the head's landmarks (ears, eyes, nose, chin) with a margin, in the
-    photo's pixels and inside it; None when the view has too few of them."""
-    pts = np.array([p for n, p in marks.items() if n.startswith(("ear_", "eye.", "nose", "chin", "stop"))], float)
+HEAD_MARKS = ("ear_", "eye.", "nose", "chin", "stop")
+EAR_MARKS = ("ear_", "eye.")         # --ears: the ears and the eyes (every head view has an eye to size the crop)
+
+
+def head_box(marks, shape, names=HEAD_MARKS):
+    """(x0, y0, x1, y1) a square round the landmarks starting with `names` (default the head's: ears, eyes,
+    nose, chin) with a margin, in the photo's pixels and inside it; None when the view has too few of them."""
+    pts = np.array([p for n, p in marks.items() if n.startswith(names)], float)
     if len(pts) < 3:
         return None
     c, half = 0.5 * (pts.min(0) + pts.max(0)), 0.65 * np.ptp(pts, 0).max()
@@ -145,12 +150,13 @@ def head_box(marks, shape):
     return x0, y0, x1, y1
 
 
-def compose(breed_id, prefix, sheet, only=None):
+def compose(breed_id, prefix, sheet, only=None, ears=False):
     """One row per view: photo | raw target | our dog | (head views) base-mesh wire, all at the photo's solved
     camera and scale; split in two sheets (<sheet>_1.jpg, _2.jpg) to stay readable (1920 px wide), and a
     third (<sheet>_3.jpg) of head close-ups of the head views: the same cells cut to the photo's head.
     Trap: every render has the photo's own frame (photo_fit's camera), so one crop in shares of the picture
-    cuts the same head out of all four cells."""
+    cuts the same head out of all four cells. `ears`: ONE sheet of close-ups only, of every asked view (side and
+    rear-34 too), cut round the ears and eyes (EAR_MARKS)."""
     import cv2
     sys.path.insert(0, HERE)
     from silhouette_iou import BAD_PHOTOS, PHOTOS
@@ -177,11 +183,17 @@ def compose(breed_id, prefix, sheet, only=None):
                  else "(cameras of the fitted dog)") + "   |  photo | raw target | result | wire"
                  if view in got else f"{view}  SKIPPED: {BAD_PHOTOS.get(breed_id, {}).get(view, 'no photo')}")
         rows.append(row(label, cells))
-        box = head_box(marks.get(view, {}), photo.shape) if view in ("front", "head-front", "head-34") and view in got else None
+        if ears:
+            box = head_box(marks.get(view, {}), photo.shape, EAR_MARKS) if view in got else None
+        else:
+            box = head_box(marks.get(view, {}), photo.shape) if view in ("front", "head-front", "head-34") and view in got else None
         if box:
             share = np.array(box, float) / (photo.shape[1], photo.shape[0], photo.shape[1], photo.shape[0])
             cut = lambda c: c[round(share[1] * c.shape[0]):round(share[3] * c.shape[0]), round(share[0] * c.shape[1]):round(share[2] * c.shape[1])]
-            close.append(row(f"{view} close-up   |  photo | raw target | result | wire", [cut(c) for c in cells]))
+            close.append(row(f"{view} {'ears' if ears else 'close-up'}   |  photo | raw target | result | wire", [cut(c) for c in cells]))
+    if ears:
+        cv2.imwrite(sheet, np.vstack(close), [cv2.IMWRITE_JPEG_QUALITY, 85])
+        return
     if only:                                                  # one sheet: the asked rows, then their close-ups
         cv2.imwrite(sheet, np.vstack(rows + close), [cv2.IMWRITE_JPEG_QUALITY, 85])
         return
@@ -195,7 +207,7 @@ def compose(breed_id, prefix, sheet, only=None):
 if __name__ == "__main__":
     if "--compose" in sys.argv:
         a = sys.argv[sys.argv.index("--compose") + 1:]
-        compose(a[0], a[1], a[2], a[a.index("--views") + 1].split(",") if "--views" in a else None)
+        compose(a[0], a[1], a[2], a[a.index("--views") + 1].split(",") if "--views" in a else None, "--ears" in a)
     else:
         a = sys.argv[sys.argv.index("--") + 1:]
         render(a[0], a[1], a[2], a[a.index("--show") + 1] if "--show" in a else None)

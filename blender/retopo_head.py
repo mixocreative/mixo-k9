@@ -21,11 +21,16 @@ What it does (one function each):
   4. fit_limit + untangle: the cage moved until its SUBDIVIDED surface lies on the target both ways (Blender's
      Catmull-Clark keeps the cage's vertices first, in order); folds left are evened out. add_detail then lays the
      target's wrinkles on a Multires (level 2), never on the cage.
-  5. build_ear: each ear its own closed piece sunk into the crown (the plan allows ears overlapping the head):
-     rings across the ear's long axis from the target's own ear cloud (region.ear-own.L), front from the cloud,
-     back pushed out to the 80 mm print rule; the right ear is the left's mirror.
+  5. build_ear (D-EAR-3): each ear its own closed piece sunk into the crown (the plan allows ears overlapping the
+     head): a cupped bat ear whose outline is the front photo's (photo_ear, bat_ear_grid: slanted root line, arched
+     top), laid in the front view on the target ear's tip and crotch; its bowl the target's surface straight
+     behind, its back along the sheet normal at the 80 mm print rule; the right ear is the left's mirror. Built
+     twice: on the target's skin, then on the skull under the first ear (ear_cover + head_target's membrane),
+     which is also what the head is fitted to near the ears (no temple stumps); the face keeps the fit on the
+     target as it is (near_weight blend), so it does not move when the ears change.
   6. gates: self-crossings (subdivided; ears against the head are the allowed overlap), watertight after the weld,
-     symmetry, distance to the target (head skin and ears), ear thickness at an 80 mm print, quad counts.
+     symmetry, distance to the target (head skin; the shown ear against the target's thin ear, both ways), ear
+     thickness at an 80 mm print (shown ear only: root up to EAR_ROOT_ZONE of its height, flap above), quad counts.
 Traps:
   - The target is not symmetric; every round ends in retopo_v2.symmetrize, so the head is exactly mirrored.
   - Closest-point projection pulls a vertex onto whatever is nearest, the ear's root rim included: the crown under
@@ -48,6 +53,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("retopo_v2", os.path.join(HERE, "retopo_v2.py"))
 rv = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rv)
+sys.path.insert(0, HERE)
+import ear_shape as es  # noqa: E402  (pure numpy: the photo's ear outline)
+import photo_fit as pf  # noqa: E402  (pure numpy: the photos' masks and landmarks)
 
 HEAD_PIECES = (2, 4, 5, 6, 7)      # k9_piece of make_dog_v2's body: head, face, eyeballs, tongue, ear parts
 NECK_N = 24                        # the v2 tube's ring count (cage_v2.N): the hole's rim must match it
@@ -69,13 +77,24 @@ FIT_STEP = 0.9
 LEVELS = 2
 PRINT_HEIGHT = 80.0                # mm: the print the ear rule is held at (make_dog.PRINT_HEIGHT)
 EAR_FLAP_MIN, EAR_ROOT_MIN = 2.5, 4.0   # mm at 80 mm (make_dog.EAR_FLAP_MIN / EAR_ROOT_MIN, D-EAR-1)
-EAR_ROWS, EAR_COLS = 7, 4          # an ear piece: 7 rings of 8, both ends pinched shut: 54 quads (budget 112 both)
-EAR_SINK = 16.0                    # mm the ear piece runs on below its lowest ear row, into the crown (8 left its outer corner floating over the sloping skull)
+EAR_ROWS, EAR_COLS = 7, 5          # an ear piece: 7 rings of 10, both ends pinched shut: 68 quads (5 across: 4 bent the bowl flat)
+EAR_PROFILE = np.linspace(0.0, 1.0, 11)   # photo_ear: heights (shares of root-line-middle -> tip) the outline is read at
+EAR_SINK = 8.0                     # mm the ear's bottom ring lies inside the head, below its root ring
+EAR_TOP = 0.97                     # the top ring's middle, share of the length (the pinched end rounds the tip just past it)
+EAR_TIP = 0.2                      # photo_ear: share of the outline's width read at the tip that is kept there
+EAR_TOP_THICK = 0.6                # build_ear: the closed top ring's share of the print rule (at full depth its closing face squared the tip)
+EAR_ARCH = 0.08                    # the top ring's ends this share lower than its middle: a rounded tip
+EAR_ON_SKULL = 6.0                 # build_ear: mm from the head skin within which an ear point lies on the skull
+EAR_UNDER = 2.0                    # build_ear: mm under the skin such a point's back is kept
+EAR_PASSES = 2                     # build_ear rounds: on the target's skin, then on the skull under the first ear
+EAR_BLEND = (15.0, 35.0)           # mm from an ear: closer, the head is the skull fit's; further, the face fit's
+EAR_CLEAR = 4.0                    # ear_cover: mm off an ear piece within which the target is the ear's, not the head's
+EAR_SMOOTH = 2                     # build_ear: rounds of neighbour smoothing of the sheet normals the back is laid along
+EAR_THICK_MAX = 30.0               # build_ear: a target "thickness" over this mm is the ray going on through the skull
+EAR_FIT = 0.8                      # fit_limit: share of an ear vertex's miss (designed - subdivided) moved per round
 EAR_THIN = 1.8                     # thin_ears: skin thinner than this x the tagged ear's median thickness is ear
-EAR_WIDEN = 0.08                   # build_ear: each rim this share of the width outside the cloud's edge
-EAR_LOW = 20                       # build_ear: percentile of the ear cloud (along its axis) the piece starts from
-EAR_ROOT_ZONE = 0.45                # share of the ear's height (from its lowest) that is its root: held to EAR_ROOT_MIN, measured as root
-EAR_MARGIN = 1.15                  # cage thickness over the rule: subdivision thins the flat tube's middle
+EAR_ROOT_ZONE = 0.45               # share of the ear's height above its root line held to EAR_ROOT_MIN
+EAR_MARGIN = 1.3                   # designed thickness over the rule: the subdivided closed tip and rims round off (1.15: tip 1.6 mm)
 
 
 def coords(mesh, attr="co"):
@@ -187,8 +206,11 @@ def thin_ears(target, tp, seeds, ahead):
     return out, junction, float(limit)
 
 
-def head_target(target, c, n):
-    """BVH trees of the target's head skin (ahead of the neck plane, no ear) and of each ear, and their points."""
+def head_target(target, c, n, covered=None):
+    """BVH trees of the target's head skin (ahead of the neck plane, no ear) and of each ear, and their points.
+    With `covered` (ear_cover: target vertices under the ear pieces) the skin goes on under the ears as a smooth
+    skull instead: the ears and the covered vertices are laid as a membrane on the rest (harmonic_fill).
+    Why not just leave them out: the head cage over the hole was pulled to its rim and stood up as a fin."""
     me = target.data
     tp = coords(me)
     tris = triangles(me)
@@ -196,8 +218,14 @@ def head_target(target, c, n):
     ear, junction, limit = thin_ears(target, tp, {s: group_mask(target, f"region.ear-own.{s}") for s in "LR"}, ahead)
     any_ear = ear["L"] | ear["R"]
     skin = tris[ahead[tris].all(1) & ~any_ear[tris].any(1)]
-    out = {"skin": BVHTree.FromPolygons([tuple(p) for p in tp], skin.tolist()), "earThinMm": round(limit, 2),
-           "skinPoints": tp[np.unique(skin)], "earPoints": {s: tp[ear[s]] for s in "LR"},
+    sp = tp
+    if covered is not None:
+        edges = np.empty(len(me.edges) * 2, int)
+        me.edges.foreach_get("vertices", edges)
+        sp = rv.harmonic_fill(tp, edges.reshape(-1, 2), any_ear | covered)
+        skin = tris[ahead[tris].all(1)]
+    out = {"skin": BVHTree.FromPolygons([tuple(p) for p in sp], skin.tolist()), "earThinMm": round(limit, 2),
+           "skinPoints": sp[np.unique(skin)], "earPoints": {s: tp[ear[s]] for s in "LR"},
            "earRoot": {s: tp[junction & (np.sign(tp[:, 0]) == (1 if s == "L" else -1))] for s in "LR"}}
     for s in "LR":
         out[s] = BVHTree.FromPolygons([tuple(p) for p in tp], tris[ear[s][tris].all(1)].tolist())
@@ -279,52 +307,128 @@ def lay_head(seeds, box_pts, quads, mirror, rim, ring_pts, tree):
     return pts, rim
 
 
-def ear_frame(cloud, junction):
-    """(root centre, a up the ear, b across it (left to right seen from the front), n out of its front).
-    The root is the middle of the skull vertices the ear grows from (thin_ears' junction)."""
-    root = junction.mean(0)
+def photo_ear(breed_id):
+    """The ear's outline from the front photos (D-EAR-2: the front is the major ear reference), in shares of its
+    root-line-middle -> tip length (ear_shape.ear_profile, front and head-front, both ears averaged): (centres,
+    halves at EAR_PROFILE, crotch (across, up), outer root (across, up), lean: the ear axis's outward turn from
+    upright, radians). None without photos or ear landmarks."""
+    if not os.path.exists(os.path.join(pf.PHOTOS, breed_id, "masks.npz")):
+        return None
+    views, found = pf.load_views(breed_id), []
+    for view in ("front", "head-front"):
+        v = views.get(view)
+        for side, out in (("L", 1.0), ("R", -1.0)):
+            names = [f"ear_tip.{side}", f"ear_root_front.{side}", f"ear_root_outer.{side}"]
+            if v is None or not all(n in v["marks"] for n in names):
+                continue
+            base, axis, across, length, centres, halves = es.ear_profile(v["mask"], *(v["marks"][n] for n in names), EAR_PROFILE)
+            share = lambda p: np.array([(p - base) @ across, (p - base) @ axis]) / length
+            lean = np.arctan2(out * axis[0], -axis[1])      # the photo's rows run down: up is -y
+            found.append((centres / length, halves / length, share(v["marks"][names[1]]), share(v["marks"][names[2]]), lean))
+    if not found:
+        return None
+    centres, halves, root_in, root_out, lean = (np.mean([f[k] for f in found], 0) for k in range(5))
+    # never narrower toward the root than above it: the photo's lowest bands are cut by the slanted root line
+    # (they read half the ear), and a bat ear is widest at its root (make_dog_v2.ear_outline's same trap)
+    # and the tip narrows: the band read at height 1 reaches below it (0.15 of the length wide), and the top
+    # ring drawn that wide subdivided to a square-topped paddle; drawn as a point (0) the closed top, deeper
+    # than wide, creased into a notch
+    halves = np.maximum.accumulate(halves[::-1])[::-1]
+    halves[-1] *= EAR_TIP
+    return centres, halves, root_in, root_out, float(lean)
+
+
+def ear_depth(tree, x, z, y0, reach, front_max):
+    """The target's front-most surface at front-view (x, z): a ray from y0 straight back (+Y). Returns its point,
+    or None where the ray misses, starts inside (the first face met faces away) or first meets skin behind
+    `front_max` (the skull behind the ear)."""
+    hit = tree.ray_cast(Vector((x, y0, z)), Vector((0.0, 1.0, 0.0)), reach)
+    if hit[0] is None or hit[1].y > 0 or hit[0].y > front_max:
+        return None
+    return np.array(hit[0])
+
+
+def build_ear(cloud, tree, skin, height, outline):
+    """The left ear piece (points, quads, designed points) as a cupped bat ear. Its outline is the front photo's
+    (`outline`, photo_ear: bat_ear_grid from the root line to an arched top), turned by the photo's lean and laid
+    in the front view sized and placed on the target ear's tip and crotch. Its front (the bowl) is the target's
+    surface straight behind each grid point (ear_depth); its back lies along that surface's inward normal, as
+    far as the target ear is thick but at least the 80 mm print rule (root EAR_ROOT_MIN up to EAR_ROOT_ZONE of
+    the height, then EAR_FLAP_MIN): so the bowl keeps the target's depth and the thickness goes behind it, and
+    where the ear's outer edge lies on the skull's side its back goes into the skull, not out of the temple.
+    A ring below the root ring is sunk EAR_SINK into the head along one inward normal per column (closed inside).
+    The designed points are what the SUBDIVIDED ear must pass through (fit_limit moves the cage to them)."""
+    centres, halves, root_in, root_out, lean = outline
     tip = cloud[np.argmax(cloud[:, 2])]
-    a = (tip - root) / np.linalg.norm(tip - root)
-    centred = cloud - cloud.mean(0)
-    n = np.linalg.svd(centred - np.outer(centred @ a, a))[2][1]   # least spread across a: the ear's thickness
-    n = n - (n @ a) * a
-    n /= np.linalg.norm(n)
-    if n[1] > 0:                                            # the opening faces forward (-Y)
-        n = -n
-    return root, a, np.cross(a, n), n
+    inner = cloud[cloud[:, 0] < cloud[:, 0].min() + 2.0]
+    crotch = inner[np.argmin(inner[:, 2])]               # the inner edge's foot: where the ear leaves the crown
+    upright = lambda p: rv.turn_2d(p, -lean)              # share space -> the photo's upright frame (outward = +x)
+    scale, shift = rv.fit_scale_shift(upright(np.array([root_in, (0.0, 1.0)])), np.array([crotch[[0, 2]], tip[[0, 2]]]))
+    grid, above = rv.bat_ear_grid(EAR_ROWS - 1, EAR_COLS, EAR_PROFILE, centres, halves, root_in, root_out, EAR_TOP, EAR_ARCH)
+    xz = scale * upright(grid) + shift
+    y0, reach = cloud[:, 1].min() - 12.0, np.ptp(cloud[:, 1]) + 60.0
+    front, seen = np.zeros(above.shape + (3,)), np.zeros(above.shape, bool)
+    for r, c in np.ndindex(above.shape):
+        got = ear_depth(tree, xz[r, c, 0], xz[r, c, 1], y0, reach, cloud[:, 1].max())
+        if got is not None and got[1] > cloud[:, 1].min() - 3.0:   # further forward: the brow, not the ear
+            front[r, c], seen[r, c] = got, True
+    # a grid point the target ear does not reach (the photo's outline is wider) takes its neighbours' depth
+    full = np.ones(above.shape, bool)                     # filled first, so the fit never extrapolates
+    front[..., 1] = rv.fit_grid(rv.fill_grid(front[..., 1], seen), full, 2, 2)
+    front[..., 0], front[..., 2] = xz[..., 0], xz[..., 1]
+    normal = rv.smooth_grid(rv.sheet_normals(front, (0.0, -1.0, 0.0)), EAR_SMOOTH)
+    normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
+    thick, ok_t = np.zeros(above.shape), np.zeros(above.shape, bool)
+    for r, c in np.ndindex(above.shape):                  # the target ear's own thickness along the sheet normal
+        out = tree.ray_cast(Vector(front[r, c] + normal[r, c] * 2.0), Vector(-normal[r, c]), EAR_THICK_MAX + 2.0)
+        if out[0] is not None and out[3] > 2.5:           # longer or none: through the skull or past the rim
+            thick[r, c], ok_t[r, c] = out[3] - 2.0, True
+    thick = rv.fit_grid(rv.fill_grid(thick, ok_t), full, 2, 2) if ok_t.any() else thick   # a wavy back read as a fold
+    least = EAR_MARGIN * height / PRINT_HEIGHT * rv.ear_least(above, EAR_ROOT_MIN, EAR_FLAP_MIN, EAR_ROOT_ZONE)
+    least[-1] *= EAR_TOP_THICK
+    back = front - normal * np.maximum(thick, least)[..., None]
+    # Where the ear still lies on the skull (its outer edge running down the side), a back laid out behind the
+    # front stood out of the temple as a lump: that back is pulled EAR_UNDER under the skull (which holds that
+    # part; the print rule is for the free-standing ear). Sinking those fronts too folded the ear onto its root
+    # (292 crossings).
+    for r, c in np.ndindex(above.shape):
+        q = np.array(skin.find_nearest(Vector(front[r, c]))[0])
+        if np.linalg.norm(front[r, c] - q) < EAR_ON_SKULL:
+            qb, nb = (np.array(v) for v in skin.find_nearest(Vector(back[r, c]))[:2])
+            if (back[r, c] - qb) @ nb > -EAR_UNDER:
+                back[r, c] = qb - nb * EAR_UNDER
+    # the sunk ring: each root column's front and back carried EAR_SINK into the head along ONE inward normal
+    # (the skull's, averaged over the two): carried apart along their own normals, they crossed (67 pairs)
+    inward = np.array([-np.array(skin.find_nearest(Vector(f))[1]) - np.array(skin.find_nearest(Vector(b))[1])
+                       for f, b in zip(front[0], back[0])])
+    inward = EAR_SINK * inward / np.linalg.norm(inward, axis=1, keepdims=True)
+    front, back = np.vstack([[front[0] + inward], front]), np.vstack([[back[0] + inward], back])
+    designed = rv.ear_shell(front, back)
+    return designed.copy(), rv.ear_grid(EAR_ROWS, EAR_COLS), designed
 
 
-def build_ear(cloud, junction, height):
-    """An ear piece (points, quads) from the target's ear cloud (one side). Rows across the ear's long axis;
-    per row the cloud's width and, per column, its front (most forward) and back; the back is pushed out so the
-    cage keeps the print rule's thickness (more at the root)."""
-    root, a, b, n = ear_frame(cloud, junction)
-    la, lb, ln = (cloud - root) @ a, (cloud - root) @ b, (cloud - root) @ n
-    # low < 0: a bat ear runs down the skull's side below its root's middle; that strip lies ON the skull, and
-    # built at print thickness it stood out as a lump on each temple, so the piece starts at EAR_LOW of the cloud
-    top, low = la.max(), np.percentile(la, EAR_LOW)
-    heights = np.linspace(low - EAR_SINK, top - 1.0, EAR_ROWS)
-    half = 0.6 * (heights[1] - heights[0])
-    to_dog = height / PRINT_HEIGHT
-    rows, leasts = [], []
-    for k, h in enumerate(heights):
-        sel = np.abs(la - max(h, low)) < (2.0 if k == EAR_ROWS - 1 else max(half, 3.0))   # the tip row: the tip's own width
-        b0, b1 = np.percentile(lb[sel], 3), np.percentile(lb[sel], 97)
-        inset = -EAR_WIDEN * (b1 - b0)                          # past the cloud's edge: subdivision pulls the rim in
-        share = np.clip(((h - low) / (top - low) - EAR_ROOT_ZONE) / 0.25, 0, 1)   # the root rule up to the root zone's top, then eased to the flap's
-        least = EAR_MARGIN * to_dog * (EAR_ROOT_MIN + share * (EAR_FLAP_MIN - EAR_ROOT_MIN))
-        leasts.append(least)
-        front, back = [], []
-        for bj in np.linspace(b0 + inset, b1 - inset, EAR_COLS):
-            near = sel & (np.abs(lb - bj) < max(0.18 * (b1 - b0), 2.0))
-            f, r = (ln[near].max(), ln[near].min()) if near.sum() >= 3 else (ln[sel].max(), ln[sel].min())
-            r = min(r, f - least)
-            front.append(root + a * h + b * bj + n * f)
-            back.append(root + a * h + b * bj + n * r)
-        rows.append(front + back[::-1])
-    pts = np.array(rows).reshape(-1, 3)
-    quads = rv.ear_grid(EAR_ROWS, EAR_COLS)
-    return pts, quads, n, np.array(leasts)
+def ear_cover(points, ears):
+    """Target vertices under an ear piece: inside it or within EAR_CLEAR of its surface (ears: [(points, quads)]
+    wound outward). Why: the target's ear runs on down the skull's side as a thick ridge (thin_ears stops where
+    the skin is thick), and the head skin laid on that ridge stood out of each temple as a stump under the ear.
+    Left out of the head's target, the skin there is bridged by the fit; the ear piece covers it."""
+    out = np.zeros(len(points), bool)
+    up = Vector((0.0, 0.0, 1.0))
+    for pts, quads in ears:
+        tree = BVHTree.FromPolygons([tuple(p) for p in pts], np.vstack([quads[:, [0, 1, 2]], quads[:, [0, 2, 3]]]).tolist())
+        lo, hi = pts.min(0) - EAR_CLEAR, pts.max(0) + EAR_CLEAR
+        for i in np.nonzero(((points > lo) & (points < hi)).all(1))[0]:
+            p = Vector(points[i])
+            if tree.find_nearest(p)[3] < EAR_CLEAR:
+                out[i] = True
+                continue
+            # inside: an odd number of crossings straight up (the nearest face's normal misjudged it, and the
+            # brow and cheeks fell under the ear: 7,285 vertices)
+            hits, o = 0, p
+            while (h := tree.ray_cast(o, up))[0] is not None:
+                hits, o = hits + 1, h[0] + up * 1e-3
+            out[i] = hits % 2 == 1
+    return out
 
 
 def outward(pts, quads):
@@ -364,11 +468,12 @@ def evaluated(obj):
     return pts, tris, piece, normals
 
 
-def fit_limit(obj, head_ids, ear_ids, mirror_all, tree, skin_points, ears, least_rows):
-    """Rounds: every head (ear) cage vertex moves by its subdivided point's miss to the target's head skin (ear),
-    averaged with the pull of the target points it is nearest to that the surface misses (both ways: one way
-    alone leaves the nose pad and the nose roll inside the cage's smooth surface); then the ear backs are pushed
-    out again to their row's least thickness, and the whole is symmetrized."""
+def fit_limit(obj, head_ids, ear_ids, mirror_all, tree, skin_points, designed):
+    """Rounds: every head cage vertex moves by its subdivided point's miss to the target's head skin, averaged
+    with the pull of the target points it is nearest to that the surface misses (both ways: one way alone leaves
+    the nose pad and the nose roll inside the cage's smooth surface); every ear cage vertex by EAR_FIT of its
+    subdivided point's miss to its designed point (build_ear), so the SUBDIVIDED ear has the designed bowl, rim
+    and thickness; then the whole is symmetrized. Returns the cage's points."""
     from mathutils import kdtree
     me = obj.data
     nb = rv.neighbours(np.array([p.vertices[:] for p in me.polygons]), len(me.vertices))
@@ -392,8 +497,8 @@ def fit_limit(obj, head_ids, ear_ids, mirror_all, tree, skin_points, ears, least
                 count[k] += 1
         has = count > 0
         miss[head_ids[has]] = 0.5 * (miss[head_ids[has]] + pull[has] / count[has, None])
-        # The ears are NOT fitted: drawn onto the target's thin ear, front and back met the same skin and the
-        # piece folded (60-90 crossings, 0.04 mm at 80 mm); build_ear's cloud sampling and EAR_WIDEN place them.
+        # The ears are NOT fitted to the target: drawn onto its thin ear, front and back met the same skin and the
+        # piece folded (60-90 crossings, 0.04 mm at 80 mm). They go to their own designed points (below).
         # Trap: a raw per-vertex miss runs away where the surface lags its cage (the box's midline edges shot
         # 68 mm out) and folds the eye's inset rings into the socket. So the move field is averaged over
         # neighbours, capped per round, and the head is relaxed along its surface (normal part dropped).
@@ -406,24 +511,12 @@ def fit_limit(obj, head_ids, ear_ids, mirror_all, tree, skin_points, ears, least
         lap -= np.einsum("ij,ij->i", lap, normal)[:, None] * normal
         pts[head_ids] += TANGENT_RELAX * lap
         pts = pts + FIT_STEP * miss
-        for s, (ids, n, least) in least_rows.items():
-            pts[ids] = keep_thick(pts[ids], n, least)
+        for s, ids in ear_ids.items():
+            pts[ids] += EAR_FIT * (designed[s] - sub[ids])
         pts = rv.symmetrize(pts, mirror_all)
         me.vertices.foreach_set("co", pts.ravel())
         me.update()
-
-
-def keep_thick(ear_pts, n, least):
-    """Ear ring vertices (rows of front then back): each back at least `least[row]` behind its front along n."""
-    m = 2 * EAR_COLS
-    p = ear_pts.reshape(EAR_ROWS, m, 3).copy()
-    for r in range(EAR_ROWS):
-        for j in range(EAR_COLS):
-            f, k = p[r, j], m - 1 - j
-            gap = (f - p[r, k]) @ n
-            if gap < least[r]:
-                p[r, k] -= n * (least[r] - gap)
-    return p.reshape(-1, 3)
+    return coords(me)
 
 
 def stats(d):
@@ -559,27 +652,27 @@ def gates(obj, quads, pieces, tg, n_mirror, height, ring_c, ring_n, budget):
     there = np.linalg.norm(nearest(tg["skin"], head_pts) - head_pts, axis=1)
     back = np.linalg.norm(nearest(sub_tree, tg["skinPoints"]) - tg["skinPoints"], axis=1)
     report["headMm"] = {"meanP95Max": stats(np.concatenate([there, back])), "dogToTarget": stats(there), "targetToDog": stats(back)}
+    # the ears are judged where they show: points outside the head's skin (the root sunk in the skull is
+    # neither seen nor printed on its own); the target's thin ear both ways
+    outside = np.array([(Vector(p) - h[0]).dot(h[1]) > 0 for p, h in ((p, sub_tree.find_nearest(Vector(p))) for p in pts)])
     for s, p in (("L", 2), ("R", 3)):
-        e = pts[piece == p]
+        e = pts[(piece == p) & outside]
         et = BVHTree.FromPolygons([tuple(x) for x in pts], tris[(piece[tris] == p).all(1)].tolist())
         there = np.linalg.norm(nearest(tg[s], e) - e, axis=1)
         back = np.linalg.norm(nearest(et, tg["earPoints"][s]) - tg["earPoints"][s], axis=1)
-        report[f"ear{s}Mm"] = stats(np.concatenate([there, back]))
-    # print thickness: a ray straight in from each ear skin point to its far side, 2nd percentile, at 80 mm
+        report[f"ear{s}Mm"] = {"meanP95Max": stats(np.concatenate([there, back])), "dogToTarget": stats(there), "targetToDog": stats(back)}
+    # print thickness: a ray straight in from each shown ear point to its far side, 2nd percentile, at 80 mm;
+    # root up to EAR_ROOT_ZONE of the shown ear's height, flap above
     scale = PRINT_HEIGHT / height
-    ear_ids = np.nonzero(piece == 2)[0]
+    ear_ids = np.nonzero((piece == 2) & outside)[0]
     et = BVHTree.FromPolygons([tuple(x) for x in pts], tris[(piece[tris] == 2).all(1)].tolist())
     lowest = pts[ear_ids][:, 2].min()
     tall = np.ptp(pts[ear_ids][:, 2])
     depth = {"root": [], "flap": []}
     for i in ear_ids:
         hit = et.ray_cast(Vector(pts[i] - normals[i] * 0.01), Vector(-normals[i]), height)
-        if hit[0] is None:
-            continue
-        zone = (pts[i][2] - lowest) / tall
-        if zone < 0.2:
-            continue                                        # sunk in the crown: never printed on its own
-        depth["root" if zone < EAR_ROOT_ZONE else "flap"].append(hit[3])
+        if hit[0] is not None:
+            depth["root" if (pts[i][2] - lowest) / tall < EAR_ROOT_ZONE else "flap"].append(hit[3])
     report["thinnestAt80mm"] = {k: round(float(np.percentile(v, 2)) * scale, 2) if v else None for k, v in depth.items()}
     report["earRule"] = {"flapMin": EAR_FLAP_MIN, "rootMin": EAR_ROOT_MIN}
     return report
@@ -591,6 +684,7 @@ def main():
     ap.add_argument("name")
     ap.add_argument("--out", required=True)
     ap.add_argument("--n", type=int, default=10)
+    ap.add_argument("--breed-id", default=None, help="photo folder id (default: the name, lower case, dashed)")
     ap.add_argument("--neck", type=int, default=396)
     ap.add_argument("--no-detail", action="store_true", help="leave the cage under a plain Subdivision (no Multires)")
     args = ap.parse_args(argv)
@@ -612,22 +706,30 @@ def main():
     eye_l = nearest(tg["skin"], [eye_l])[0]
     body_pts, body_quads, ring_new = cut_body(body, ring)
 
+    outline = photo_ear(args.breed_id or args.name.lower().replace(" ", "-"))
+    if outline is None:
+        raise SystemExit(f"retopo_head: no front photo ear outline for {args.name} (masks.npz + ear landmarks)")
+    # The ear stands on the skull UNDER it, which the target does not have (its ear runs on into the head as a
+    # thick root ridge): so the ear is built twice, first on the target's skin, then on the skull that skin
+    # makes once the first ear's cover is laid as a membrane (head_target covered). The head is laid and fitted
+    # on that skull; the box and the eye stay the uncovered target's (the face does not move when ears change).
+    skull = tg["skin"]
+    for _ in range(EAR_PASSES):
+        ep, eq, designed = build_ear(tg["earPoints"]["L"], tg["seed"], skull, tg["height"], outline)
+        if outward(ep, eq) < 0:
+            eq = eq[:, ::-1]
+        ears = {"L": (ep, eq), "R": (ep * (-1, 1, 1), eq[:, ::-1])}     # the right ear is the left's mirror
+        fit_tg = head_target(target, ring_c, ring_n, ear_cover(coords(target.data), [ears["L"], ears["R"]]))
+        skull = fit_tg["skin"]
+    designed = {"L": designed, "R": designed * (-1, 1, 1)}
     lo, hi = tg["skinPoints"].min(0), tg["skinPoints"].max(0)
     lo[0], hi[0] = -max(-lo[0], hi[0]), max(-lo[0], hi[0])             # symmetric about x = 0
     counts = (args.n, max(2, round(args.n * (hi[1] - lo[1]) / (hi[0] - lo[0]))), args.n)
     box_pts, hq, hmirror, rim, eye_rims, unit = box_layout(counts, lo, hi, ring_c, eye_l)
-    seeds = seed(box_pts, unit, tg["skin"], tg["seed"], lo, hi)
-    head_pts, rim = lay_head(seeds, box_pts, hq, hmirror, rim, ring_pts, tg["skin"])
-
-    ears = {}
-    for s, sign in (("L", 1), ("R", -1)):
-        if s == "L":
-            ep, eq, en, least = build_ear(tg["earPoints"]["L"], tg["earRoot"]["L"], tg["height"])
-            if outward(ep, eq) < 0:
-                eq = eq[:, ::-1]
-            ears[s] = (ep, eq, en, least)
-        else:
-            ears[s] = (ears["L"][0] * (-1, 1, 1), ears["L"][1][:, ::-1])
+    # two heads from the same box: on the target as it is (the face) and on the skull under the ears
+    face_pts, _ = lay_head(seed(box_pts, unit, tg["skin"], tg["seed"], lo, hi), box_pts, hq, hmirror, rim, ring_pts, tg["skin"])
+    head_pts, rim = lay_head(seed(box_pts, unit, fit_tg["skin"], fit_tg["seed"], lo, hi), box_pts, hq, hmirror, rim,
+                             ring_pts, fit_tg["skin"])
 
     # one object: body, head (its rim welded onto the body's ring ids), ears
     nb = len(body_pts)
@@ -648,10 +750,28 @@ def main():
     mirror_all = mirror_by_tree(pts)
     obj = make_object(f"{args.name}_r1", pts, quads, pieces, body)
 
-    n_l, least = ears["L"][2], ears["L"][3]
-    least_rows = {"L": (ear_ids["L"], n_l, least), "R": (ear_ids["R"], n_l * (-1, 1, 1), least)}
     head_ids = nb + np.arange(len(free))
-    fit_limit(obj, head_ids, ear_ids, mirror_all, tg["skin"], tg["skinPoints"][::3], {"L": tg["L"], "R": tg["R"]}, least_rows)
+    # The face must not move when the ears change (the owner judged it): the head is fitted twice, on the target
+    # as it is and on the skull under the ears (ear_cover), and each vertex takes the second as far as it is
+    # near an ear (near_weight over EAR_BLEND mm). Fitted once on the covered skull, the face moved 0.2 mm mean,
+    # 3.5 mm at the cheek: the fit's averaged move field couples the whole head.
+    start = coords(obj.data)
+    face = start.copy()
+    face[head_ids] = face_pts[free]
+    fitted = []
+    for p0, t_ in ((face, tg), (start, fit_tg)):
+        obj.data.vertices.foreach_set("co", p0.ravel())
+        obj.data.update()
+        fitted.append(fit_limit(obj, head_ids, ear_ids, mirror_all, t_["skin"], t_["skinPoints"][::3], designed))
+    ear_all = np.vstack([designed["L"], designed["R"]])
+    d = np.array([np.linalg.norm(ear_all - p, axis=1).min() for p in fitted[1][head_ids]])
+    w = rv.near_weight(d, *EAR_BLEND)[:, None]
+    pts = fitted[1].copy()
+    pts[head_ids] = w * fitted[1][head_ids] + (1 - w) * fitted[0][head_ids]
+    pts = rv.symmetrize(pts, mirror_all)
+    obj.data.vertices.foreach_set("co", pts.ravel())
+    obj.data.update()
+    tg = fit_tg
 
     untangled = untangle(obj, head_ids, mirror_all, rv.neighbours(quads, len(pts)))
     budget = {"head": int(len(hq)), "earL": int(len(ears["L"][1])), "earR": int(len(ears["R"][1])), "body": int(len(body_quads)),
