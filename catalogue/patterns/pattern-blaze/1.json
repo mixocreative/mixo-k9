@@ -8,6 +8,7 @@
     "zh-Hant": "白色面紋",
     "ja": "ブレーズ"
   },
+  "retired": true,
   "generator": {
     "id": "stencil",
     "version": 1

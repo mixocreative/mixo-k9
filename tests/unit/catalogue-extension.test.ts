@@ -50,7 +50,8 @@ test('every catalogue item loads; a breed lists the items it has the bones for a
   // The fixture breed has two bones: a pose that turns a leg is hidden from it, not broken by it (rule 4).
   const offered = listForBreed(catalogue, fixtureBreed);
   const hasBones = (item: (typeof catalogue.items)[number]) => (item.needs?.bones ?? []).every((bone) => bone in fixtureBreed.boneMap);
-  expect(offered).toEqual(catalogue.items.filter(hasBones));
+  // A retired item is never listed, whatever it needs (pattern-blaze 1, which needs no bone at all).
+  expect(offered).toEqual(catalogue.items.filter((item) => !item.retired && hasBones(item)));
   expect(offered.length).toBeGreaterThan(0);
 });
 
