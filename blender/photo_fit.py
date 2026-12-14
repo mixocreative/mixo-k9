@@ -159,17 +159,47 @@ def measure(views, points, tris, model):
     return out
 
 
+# Landmarks seen in two or more views are placed in 3D (triangulated through the solved cameras) and the
+# head is warped onto them once, before the rounds: the French Bulldog's chin sat 31 mm too high and its
+# stop 19 mm too low (a flat, tall face read as a pig snout), more than capped rounds ever move.
+WARP_MARKS = ("nose", "eye.L", "stop", "chin", "ear_root_front.L", "ear_root_back.L")
+
+
+def triangulate(views, seen, names):
+    """{name: 3D point} of each landmark seen in 2+ views: least squares through every solved camera,
+    then made L/R symmetric (midline names on X = 0, a .L point averaged with its .R partner mirrored)."""
+    out = {}
+    for n in names:
+        rows, rhs = [], []
+        for view, v in views.items():
+            if n in v["marks"]:
+                R, s, t = seen[view]["cam"]
+                rows += [s * R[0], -s * R[1]]
+                rhs += [v["marks"][n][0] - t[0], v["marks"][n][1] - t[1]]
+        if len(rows) >= 4:
+            out[n] = np.linalg.lstsq(np.array(rows), np.array(rhs), rcond=None)[0]
+    for n in list(out):
+        if n.endswith(".L") and n[:-2] + ".R" in out:
+            out[n] = 0.5 * (out[n] + out[n[:-2] + ".R"] * (-1, 1, 1))
+        elif not n.endswith((".L", ".R")):
+            out[n][0] = 0.0
+    return out
+
+
 def smoothed(points, mean):
     """A stand-in for the subdivided surface: the cage, half-way to its neighbours' mean."""
     return 0.5 * points + 0.5 * mean(points)
 
 
-def fit(views, points, quads, mean, landmarks, mirror, keep, height, outline=None, outward=None, ears=(), rounds=ROUNDS):
+def fit(views, points, quads, mean, landmarks, mirror, keep, height, outline=None, outward=None, ears=(), rounds=ROUNDS,
+        warp=None, anchors=()):
     """The cage `points` moved toward every view's outline and the FIT_MARKS landmarks. `landmarks` =
     {name: vertex indices} (their mean is the landmark); `mean` = the neighbour-mean function; `keep` =
     vertices never moved one by one. `outline` (bool per vertex) = may be pushed by an outline (the
     owner: only above the elbows and hocks); `outward` (bool) = pushed only outward (legs, tail, ears).
     `ears` = [(vertex indices, side)]: each ear moved as a whole shape (similarity to its landmarks).
+    `warp(src, dst)` (breed_landmarks.warp) and `anchors` (vertices that must stay, e.g. the body behind
+    the neck): the one-off head warp onto the triangulated WARP_MARKS.
     Returns (points, [per-round {"iou": mean, "landmarkMm": mean}])."""
     tris = np.concatenate([quads[:, :3], quads[:, [0, 2, 3]]])
     free = np.ones(len(points), bool)
@@ -177,6 +207,16 @@ def fit(views, points, quads, mean, landmarks, mirror, keep, height, outline=Non
     outline = np.ones(len(points), bool) if outline is None else outline
     outward = np.zeros(len(points), bool) if outward is None else outward
     history, best = [], (None, np.inf)
+    if warp is not None:
+        proxy = smoothed(points, mean)
+        model = {n: proxy[i].mean(0) for n, i in landmarks.items()}
+        photo = triangulate(views, measure(views, proxy, tris, model), WARP_MARKS)
+        src = {n: model[n] for n in photo} | {f"a{i}": proxy[i] for i in anchors}   # never "_" names: warp() skips them
+        dst = dict(photo) | {f"a{i}": proxy[i] for i in anchors}
+        moved = warp(src, dst)(proxy) - proxy
+        moved[~free] = 0
+        points = points + moved
+        points = 0.5 * (points + points[mirror] * (-1, 1, 1))
     for _ in range(rounds):
         proxy = smoothed(points, mean)
         model = {n: proxy[i].mean(0) for n, i in landmarks.items()}
@@ -246,6 +286,10 @@ def selftest():
     m = np.zeros((10, 10), bool)
     m[2:8, 3:7] = True
     assert len(edge_pixels(m)) == 2 * 6 + 2 * 4 - 4
+    views = {v: {"marks": {"nose": project(c, np.array([[3.0, -40.0, 20.0]]))[0]}} for v, c in
+             (("side", (basis(*LOOK_FROM["side"]), 1.5, np.zeros(2))), ("top", (basis(*LOOK_FROM["top"]), 2.0, np.ones(2))))}
+    seen = {v: {"cam": c} for v, c in (("side", (basis(*LOOK_FROM["side"]), 1.5, np.zeros(2))), ("top", (basis(*LOOK_FROM["top"]), 2.0, np.ones(2))))}
+    assert np.abs(triangulate(views, seen, ["nose"])["nose"] - (0, -40, 20)).max() < 1e-6   # and put on the middle line
     turn = similarity(pts, pts * 1.2 + 5)
     assert np.abs(turn(pts) - (pts * 1.2 + 5)).max() < 1e-6
     c = pts.mean(0)

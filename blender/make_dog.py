@@ -1369,7 +1369,8 @@ def build(name, breed_id, report, coll, rig, body, target, leg_target, force, ex
         ear_sets = [(rows[1:].ravel(), s_) for s_, rows in (("L", parts.ear), ("R", parts.mirror[parts.ear]))]
         shaped, report["photoFit"] = photo_fit.fit(photo_fit.load_views(breed_id), shaped, quads,
                                                    neighbours_mean(edges, len(shaped)), marks_at, mirror, keep, height,
-                                                   outline=~lower, outward=outward, ears=ear_sets)
+                                                   outline=~lower, outward=outward, ears=ear_sets, warp=marks.warp,
+                                                   anchors=np.nonzero((head_w < 0.02) & (shaped[:, 0] >= 0) & ~group(EAR_TAIL))[0][::6])
     set_basis(body, shaped)
     plain = np.zeros(len(shaped), bool)
     plain[keep] = True
