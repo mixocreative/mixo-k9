@@ -12,16 +12,19 @@ const BASE = '/mixo-k9/';
  * the dev server, copied into dist/ by the build. It is not in public/ because breeds/ is written by
  * `npm run package:breed` at the repo root and read there by the tests and guards.
  * Trap: `_fixture` (the test breed) is left out of the build; it is not in breeds.json and must never ship.
+ * K9_BREEDS_ROOT serves a test package root instead, on the dev server only (base v2: `.tmp/dogbuild/v2/breeds`,
+ * launch config `k9-v2-dev`); the build always copies breeds/, so a test package can never ship.
  */
 function serveBreeds(): Plugin {
   const root = path.resolve('breeds');
+  const served = path.resolve(process.env.K9_BREEDS_ROOT ?? 'breeds');
   return {
     name: 'k9-serve-breeds',
     configureServer(server) {
       server.middlewares.use(`${BASE}breeds`, (request, response, next) => {
-        const file = path.join(root, decodeURIComponent((request.url ?? '').split('?')[0]));
-        // Stay inside breeds/: a path with `..` must not read the rest of the disk.
-        if (!file.startsWith(root + path.sep) || !existsSync(file) || !statSync(file).isFile()) return next();
+        const file = path.join(served, decodeURIComponent((request.url ?? '').split('?')[0]));
+        // Stay inside the served root: a path with `..` must not read the rest of the disk.
+        if (!file.startsWith(served + path.sep) || !existsSync(file) || !statSync(file).isFile()) return next();
         response.setHeader('Content-Type', file.endsWith('.json') ? 'application/json' : 'model/gltf-binary');
         createReadStream(file).pipe(response);
       });
