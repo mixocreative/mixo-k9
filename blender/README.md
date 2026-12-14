@@ -40,6 +40,13 @@ dog**, a 1,918-quad mesh with Multires (2 levels) then Armature, exported as its
 1 mm and each dog is at true size. A plain glTF export is in mm; `npm run package:breed` detects that
 (rest height over 10) and scales it to metres (`tools/k9/glbUnits.ts`). Every threshold in `make_dog.py` is in mm. Debt: `placeholder/make_labrador_cage.py --seed` and `parts/make_parts.py` still write a metre file (run `to_mm.py` after them).
 
+### Ears may sink into the head, thickness minimums apply
+
+DECISIONS D-EAR-1. An ear (and the tail root) may pass into the head, neck or body; the export unions the
+solid. But at an 80 mm print the ear is at least 2.5 mm thick across the flap and 4 mm at the root (an
+edited ear must keep a loop round its edge and rounded rims). `make_dog.py` reports `earFlap`, `earRoot`
+and `partIntoBody`, and fails a dog below the minimums or with any other self-crossing.
+
 ### Why no Mirror modifier
 
 Each dog is one full, exactly symmetric mesh; edit it with X-mirror and Topology Mirror on (saved on in
@@ -56,6 +63,9 @@ breed, a 320 MB `dogs.blend`, broken by any cage edit and not editable by a pers
 - **The master's layout, shaped per breed.** 1,918 quads x 16 is 61,376 exported triangles on every breed.
 - **The photos are the truth for the head.** `make_dog.py`'s `EYES` holds each breed's eye place, measured on
   its `side.png` and `head-front.png` (the measures are in the comment beside each entry).
+  `photo_fit.py` (numpy only, `python blender/photo_fit.py` = selftest) fits the base mesh to ALL photo views: a scaled-orthographic
+  camera per view solved from `landmarks.json`, outline vertices pushed to the photo mask's edge, landmark vertices pulled, moves
+  averaged, smoothed and kept L/R symmetric; make_dog runs it when the breed has `masks.npz` (report `photoFit`). Judge: `reference/photo_sheet.py`.
   `reference/silhouette_iou.py` scores the export against the photos (side, front, top, head-front);
   `BAD_PHOTOS` there lists the photos that show something else, with the reason, and they are never scored.
 - **Ears and tail.** astra-review's ears and tail (`placeholder/cage_parts.json`, laid by a similarity on the

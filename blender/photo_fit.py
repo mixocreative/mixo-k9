@@ -36,7 +36,11 @@ ROUNDS = 12          # fit rounds; each moves at most STEP of what the views ask
 STEP = 0.5
 SMOOTH = 4           # neighbour averages of the move field each round: no single vertex jumps
 OUTLINE_PX = 1.5     # a projected vertex this close to the drawn outline is ON it
-PUSH_MAX = 0.04      # the most one round pushes a vertex, as a share of the dog's height
+PUSH_MAX = 0.01      # the most one round pushes a vertex, as a share of the dog's height (0.04 pinched the legs, 2026-12-14)
+# The landmarks the fit PULLS toward (all of them are judged): the face, the ears and the tail. Paws,
+# withers, chin and stop moved the legs and back by a placing error; the outline does that job gently.
+FIT_MARKS = ("nose", "eye.L", "eye.R", "ear_tip.L", "ear_tip.R", "ear_root_front.L", "ear_root_front.R",
+             "ear_root_back.L", "ear_root_back.R", "tail_root", "tail_tip")
 
 
 def load_views(breed_id):
@@ -150,7 +154,8 @@ def measure(views, points, tris, model):
         names = [n for n in v["marks"] if n in model]
         err = np.linalg.norm(project(cam, np.array([model[n] for n in names])) - np.array([v["marks"][n] for n in names]), axis=1)
         out[view] = {"iou": float((drawn & v["mask"]).sum() / max((drawn | v["mask"]).sum(), 1)),
-                     "landmarkMm": float(err.mean() / cam[1]), "cam": cam, "drawn": drawn}
+                     "landmarkMm": float(err.mean() / cam[1]), "cam": cam, "drawn": drawn,
+                     "worst": (names[int(np.argmax(err))], float(err.max() / cam[1]))}
     return out
 
 
@@ -159,13 +164,18 @@ def smoothed(points, mean):
     return 0.5 * points + 0.5 * mean(points)
 
 
-def fit(views, points, quads, mean, landmarks, mirror, keep, height, rounds=ROUNDS):
-    """The cage `points` moved toward every view's outline and landmarks. `landmarks` = {name: vertex
-    indices} (their mean is the landmark); `mean` = the neighbour-mean function; `keep` = vertices never
-    moved. Returns (points, [per-round {"iou": mean, "landmarkMm": mean}])."""
+def fit(views, points, quads, mean, landmarks, mirror, keep, height, outline=None, outward=None, ears=(), rounds=ROUNDS):
+    """The cage `points` moved toward every view's outline and the FIT_MARKS landmarks. `landmarks` =
+    {name: vertex indices} (their mean is the landmark); `mean` = the neighbour-mean function; `keep` =
+    vertices never moved one by one. `outline` (bool per vertex) = may be pushed by an outline (the
+    owner: only above the elbows and hocks); `outward` (bool) = pushed only outward (legs, tail, ears).
+    `ears` = [(vertex indices, side)]: each ear moved as a whole shape (similarity to its landmarks).
+    Returns (points, [per-round {"iou": mean, "landmarkMm": mean}])."""
     tris = np.concatenate([quads[:, :3], quads[:, [0, 2, 3]]])
     free = np.ones(len(points), bool)
     free[keep] = False
+    outline = np.ones(len(points), bool) if outline is None else outline
+    outward = np.zeros(len(points), bool) if outward is None else outward
     history, best = [], (None, np.inf)
     for _ in range(rounds):
         proxy = smoothed(points, mean)
@@ -173,7 +183,8 @@ def fit(views, points, quads, mean, landmarks, mirror, keep, height, rounds=ROUN
         seen = measure(views, proxy, tris, model)
         score = np.mean([1 - s["iou"] for s in seen.values()]) * height + np.mean([s["landmarkMm"] for s in seen.values()])
         history.append({"iou": round(float(np.mean([s["iou"] for s in seen.values()])), 4),
-                        "landmarkMm": round(float(np.mean([s["landmarkMm"] for s in seen.values()])), 2)})
+                        "landmarkMm": round(float(np.mean([s["landmarkMm"] for s in seen.values()])), 2),
+                        "views": {k: [round(v["iou"], 3), round(v["landmarkMm"], 1), v["worst"][0], round(v["worst"][1], 1)] for k, v in seen.items()}})
         if score >= best[1] - 1e-3:
             break
         best = (points.copy(), score)
@@ -182,27 +193,43 @@ def fit(views, points, quads, mean, landmarks, mirror, keep, height, rounds=ROUN
             R, s, t = seen[view]["cam"]
             uv = project(seen[view]["cam"], proxy)
             drawn_edge = edge_pixels(seen[view]["drawn"], frame=True)
-            on = np.nonzero(np.linalg.norm(uv - drawn_edge[nearest(uv, drawn_edge)], axis=1) < OUTLINE_PX)[0]
+            on = np.nonzero((np.linalg.norm(uv - drawn_edge[nearest(uv, drawn_edge)], axis=1) < OUTLINE_PX) & outline)[0]
             photo_edge = edge_pixels(v["mask"])
             if len(on) and len(photo_edge):
                 d2 = photo_edge[nearest(uv[on], photo_edge)] - uv[on]
                 d3 = (d2[:, :1] * R[0] - d2[:, 1:] * R[1]) / s          # pixels down = up negative
                 length = np.linalg.norm(d3, axis=1, keepdims=True)
                 d3 *= np.minimum(1, PUSH_MAX * height / np.maximum(length, 1e-9))
+                out_way = proxy[on] - mean(proxy)[on]                      # outward: away from the neighbours' mean
+                d3[outward[on] & ((d3 * out_way).sum(1) < 0)] = 0
                 np.add.at(move, on, d3)
                 np.add.at(votes, on, 1)
             for name, idx in landmarks.items():                       # a landmark seen pulls its vertices
-                if name in v["marks"]:
+                if name in v["marks"] and name in FIT_MARKS:
                     d2 = v["marks"][name] - project(seen[view]["cam"], model[name][None])[0]
                     move[idx] += 2 * (d2[0] * R[0] - d2[1] * R[1]) / s
                     votes[idx] += 2
         move = np.where(votes[:, None] > 0, move / np.maximum(votes, 1)[:, None], 0)
         for _ in range(SMOOTH):
             move = 0.5 * move + 0.5 * mean(move)
+        whole = [(idx, similarity(points[idx], points[idx] + move[idx])) for idx, _ in ears]   # before the keep mask zeroes them
         move[~free] = 0
         points = points + STEP * move
+        for idx, turn in whole:
+            points[idx] = points[idx] + STEP * (turn(points[idx]) - points[idx])
         points = 0.5 * (points + points[mirror] * (-1, 1, 1))         # L/R the same: average with the mirror
     return best[0] if best[0] is not None else points, history
+
+
+def similarity(src, dst, least=1.0):
+    """The move-turn-scale (Umeyama) taking src onto dst, as a function; its scale kept at `least` or more
+    (a shrunk ear loses the thickness it was built with: 1.0 by default)."""
+    a, b = src.mean(0), dst.mean(0)
+    u, sv, vt = np.linalg.svd((dst - b).T @ (src - a))
+    d = np.diag([1, 1, np.sign(np.linalg.det(u @ vt))])
+    turn = u @ d @ vt
+    scale = max(least, (sv * np.diag(d)).sum() / max(((src - a) ** 2).sum(), 1e-12))
+    return lambda q: (q - a) @ (scale * turn).T + b
 
 
 def selftest():
@@ -219,6 +246,10 @@ def selftest():
     m = np.zeros((10, 10), bool)
     m[2:8, 3:7] = True
     assert len(edge_pixels(m)) == 2 * 6 + 2 * 4 - 4
+    turn = similarity(pts, pts * 1.2 + 5)
+    assert np.abs(turn(pts) - (pts * 1.2 + 5)).max() < 1e-6
+    c = pts.mean(0)
+    assert np.abs(similarity(pts, pts * 0.5, 0.85)(pts) - ((pts - c) * 0.85 + 0.5 * c)).max() < 1e-6     # never shrunk below 0.85
     print("photo_fit selftest PASS")
 
 

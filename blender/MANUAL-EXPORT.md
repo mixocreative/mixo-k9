@@ -21,6 +21,13 @@ Dog names and their ids in the app: the id is the name in lower case with dashes
 but its package id is **`labrador-placeholder`**, titled "Labrador (draft base mesh)". Every other title
 is "<Breed> (draft)".
 
+## Ears may sink into the head, thickness minimums apply
+
+DECISIONS D-EAR-1. An ear (and the tail root) may pass into the head, neck or body; the export unions the
+solid. But at an 80 mm print the ear is at least 2.5 mm thick across the flap and 4 mm at the root (an
+edited ear must keep a loop round its edge and rounded rims). `make_dog.py` reports `earFlap`, `earRoot`
+and `partIntoBody`, and fails a dog below the minimums or with any other self-crossing.
+
 ## Why no Mirror modifier
 
 Each dog is one full, exactly symmetric mesh; edit it with X-mirror and Topology Mirror on (saved on in
