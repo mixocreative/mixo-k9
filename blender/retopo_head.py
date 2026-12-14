@@ -589,7 +589,7 @@ def untangle(obj, head_ids, mirror_all, nb):
     return UNTANGLE_ROUNDS
 
 
-def add_detail(obj, tg, ring_c, ring_n, ears=None):
+def add_detail(obj, tg, ring_c, ring_n, keep_out=()):
     """The head's detail as a Multires (level LEVELS) laid on the target, the way the v2 dog keeps the target's
     wrinkles off its loops (D-FIT-2): each subdivided head point moves along its normal to the target's head skin
     (within DETAIL_REACH, faded in over DETAIL_FADE mm ahead of the neck ring); ears and body stay smooth (the
@@ -605,16 +605,17 @@ def add_detail(obj, tg, ring_c, ring_n, ears=None):
     smooth, tris, piece, normals = evaluated(obj)
     normals = normals / np.maximum(np.linalg.norm(normals, axis=1)[:, None], 1e-9)
     fade = np.clip(((smooth - ring_c) @ ring_n) / DETAIL_FADE, 0, 1) * (piece <= 1)
-    if ears is not None:
-        # none near an ear: there the skin target is the membrane laid under the ears (head_target covered),
-        # and its edge against the target's crown came through the detail as a jagged ridge between the ears
-        from mathutils import kdtree
-        kd = kdtree.KDTree(len(ears))
-        for k, e in enumerate(ears):
+    from mathutils import kdtree
+    for points, near, far in keep_out:
+        # none near `points` (each (points, near mm, far mm)): near an ear the skin target is the membrane laid
+        # under it (head_target covered), whose edge against the crown came through as a jagged ridge; near
+        # an opened eye or mouth (retopo_face) it is Hunyuan's closed lids and lips
+        kd = kdtree.KDTree(len(points))
+        for k, e in enumerate(points):
             kd.insert(e, k)
         kd.balance()
         d = np.array([kd.find(p)[2] for p in smooth])
-        fade *= 1 - rv.near_weight(d, *DETAIL_EAR)
+        fade *= 1 - rv.near_weight(d, near, far)
     move = np.zeros_like(smooth)
     for i in np.nonzero(fade > 0)[0]:
         best = None
@@ -808,7 +809,7 @@ def main():
     report.update(gates(obj, quads, pieces, tg, mirror_all, tg["height"], ring_c, ring_n, budget))
     report["untangleRounds"] = untangled
     if not args.no_detail:
-        report["detail"] = add_detail(obj, tg, ring_c, ring_n, ear_all)
+        report["detail"] = add_detail(obj, tg, ring_c, ring_n, [(ear_all, *DETAIL_EAR)])
         d = gates(obj, quads, pieces, tg, mirror_all, tg["height"], ring_c, ring_n, budget)
         report["detail"].update({k: d[k] for k in ("crossings", "headMm", "earLMm", "thinnestModelMm", "thinnestAt80mm")})
     # the inner eye rims and the neck rim, in the r1 object's ids, for R2

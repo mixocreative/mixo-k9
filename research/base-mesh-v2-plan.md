@@ -131,6 +131,8 @@ tongue) on the one skeleton -> weld at the neck ring. R1 built for the French Bu
 `.tmp/dogbuild/r1b-frenchie_ears.jpg`): the ears rebuilt as cupped bat ears from the front photo's outline, temple
 stumps gone; from the front they read as the photo's, from 3/4 and the side still thick and blunt-tipped (print rule).
 R1c (2026-12-15, D-EAR-4, sheet `.tmp/dogbuild/r1c-frenchie_ears.jpg`): the ears thin (6 / 3 mm model, true to the target)
+
+R2 (2026-12-15, D-FACE-R2, sheet `.tmp/dogbuild/r2-frenchie_face.jpg`): `blender/retopo_face.py` (rules in `face_cut.py`) cuts open eyes at the photo's triangulated eye landmark (separate eyeballs, lid loops, socket) and a mouth line with corners, a closed cavity and a tongue into the R1 head. All gates pass on the French Bulldog. Next: bigger eyes and a lighter socket rim, sealed lips, smoother chin, then a long-muzzle breed; R3 rigs the lids and jaw.
 and cupped into the photo's conch, their foot kept on the skull (no seam), the crown's detail faded near them; they read as
 the photo's from the front, 3/4, side and rear 3/4; the print rule moves to the export (next step written in D-EAR-4).
 Open consequences: paint, parts and sliders across dogs whose heads differ in topology; the fit keys do not exist on
