@@ -1,6 +1,6 @@
 # blender/reference/ - Hunyuan3D reference meshes
 
-Realistic dog meshes made with Tencent Hunyuan3D (decision 2026-12-14). **Since DECISIONS D-SURFACE-1 (same day) each one IS its breed's dog**: `blender/make_surface.py` cleans it to 90,000 triangles and binds it to the breed's low-poly cage, which is only the editing handle. They are single-image reconstructions, not sculpts; expect a soft surface, a guessed far side and noisy coat detail. Read the licence section below before anything built from them is shown outside Taiwan.
+Realistic dog meshes made with Tencent Hunyuan3D (decision 2026-12-14). **Since DECISIONS D-MODEL-1 each one is the shape its breed's mesh is fitted to**: `blender/make_dog.py` draws the master's 1,918-quad layout onto it (the body) and lays a Multires detail from it; the head is then corrected to the breed's photos in `images/<id>/`. The mesh itself is never exported. They are single-image reconstructions, not sculpts; expect a soft surface, a guessed far side and noisy coat detail. Read the licence section below before anything built from them is shown outside Taiwan.
 
 | Path | What |
 |---|---|
@@ -70,7 +70,7 @@ All 22 cleaned meshes: 300,000 triangles (decimated from 350k-630k), one shell, 
 
 > “Territory” shall mean the worldwide territory, excluding the territory of the European Union, United Kingdom and South Korea.
 
-and section 5(c): "You must not use, reproduce, modify, distribute, or display the Tencent Hunyuan 3D 2.0 Works, Output or results of the Tencent Hunyuan 3D 2.0 Works outside the Territory. Any such use outside the Territory is unlicensed and unauthorized under this Agreement." Section 5(b) also forbids using the Output "to improve any other AI model". Practical effect for mixo-k9: these meshes and anything shown or distributed from them must not be used in the EU, UK or South Korea; reference-only use in Taiwan is inside the Territory. **Since D-SURFACE-1 the shipped dogs ARE these meshes** (decimated, bound to our cage), no longer our own geometry fitted to a reference: every breed package and every file a user exports is Output under this licence. Settle the licence with a lawyer before a public launch, or the app must not be offered in the EU, the UK or South Korea.
+and section 5(c): "You must not use, reproduce, modify, distribute, or display the Tencent Hunyuan 3D 2.0 Works, Output or results of the Tencent Hunyuan 3D 2.0 Works outside the Territory. Any such use outside the Territory is unlicensed and unauthorized under this Agreement." Section 5(b) also forbids using the Output "to improve any other AI model". Practical effect for mixo-k9: these meshes and anything shown or distributed from them must not be used in the EU, UK or South Korea; reference-only use in Taiwan is inside the Territory. **Since D-MODEL-1 the shipped dogs are our own mesh, but shaped onto these meshes and carrying their detail** (Multires): treat every breed package and every file a user exports as possibly Output under this licence. Settle the licence with a lawyer before a public launch, or the app must not be offered in the EU, the UK or South Korea.
 
 ## Hunyuan3D-2.0 vs 2.1 (Labrador, same image, seed 1234, octree 384)
 
