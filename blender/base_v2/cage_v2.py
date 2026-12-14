@@ -36,6 +36,9 @@ SPEC = json.load(open(os.path.join(HERE, "spec.json"), encoding="utf-8"))
 _spec = importlib.util.spec_from_file_location("labrador_anatomy", os.path.join(HERE, "..", "placeholder", "labrador_anatomy.py"))
 anatomy = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(anatomy)
+_face = importlib.util.spec_from_file_location("face_v2", os.path.join(HERE, "face_v2.py"))
+face_v2 = importlib.util.module_from_spec(_face)
+_face.loader.exec_module(face_v2)
 
 MM = 1000.0            # the anatomy tables are metres; the cage is mm (D-UNITS-1)
 N = 24                 # vertices round the tube; j = 0 is the top centre line, 12 the bottom, 1..11 the left (+X)
@@ -62,13 +65,27 @@ FLEWS_J = (6, 7)       # the two flews rows: lines just above the lip, close tog
 # Head half widths by station y (metres); the BODY table is the neck's, too narrow for the skull's cheek bones.
 # Eased from cheek to muzzle over the stop: a width drop inside 16 mm read as a box stuck on a drum (1a sheet).
 HEAD_W = [(-.330, .081), (-.342, .080), (-.368, .086), (-.395, .088), (-.420, .083), (-.438, .076), (-.452, .068), (-.468, .060), (-.481, .056)]
-TUNE = {0: dict(zt=.527, zb=.405, w=.092, nt=2.4), 1: dict(zt=.534, zb=.338, w=.108)}   # a full rump for the tail socket
+# A full, ROUND rump for the tail socket (owner's 1a note: "a box cut off behind the thighs"): narrower, rounder end ring,
+# and the rump grid domed well back (RUMP_DOME).
+TUNE = {0: dict(zt=.522, zb=.410, w=.080, nt=2.0, nb=2.0), 1: dict(zt=.534, zb=.345, w=.104)}
+RUMP_DOME = (0, 52, -8)
+# The upper neck thickened into the skull's base (owner's 1a note: "a thin tube under a big skull"): width factor
+# and how much lower the throat sits, per neck station.
+# The lower jaw made deeper under the lip line (m lower bottom, per head station): the Labrador table's muzzle
+# bottom is 1-3 cm under the lip, too thin a jaw to open (1b first try: a paper jaw).
+JAW_DEPTH = {22: .004, 23: .008, 24: .012, 25: .014, 26: .014, 27: .014, 28: .013, 29: .010}
+NECK_FILL = {14: (1.04, .000), 15: (1.08, .004), 16: (1.12, .008), 17: (1.14, .012), 18: (1.10, .010), 19: (1.04, .004)}
+FLANK_RELAX = 3        # rounds of evening the trunk's faces round each leg's rim (owner's 1a note: big faces at shoulder and hip)
+EYE_FACES = ((22, 23), (2, 3, 4))   # the eye hole: faces between stations 22..24 and lines 2..5 (2 x 3, a 10-vertex rim)
+# Where the cornea meets the skin (mm). Lower and further out than anatomy.EYE (41, -452, 697), which sat on the
+# top of this head, so the eye looked at the sky through a slit (1b first try).
+EYE_MM = (45.0, -454.0, 680.0)
 # Leg ring heights, top down (the first is the tilted rim on the trunk); two rings at elbow and wrist, stifle and hock.
 FRONT_Z = [.296, .262, .222, .175, .132, .108, .080, .058]
 HIND_Z = [.330, .296, .262, .222, .178, .140, .112, .084, .060]
 TOE_FACES = (LEG_N - 2, LEG_N - 1, 0, 1)          # the paw band's front faces a toe grows from
 
-PIECES = ("trunk", "legs", "head", "socket-caps")  # k9_piece values, in this order (make_base_v2 writes the index)
+PIECES = ("trunk", "legs", "head", "socket-caps", "face", "eyeballs", "tongue")  # k9_piece values; only ever append
 
 
 def S(v, n=2.2):
@@ -101,6 +118,9 @@ def trunk_rows():
         if head_w[-1, 0] <= ym <= head_w[0, 0]:
             row["w"] = float(np.interp(ym, head_w[::-1, 0], head_w[::-1, 1]))
         row.update(TUNE.get(k, {}))
+        grow, drop = NECK_FILL.get(k, (1.0, 0.0))
+        row["w"] *= grow
+        row["zb"] -= drop + JAW_DEPTH.get(k, 0.0)
         rows.append(row)
     return rows
 
@@ -188,6 +208,8 @@ class Cage:
     def __init__(self):
         self.co, self.faces, self.piece = [], [], []
         self.groups = {}             # vertex group name -> {vertex: weight}
+        self.frames = {}             # eye side -> (centre, gaze, corner axis, up), mm
+        self.lid_slots = {}          # "upper.L" -> [[margin, support, inner, outer lid vertex] per slot]
 
     def add(self, points):
         start = len(self.co)
@@ -277,7 +299,7 @@ def orient(faces, co):
     for i, f in enumerate(faces):
         for a, b in zip(f, f[1:] + f[:1]):
             by_edge.setdefault(frozenset((a, b)), []).append(i)
-    done, flipped = [False] * len(faces), 0
+    done = [False] * len(faces)
     for seed in range(len(faces)):
         if done[seed]:
             continue
@@ -320,8 +342,8 @@ def build_cage():
     F = [[cg.quad(V[k][j], V[k][(j + 1) % N], V[k + 1][(j + 1) % N], V[k + 1][j], piece_of(k)) for j in range(N)] for k in range(K - 1)]
     face = lambda k, j, side: F[k][j] if side > 0 else F[k][N - 1 - j]
     # Both end grids: the top row is ring verts -3..3, so the back's centre lines run onto the tail and the nose.
-    rump, rump_faces = cg.cap_grid(V[0], 6, 6, "trunk", corner=N - 3, bulge=(0, 13, 0))
-    cg.cap_grid(V[-1], 6, 6, "head", corner=N - 3, bulge=(0, -10, 0))
+    rump, rump_faces = cg.cap_grid(V[0], 6, 6, "trunk", corner=N - 3, bulge=RUMP_DOME)
+    nose, nose_faces = cg.cap_grid(V[-1], 6, 6, "head", corner=N - 3, bulge=(0, -10, 0))
 
     # -- the tail socket: the 2x2 patch at the top middle of the rump grid, kept as its own cap
     for r in (0, 1):
@@ -369,6 +391,9 @@ def build_cage():
         sockets[name] = ring
         caps[name] = [line(k, j) for k in range(ka + 1, kb) for j in range(ja + 1, jb)]
 
+    relax_flanks(cg, V, F)
+    add_face(cg, V, F, face, nose, nose_faces)
+
     # The group says which vertices; the slot (k9_socket_slot, 1 = start vertex) says their order and turn.
     # Trap: the order cannot be a group weight: the tail ring is on the midline and its turn reverses in
     # the mirror, so its weights could never pass the symmetry check.
@@ -380,6 +405,44 @@ def build_cage():
     for name, verts in rows.items():
         cg.tag(name, verts)
     return compact(cg, sockets, [x for name in caps for x in caps[name]], cap_faces)
+
+
+def relax_flanks(cg, V, F):
+    """Even the trunk's quads round the four leg rims: each nearby trunk vertex moves halfway to its
+    neighbours' middle, FLANK_RELAX times. The rims, the top and bottom lines stay. Why: a leg's rim is placed
+    on the leg, so the trunk faces beside it are left stretched (the big light faces of the 1a sheet)."""
+    nbr = {}
+    for f in cg.faces:
+        if f is None:
+            continue
+        for a, b in zip(f, f[1:] + f[:1]):
+            nbr.setdefault(a, set()).add(b)
+            nbr.setdefault(b, set()).add(a)
+    near = set()
+    for ka, kb in (HIND_K, FRONT_K):
+        for k in range(max(ka - 2, 0), kb + 3):
+            for j in list(range(6, 12)) + list(range(13, 19)):
+                near.add(V[k][j])
+    legs = {x for i, f in enumerate(cg.faces) if f is not None and cg.piece[i] == "legs" for x in f}
+    move = [x for x in near if x not in legs and x in nbr]   # rims are leg vertices and stay; a hole's inner vertices are gone
+    for _ in range(FLANK_RELAX):
+        new = {x: 0.5 * cg.at(x) + 0.5 * np.mean([cg.at(y) for y in nbr[x]], axis=0) for x in move}
+        for x, p in new.items():
+            cg.co[x] = p
+
+
+def add_face(cg, V, F, face, nose, nose_faces):
+    """Step 1b (face_v2): eyes and eyeballs, mouth and cavity, nose pad and nostrils, tongue."""
+    lip = lambda y: float(anatomy.lip_z(y / MM)) * MM
+    for side in (1, -1):
+        faces = [face(k, j, side) for k in EYE_FACES[0] for j in EYE_FACES[1]]
+        frame = face_v2.eye_frame(cg, faces, mir(EYE_MM, side), anatomy.EYE_AXIS, side)
+        face_v2.add_eye(cg, faces, frame, side)
+        face_v2.add_eyeball(cg, frame, side)
+        cg.frames["L" if side > 0 else "R"] = [list(map(float, v)) for v in frame]   # centre, gaze, corner axis, up
+    face_v2.add_mouth(cg, V, F, nose, nose_faces, MOUTH_K, LIP_J, N, lip)
+    face_v2.add_nose(cg, nose_faces, np.array(anatomy.NOSE) * MM, np.array(anatomy.NOSE_R) * MM, S)
+    face_v2.add_tongue(cg, lip, S)
 
 
 def add_toe(cg, f, forward, reach):
@@ -405,7 +468,8 @@ def compact(cg, sockets, cap_verts, cap_faces):
                 groups={name: {new[x]: w for x, w in g.items()} for name, g in cg.groups.items()},
                 sockets={name: [new[x] for x in ring] for name, ring in sockets.items()},
                 slot={new[x]: i + 1 for ring in sockets.values() for i, x in enumerate(ring)},
-                capFaces={name: [keep.index(f) for f in fs] for name, fs in cap_faces.items()})
+                capFaces={name: [keep.index(f) for f in fs] for name, fs in cap_faces.items()}, eyes=cg.frames,
+                lidSlots={k: [[new[x] for x in slot] for slot in v] for k, v in cg.lid_slots.items()})
 
 
 # ----------------------------------------------------------------------------------------
