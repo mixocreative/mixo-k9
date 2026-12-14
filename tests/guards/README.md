@@ -16,6 +16,7 @@ repo root that breaks the rule; `guards.test.ts` runs the guard on it and expect
 | palette-roles | `palette.css` sets every colour role | §04A |
 | catalogue-ids | no catalogue item id or breed id as a string in `src/` outside tests | §01 |
 | breeds-budget | `breeds/` stays under `BREEDS_BUDGET_MB` | §01 |
+| base-v2 | the v2 base mesh (`blender/base_v2/base_v2.summary.json`): bone names and parents equal `BONE_TABLE`, lids pivot at the eye, 5 tail bones over the minimum; socket rings' count, winding and start vertex (`spec.json`); quads per piece within the budget | D-BASE-2, D-SOCKET-1 |
 | folder-maps (vendored) | a folder past 20 files has a README | §11 |
 | commits-check (vendored) | every commit after `origin/main` builds on its own | §11 |
 

@@ -1,0 +1,26 @@
+{
+  "_": "The fixed numbers of base mesh v2 (research/base-mesh-v2-plan.md). Read by cage_v2.py, make_base_v2.py and tests/guards/base-v2.mjs; README.md beside it says why each is what it is. Ring sizes never change once a part is built on them (D-SOCKET-1).",
+  "units": "mm",
+  "sockets": {
+    "ear.L": {"vertices": 12, "patch": [4, 2], "start": "front-top corner", "winding": "ccw-from-outside", "corners": [0, 4, 6, 10]},
+    "ear.R": {"vertices": 12, "patch": [4, 2], "start": "mirror of ear.L", "winding": "mirror of ear.L", "mirrorOf": "ear.L"},
+    "tail": {"vertices": 8, "patch": [2, 2], "start": "top midline vertex", "winding": "ccw-from-outside", "corners": [1, 3, 5, 7]}
+  },
+  "budget": {
+    "totalQuads": 1918,
+    "rows": {
+      "trunk": 440,
+      "legs": 670,
+      "head": 290,
+      "face": 260,
+      "eyeballs": 48,
+      "tongue": 40,
+      "ear-parts": 118,
+      "tail-part": 52
+    },
+    "withoutParts": {"socket-caps": 20},
+    "_": "Cage quads per piece, as built (k9_piece). x16 quads x2 triangles at Multires level 2: 1,918 quads = 61,376 triangles. head is step 1a's skull and muzzle; face is what step 1b cuts into it and adds (eyes, lids, socket walls, mouth, cavity, nose pad, nostrils). ear-parts is both ears. socket-caps are the patches that close the sockets when no part is on; a part replaces its cap, so the total counts the parts."
+  },
+  "morphs": {"fitKeys": 30, "expressionKeys": 12, "maxMorphTargets": 44, "maxDetailGlbMb": 10},
+  "skeleton": {"tailBones": 5, "minTailBoneMm": 8.0, "eyelidPivot": "eye head"}
+}

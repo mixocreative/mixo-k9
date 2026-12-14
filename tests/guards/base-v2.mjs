@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+// Guard: base mesh v2 keeps its three fixed rules (research/base-mesh-v2-plan.md, D-BASE-2, D-SOCKET-1).
+// Usage: node base-v2.mjs [root=.]
+//  1. Skeleton: the bones make_base_v2.py built (blender/base_v2/base_v2.summary.json) have exactly the names
+//     and parents of BONE_TABLE in blender/k9_panel.py (.L lines mirrored to .R); the eye and both lids share
+//     one head (the eyeball's centre); five tail bones, each at least spec.skeleton.minTailBoneMm long.
+//  2. Sockets: each ring has the spec's vertex count, winds counter-clockwise seen from outside, starts at
+//     the spec's vertex, and ear.R is ear.L's mirror vertex for vertex.
+//  3. Budget: every piece within its row of spec.budget, the rows within totalQuads, all faces quads, the
+//     shape keys within spec.morphs.maxMorphTargets.
+// Trap: the summary is the generator's output, so this reads the GEOMETRY it wrote (ring positions, bone
+// ends) and recomputes each rule here; it never trusts the generator's own pass/fail.
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { report } from './lib.mjs';
+
+const root = process.argv[2] ?? '.';
+const read = (file) => readFileSync(path.join(root, file), 'utf8');
+const problems = [];
+const SUMMARY = 'blender/base_v2/base_v2.summary.json';
+const SPEC = 'blender/base_v2/spec.json';
+
+/** BONE_TABLE rows of k9_panel.py as [name, parent, head] with the .R lines added (expand_bone_table). */
+function boneTable(text) {
+  const block = text.match(/^BONE_TABLE = \[([\s\S]*?)^\]/m)?.[1] ?? '';
+  const num = '(-?[\\d.]+)';
+  const triple = `\\(${num},\\s*${num},\\s*${num}\\)`;
+  const row = new RegExp(`\\("([^"]+)",\\s*(None|"[^"]+"),\\s*${triple}`, 'g');
+  const side = (name) => (name?.endsWith('.L') ? `${name.slice(0, -2)}.R` : name);
+  const out = [];
+  for (const m of block.matchAll(row)) {
+    const parent = m[2] === 'None' ? null : m[2].slice(1, -1);
+    const head = [m[3], m[4], m[5]].map(Number);
+    out.push([m[1], parent, head]);
+    if (m[1].endsWith('.L')) out.push([side(m[1]), side(parent), [-head[0], head[1], head[2]]]);
+  }
+  return out;
+}
+
+const sub = (a, b) => a.map((x, i) => x - b[i]);
+const dist = (a, b) => Math.hypot(...sub(a, b));
+/** Newell normal of a closed polygon: its direction is the polygon's turn (right hand). */
+function newell(ring) {
+  const n = [0, 0, 0];
+  ring.forEach((p, i) => {
+    const q = ring[(i + 1) % ring.length];
+    n[0] += (p[1] - q[1]) * (p[2] + q[2]);
+    n[1] += (p[2] - q[2]) * (p[0] + q[0]);
+    n[2] += (p[0] - q[0]) * (p[1] + q[1]);
+  });
+  return n;
+}
+
+function checkSkeleton(summary, spec, table) {
+  const want = new Map(table.map(([n, p]) => [n, p]));
+  const have = new Map(summary.bones.map(([n, p]) => [n, p]));
+  if (!table.length) problems.push('blender/k9_panel.py: BONE_TABLE not found');
+  for (const [n, p] of want) {
+    if (!have.has(n)) problems.push(`skeleton: bone ${n} is in BONE_TABLE but not in the base`);
+    else if (have.get(n) !== p) problems.push(`skeleton: bone ${n} has parent ${have.get(n)}, BONE_TABLE says ${p}`);
+  }
+  for (const n of have.keys()) if (!want.has(n)) problems.push(`skeleton: bone ${n} is in the base but not in BONE_TABLE`);
+  const tableHead = new Map(table.map(([n, , h]) => [n, h]));
+  const baseHead = new Map(summary.bones.map(([n, , h]) => [n, h]));
+  for (const s of ['L', 'R']) {
+    for (const lid of [`eyelid.upper.${s}`, `eyelid.lower.${s}`]) {
+      for (const [where, heads, tol] of [['BONE_TABLE', tableHead, 1e-9], ['the base', baseHead, 0.01]]) {
+        const a = heads.get(lid);
+        const b = heads.get(`eye.${s}`);
+        if (a && b && dist(a, b) > tol) problems.push(`skeleton: ${lid} does not pivot at eye.${s}'s head in ${where} (${dist(a, b).toFixed(3)} off)`);
+      }
+    }
+  }
+  const tails = summary.bones.filter(([n]) => /^tail\.\d+$/.test(n));
+  if (tails.length !== spec.skeleton.tailBones) problems.push(`skeleton: ${tails.length} tail bones, the spec says ${spec.skeleton.tailBones}`);
+  for (const [n, , h, t] of tails) {
+    if (dist(h, t) < spec.skeleton.minTailBoneMm) problems.push(`skeleton: ${n} is ${dist(h, t).toFixed(2)} mm, under ${spec.skeleton.minTailBoneMm} mm`);
+  }
+}
+
+function checkSockets(summary, spec) {
+  for (const [name, rule] of Object.entries(spec.sockets)) {
+    const ring = summary.sockets[name]?.ring ?? [];
+    if (ring.length !== rule.vertices) {
+      problems.push(`socket ${name}: ${ring.length} vertices, the spec says ${rule.vertices}`);
+      continue;
+    }
+    if (rule.mirrorOf) {
+      const other = summary.sockets[rule.mirrorOf]?.ring ?? [];
+      const off = Math.max(...ring.map((p, i) => (other[i] ? dist(p, [-other[i][0], other[i][1], other[i][2]]) : Infinity)));
+      if (off > 0.01) problems.push(`socket ${name}: not ${rule.mirrorOf}'s mirror vertex for vertex (${off.toFixed(3)} mm off)`);
+      continue;
+    }
+    const n = newell(ring);
+    const out = summary.sockets[name].outward;
+    if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] <= 0) problems.push(`socket ${name}: winds clockwise seen from outside`);
+    const c = rule.corners;
+    if (name === 'tail') {
+      if (Math.abs(ring[0][0]) > 0.01 || Math.abs(ring[4][0]) > 0.01 || ring[0][2] <= ring[4][2]) problems.push('socket tail: vertex 0 is not the top midline vertex');
+    } else if (!(ring[c[0]][2] > ring[c[1]][2] && ring[c[0]][1] < ring[c[3]][1])) {
+      problems.push(`socket ${name}: vertex 0 is not the front-top corner`);
+    }
+  }
+}
+
+function checkBudget(summary, spec) {
+  const { rows, withoutParts, totalQuads } = spec.budget;
+  const limits = { ...rows, ...withoutParts };
+  for (const [piece, n] of Object.entries(summary.pieces)) {
+    if (!(piece in limits)) problems.push(`budget: piece ${piece} has no row in spec.json`);
+    else if (n > limits[piece]) problems.push(`budget: ${piece} has ${n} quads, over its ${limits[piece]}`);
+  }
+  const sum = Object.values(rows).reduce((a, b) => a + b, 0);
+  if (sum > totalQuads) problems.push(`budget: the rows sum to ${sum}, over ${totalQuads}`);
+  if (summary.otherFaces) problems.push(`budget: ${summary.otherFaces} faces are not quads`);
+  const counted = Object.values(summary.pieces).reduce((a, b) => a + b, 0);
+  if (counted !== summary.quads) problems.push(`budget: the pieces count ${counted} quads, the mesh has ${summary.quads}`);
+  if (summary.shapeKeys.length > spec.morphs.maxMorphTargets) problems.push(`budget: ${summary.shapeKeys.length} shape keys, over ${spec.morphs.maxMorphTargets}`);
+}
+
+if (!existsSync(path.join(root, SUMMARY))) problems.push(`${SUMMARY} is missing: run blender/base_v2/make_base_v2.py`);
+else {
+  const summary = JSON.parse(read(SUMMARY));
+  const spec = JSON.parse(read(SPEC));
+  checkSkeleton(summary, spec, boneTable(read('blender/k9_panel.py')));
+  checkSockets(summary, spec);
+  checkBudget(summary, spec);
+  console.log(`base v2: ${summary.bones.length} bones, ${Object.keys(summary.sockets).length} sockets, ${summary.quads} quads`);
+}
+report('base-v2', problems);

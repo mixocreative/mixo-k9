@@ -28,6 +28,7 @@ export const GUARDS = [
   own('palette-roles'),
   own('catalogue-ids'),
   own('breeds-budget'),
+  own('base-v2'),
   // The two vendored human-code scripts (vendor/skill-pins.json pins them; never edit them here).
   {
     name: 'folder-maps',

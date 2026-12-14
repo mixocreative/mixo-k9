@@ -91,10 +91,12 @@ BONE_TABLE = [
     ("tail.03",         "tail.02",      (0, 0.44, 0.45),       (0, 0.51, 0.43)),
     ("tail.04",         "tail.03",      (0, 0.51, 0.43),       (0, 0.58, 0.41)),
     ("tail.05",         "tail.04",      (0, 0.58, 0.41),       (0, 0.64, 0.39)),
-    # -- eyes and eyelids (left; right is mirrored)
+    # -- eyes and eyelids (left; right is mirrored). The eye's head is the eyeball's centre, and both lids
+    #    pivot there too (base mesh v2): a lid turning about any other point slides off the ball or
+    #    cuts into it. Trap: move all three heads together; tests/guards/base-v2.mjs fails otherwise.
     ("eye.L",           "head",         (0.035, -0.440, 0.685), (0.035, -0.465, 0.685)),
-    ("eyelid.upper.L",  "head",         (0.035, -0.440, 0.697), (0.035, -0.467, 0.697)),
-    ("eyelid.lower.L",  "head",         (0.035, -0.440, 0.673), (0.035, -0.467, 0.673)),
+    ("eyelid.upper.L",  "head",         (0.035, -0.440, 0.685), (0.035, -0.467, 0.697)),
+    ("eyelid.lower.L",  "head",         (0.035, -0.440, 0.685), (0.035, -0.467, 0.673)),
     # -- ear chain, root to tip (drop ear)
     ("ear.01.L",        "head",         (0.060, -0.370, 0.720), (0.085, -0.375, 0.690)),
     ("ear.02.L",        "ear.01.L",     (0.085, -0.375, 0.690), (0.095, -0.385, 0.655)),
