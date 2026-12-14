@@ -1,0 +1,333 @@
+{
+ "_about": "Photo landmarks, pixels [x, y] from the photo's top left, placed by eye on a 64 px grid (2026-12-14). L/R are the DOG's sides. A name left out is not seen in that photo. Review: python blender/reference/photo_landmarks.py <id> --sheet out.jpg",
+ "side": {
+  "nose": [
+   218,
+   262
+  ],
+  "eye.L": [
+   296,
+   240
+  ],
+  "ear_tip.L": [
+   440,
+   62
+  ],
+  "ear_tip.R": [
+   388,
+   46
+  ],
+  "ear_root_front.L": [
+   395,
+   150
+  ],
+  "ear_root_back.L": [
+   455,
+   225
+  ],
+  "stop": [
+   262,
+   212
+  ],
+  "chin": [
+   262,
+   378
+  ],
+  "withers": [
+   600,
+   335
+  ],
+  "tail_root": [
+   1030,
+   365
+  ],
+  "tail_tip": [
+   1108,
+   425
+  ],
+  "paw.front.L": [
+   555,
+   915
+  ],
+  "paw.front.R": [
+   465,
+   895
+  ],
+  "paw.hind.L": [
+   1190,
+   905
+  ],
+  "paw.hind.R": [
+   1000,
+   885
+  ]
+ },
+ "front": {
+  "nose": [
+   762,
+   272
+  ],
+  "eye.L": [
+   838,
+   243
+  ],
+  "eye.R": [
+   685,
+   243
+  ],
+  "ear_tip.L": [
+   880,
+   32
+  ],
+  "ear_tip.R": [
+   640,
+   32
+  ],
+  "ear_root_front.L": [
+   830,
+   135
+  ],
+  "ear_root_front.R": [
+   700,
+   135
+  ],
+  "stop": [
+   765,
+   215
+  ],
+  "chin": [
+   765,
+   395
+  ],
+  "paw.front.L": [
+   885,
+   955
+  ],
+  "paw.front.R": [
+   635,
+   955
+  ],
+  "paw.hind.L": [
+   980,
+   905
+  ],
+  "paw.hind.R": [
+   535,
+   905
+  ]
+ },
+ "front-34": {
+  "nose": [
+   340,
+   265
+  ],
+  "eye.L": [
+   455,
+   240
+  ],
+  "eye.R": [
+   352,
+   225
+  ],
+  "ear_tip.L": [
+   605,
+   38
+  ],
+  "ear_tip.R": [
+   450,
+   30
+  ],
+  "stop": [
+   400,
+   205
+  ],
+  "chin": [
+   440,
+   385
+  ],
+  "withers": [
+   720,
+   340
+  ],
+  "tail_root": [
+   990,
+   355
+  ],
+  "tail_tip": [
+   1060,
+   410
+  ],
+  "paw.front.L": [
+   680,
+   935
+  ],
+  "paw.front.R": [
+   475,
+   915
+  ],
+  "paw.hind.L": [
+   1155,
+   905
+  ],
+  "paw.hind.R": [
+   895,
+   880
+  ]
+ },
+ "rear-34": {
+  "nose": [
+   290,
+   245
+  ],
+  "eye.L": [
+   335,
+   232
+  ],
+  "ear_tip.L": [
+   458,
+   38
+  ],
+  "ear_tip.R": [
+   540,
+   40
+  ],
+  "chin": [
+   330,
+   355
+  ],
+  "withers": [
+   640,
+   330
+  ],
+  "tail_root": [
+   1010,
+   385
+  ],
+  "tail_tip": [
+   1060,
+   415
+  ],
+  "paw.front.L": [
+   505,
+   910
+  ],
+  "paw.front.R": [
+   670,
+   890
+  ],
+  "paw.hind.L": [
+   940,
+   945
+  ],
+  "paw.hind.R": [
+   1145,
+   925
+  ]
+ },
+ "rear": {
+  "ear_tip.L": [
+   660,
+   40
+  ],
+  "ear_tip.R": [
+   868,
+   40
+  ],
+  "withers": [
+   765,
+   320
+  ],
+  "tail_root": [
+   768,
+   420
+  ],
+  "tail_tip": [
+   765,
+   380
+  ],
+  "paw.front.L": [
+   665,
+   890
+  ],
+  "paw.front.R": [
+   870,
+   890
+  ],
+  "paw.hind.L": [
+   600,
+   950
+  ],
+  "paw.hind.R": [
+   940,
+   950
+  ]
+ },
+ "top": {
+  "nose": [
+   512,
+   30
+  ],
+  "withers": [
+   512,
+   420
+  ],
+  "tail_root": [
+   512,
+   1100
+  ],
+  "tail_tip": [
+   512,
+   1150
+  ],
+  "paw.front.L": [
+   305,
+   425
+  ],
+  "paw.front.R": [
+   715,
+   425
+  ],
+  "paw.hind.L": [
+   330,
+   1390
+  ],
+  "paw.hind.R": [
+   690,
+   1390
+  ]
+ },
+ "head-34": {
+  "nose": [
+   385,
+   540
+  ],
+  "eye.L": [
+   595,
+   505
+  ],
+  "ear_tip.L": [
+   970,
+   32
+  ],
+  "ear_tip.R": [
+   790,
+   10
+  ],
+  "ear_root_front.L": [
+   870,
+   250
+  ],
+  "ear_root_back.L": [
+   1030,
+   470
+  ],
+  "stop": [
+   510,
+   400
+  ],
+  "chin": [
+   540,
+   855
+  ]
+ }
+}

@@ -11,6 +11,10 @@ Realistic dog meshes made with Tencent Hunyuan3D (decision 2026-12-14). **Since 
 | `render_raw_vs_result.py` | **The picture gate.** Renders each raw reference beside the exported `k9_out/<id>/detail.glb` through one camera in one grey (three-quarter and head) and joins them into `raw_vs_result.jpg`; usage in its header. A breed passes when a person reads the two as the same dog. `raw_vs_fit.jpg` is the sheet that showed the cage-fitted dogs did not; `posed_sit_lie.jpg` is four breeds exported sitting and lying. |
 | `clean_reference.py` | Blender 5.2 headless cleanup + renders (usage in its header). |
 | `run_breed.py` | One breed end to end (generate, copy raw, clean, add INDEX row); `make_index.py` builds `raw/INDEX.md` from `verdicts.json`. |
+| `align_head.py` | The HEAD AND EAR target: a Hunyuan3D run on a breed's close-up photo, laid on the body target (whole-dog ICP, head sized by spread, ear roots on the rig's ear bones), saved as `<id>_head_hunyuan.glb` (mm, decimated to 80k faces, ~1 MB). French Bulldog: from `head-front.png` (raw renders: open eyes, stop, nose pad, bat ears; the `head-34` run is a bust with hair noise on the crown). |
+| `photo_masks.py` | Per breed, the dog's outline in each photo (GrabCut, `silhouette_iou.photo_mask`) saved bit-packed as `images/<id>/masks.npz` (~10 kB) for the photo fit; `--sheet` draws masks and `landmarks.json` points to review. |
+| `photo_sheet.py` | The judge: every photo view, under it the built dog from that photo's solved camera (and the base wire for head views), IoU and landmark error (mm) per view; BAD_PHOTOS listed as skipped. |
+| `images/<id>/landmarks.json` | Photo landmarks placed by eye on a 64 px grid (nose, eyes, ear tips and roots, stop, chin, withers, tail root/tip, four paws; L/R = the dog's sides). |
 | `PROGRESS.md` | Per-breed progress log. |
 
 ## How it was made
