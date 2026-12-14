@@ -76,6 +76,7 @@ def load(name, path):
 cage = load("make_labrador_cage", os.path.join(HERE, "placeholder", "make_labrador_cage.py"))
 photo_fit = load("photo_fit", os.path.join(HERE, "photo_fit.py"))
 marks = load("breed_landmarks", os.path.join(HERE, "breed_landmarks.py"))
+ear_shape = load("ear_shape", os.path.join(HERE, "ear_shape.py"))
 ph, k9 = cage.ph, cage.k9
 PARTS = os.path.join(HERE, "placeholder", "cage_parts.json")
 PHOTOS = os.path.join(HERE, "reference", "images")
@@ -127,10 +128,15 @@ SINK = 0.0                   # of the eye's width: how far the eye form's ring i
 PART_SOURCE = {
     "labrador": {"ear": "target", "tail": "target"},   # photos: soft drop ear lying on the cheek, long otter tail; the template's ear stood off the head and its tail was short
 }
-# Breeds whose template ear is laid on the target's ear as a whole shape (fit_ears): the target's ear is
-# good (mv, French Bulldog) but laying the ear chain on it row by row stretched it into a 0.03 mm antler.
-EAR_ONTO_TARGET = {"french-bulldog"}
-EAR_ICP = 30                 # rounds of the whole-shape fit
+# Breeds whose upright ears are rebuilt from the front photos' ear outline and the target's depth and cup
+# (shape_ears, ear_shape.py; D-EAR-2). The whole-shape fit before it kept the template's narrow tube (an
+# antler, 2026-12-14); laying rings onto the target ear crossed the ear over itself.
+EAR_FROM_PHOTOS = {"french-bulldog"}
+EAR_VIEWS = ("front", "head-front")                           # the front views: they show the ear's width
+EAR_HEIGHTS = np.array([0.04, 0.25, 0.5, 0.75, 0.93])          # rows 1-5 along root line (0) to tip (1): bunched to the root, the last one short of the tip (its cap rounds it)
+EAR_WIDTH_GAIN = 1.1                                          # an 8-ring ellipse subdivides to ~0.9 of its width and thickness (B-spline limit of a regular ring)
+EAR_THICK_GAIN = 1.7                                          # cage thickness / measured thickness of a built (cupped) ring, French Bulldog 2026-12-15: 12.5 mm cage read 1.67 mm at 80 mm (7.6 mm)
+EAR_CUP_MOST = 0.8                                            # the cup at most this share of the flap's cage thickness: deeper, the cap's quads fold
 # Breeds whose target is photo-faithful (a multi-view run): the photo fit only judges them. Its warps and
 # pulls were a fix for a side-photo target; on a good one they drag the head off it (French Bulldog,
 # 2026-12-14: head 4 mm mean off the target, a rhino snout, after the head warp).
@@ -335,34 +341,69 @@ def model_landmarks(body, rig, parts, points):
     return {name: np.atleast_1d(idx).astype(int) for name, idx in out.items()}
 
 
-def fit_ears(points, parts, target, least):
-    """Each template ear (rows above the root ring) moved, turned and scaled as a whole onto the target's
-    ear (region.ear-own.L/.R), by ICP both ways (ear to target and target to ear: one way alone shrinks
-    it into the middle of the target), then thickened to `least` per row. Returns the points."""
+def shape_ears(points, parts, target, body, rig, breed_id, height):
+    """Each upright ear rebuilt from the front photos (front, head-front: the owner's major ear reference)
+    and the target: width, centre line, tip and splay from the photo outline (ear_shape.ear_profile,
+    through the camera solved on the face and paws, never on the ear being drawn), depth front to back and
+    the cup from the target's own ear (region.ear-own). Rows 1-5 are rings at EAR_HEIGHTS, rings bunched
+    to the root; row 0 halves the step from the root ring on the skull to row 1 (it sinks into the head:
+    allowed, D-EAR-1). Thickness: EAR_ROOT_MIN at row 1, EAR_FLAP_MIN beyond, at an 80 mm print of a dog `height`
+    mm tall, times EAR_THICK_GAIN (not ear_least, whose extra ROOT_GAIN drew a 42 mm thick cylinder). The left ear is built, the right is its mirror.
+    The ear is placed by its tip on the target ear's top (the photo gives shape and size, the target place).
+    Returns the points. Trap: the cage shrinks once subdivided (an 8-ring ellipse to ~0.9 of its width), so
+    the photo width is drawn EAR_WIDTH_GAIN wider; fit_base never moves these vertices (they are kept)."""
+    views = photo_fit.load_views(breed_id)
+    edges = np.array([e.vertices[:] for e in body.data.edges])
+    proxy = photo_fit.smoothed(points, neighbours_mean(edges, len(points)))
+    model = {n: proxy[i].mean(0) for n, i in model_landmarks(body, rig, parts, points).items() if not n.startswith("ear_")}
     tp = ph.coords(target.data).astype(float)
-    points = points.copy()
-    for side, rows in (("L", parts.ear), ("R", parts.mirror[parts.ear])):
-        goal = tp[weights(target.data, target.vertex_groups, (f"region.ear-own.{side}",)) > 0.5]
-        if len(goal) < 10:
+    goal = tp[weights(target.data, target.vertex_groups, ("region.ear-own.L",)) > 0.5]
+    rows = parts.ear
+    found = []                                                 # per view and side: (centres (k, 3), across (3,), half widths mm (k,))
+    for view in EAR_VIEWS:
+        v = views.get(view)
+        if v is None:
             continue
-        idx = rows[1:].ravel()
-        tree = kdtree.KDTree(len(goal))
-        for i, q in enumerate(goal):
-            tree.insert(q, i)
-        tree.balance()
-        for _ in range(EAR_ICP):
-            ear = points[idx]
-            mine = kdtree.KDTree(len(ear))
-            for i, q in enumerate(ear):
-                mine.insert(q, i)
-            mine.balance()
-            sample = goal[:: max(1, len(goal) // 400)]
-            src = np.concatenate([ear, ear[[mine.find(q)[1] for q in sample]]])
-            dst = np.concatenate([np.array([tree.find(q)[0] for q in ear]), sample])
-            points[idx] = similarity(src, dst)(ear)
-        # shortcut: a whole-shape fit keeps the template's narrow tube; the bat ear is broader. Stretching it
-        # (whole: root 4 -> 1.3 mm) or ring by ring (flap 0.02 mm, 624 crossings) both failed, 2026-12-14.
-        points = thicken_rows(points, rows[1:], least)
+        R, s, t = photo_fit.solve_camera(view, {n: m for n, m in v["marks"].items() if n in model}, model)
+        to_3d = lambda q: (R[0] * (q[0] - t[0]) - R[1] * (q[1] - t[1])) / s    # on the plane through the origin facing the camera
+        for side, flip in (("L", 1.0), ("R", -1.0)):
+            names = [f"ear_tip.{side}", f"ear_root_front.{side}", f"ear_root_outer.{side}"]
+            if not all(n in v["marks"] for n in names):
+                continue
+            base, axis, across, length, centres, halves = ear_shape.ear_profile(v["mask"], *(v["marks"][n] for n in names), EAR_HEIGHTS)
+            at = np.array([to_3d(base + h * length * axis + c * across) for h, c in zip(EAR_HEIGHTS, centres)]) * (flip, 1, 1)
+            way = (R[0] * across[0] - R[1] * across[1]) * (flip, 1, 1)
+            sight = R[2] * (flip, 1, 1)
+            tip = to_3d(base + length * axis) * (flip, 1, 1)  # laid by its tip on the target ear's: the camera is solved on the face and
+            at += (goal[np.argmax(goal[:, 2])] - tip) * (1, 0, 1)   # paws, and where the model's head sits off the photo's (pitch) the ear landed 30-40 mm low
+            for _ in range(3):                                 # depth from the target ear (its points nearest in height), slid along the
+                depth = np.array([goal[np.argsort(np.abs(goal[:, 2] - c[2]))[:40], 1].mean() for c in at])   # line of sight: a camera
+                at += ((depth - at[:, 1]) / sight[1])[:, None] * sight                                   # looking down moves it in Z too (40 mm low)
+            found.append((at, way / np.linalg.norm(way), halves / s))
+    if not found or len(goal) < 10:
+        return points
+    centres = np.mean([f[0] for f in found], 0)
+    half_w = np.mean([f[2] for f in found], 0) * EAR_WIDTH_GAIN
+    # Known debt: row 1's width is cut short by the root line (the ear reads pinched at the base). Widened to row 2's,
+    # the base row sank into the skull and the head failed its distance gate (p95 2.16 mm, 2026-12-15).
+    axis = centres[-1] - centres[0]
+    axis /= np.linalg.norm(axis)
+    across = np.mean([f[1] for f in found], 0)
+    across -= (across @ axis) * axis
+    across /= np.linalg.norm(across)
+    back = np.cross(axis, across)                             # +Y for the left ear: the opening faces -back
+    mid = len(EAR_HEIGHTS) // 2
+    q = goal[np.abs((goal - centres[mid]) @ axis) < 0.1 * np.linalg.norm(centres[-1] - centres[0])] - centres[mid]
+    u, n = q @ across / max(half_w[mid], 1e-6), q @ back
+    front = lambda sel: n[sel].min() if sel.any() else 0.0    # the front skin is the least `back`
+    least = height / PRINT_HEIGHT * EAR_THICK_GAIN * np.r_[EAR_ROOT_MIN, np.full(len(EAR_HEIGHTS) - 1, EAR_FLAP_MIN)]
+    cup = float(np.clip(front(np.abs(u) < 0.3) - front(np.abs(u) > 0.6), 0, EAR_CUP_MOST * least[mid]))
+    phase, turn = ear_shape.ring_slots(points[rows[1]], points[rows[1]].mean(0), across, back)
+    points = points.copy()
+    for j, row in enumerate(rows[1:]):
+        points[row] = ear_shape.ear_ring(centres[j], across, back, half_w[j], 0.5 * least[j], cup * half_w[j] / half_w[mid], phase, turn)
+    points[rows[0]] = 0.5 * (points[parts.root] + points[rows[1]])
+    points[parts.mirror[rows]] = points[rows] * FLIP
     return points
 
 
@@ -1395,11 +1436,12 @@ def build(name, breed_id, report, coll, rig, body, target, leg_target, force, ex
     shaped = parts.follow(placed, shaped)
     # hung again off the dog's own conformed skin, which the smooth surface follows (after follow: it moves a template ear)
     shaped, ways = hug_ears(shaped, hang, parts, skin_tree(body, shaped, np.concatenate([parts.ear.ravel(), parts.mirror[parts.ear].ravel()])), EAR_GAP * to_dog)
-    lifts += ways
+    if breed_id not in EAR_FROM_PHOTOS:                       # a built ear is never lifted: 3 mm a round for 20 rounds flattened it
+        lifts += ways
     shaped, fixed = correct_head(breed_id, shaped)
-    if breed_id in EAR_ONTO_TARGET:
-        shaped = fit_ears(shaped, parts, target, least)
     shaped = symmetrize(shaped, mirror)
+    if breed_id in EAR_FROM_PHOTOS:                           # after symmetrize: its landmarks look for the middle line at X = 0
+        shaped = shape_ears(shaped, parts, target, body, rig, breed_id, height)
     if breed_id in PHOTO_TARGET:                              # the target IS the photos: judge only, never pull off it
         quads = np.array([f.vertices[:] for f in body.data.polygons])
         tris = np.concatenate([quads[:, :3], quads[:, [0, 2, 3]]])
@@ -1428,6 +1470,11 @@ def build(name, breed_id, report, coll, rig, body, target, leg_target, force, ex
         body.vertex_groups.remove(body.vertex_groups["k9.plain"])
     body.vertex_groups.new(name="k9.plain").add([int(i) for i in np.nonzero(plain)[0]], 1.0, "REPLACE")
     _, laid = parts.place(shaped)
+    if breed_id in EAR_FROM_PHOTOS:                           # the ear chain along the built ear, root row to tip row, in thirds
+        for side, rows in (("L", parts.ear), ("R", parts.mirror[parts.ear])):
+            a, b = shaped[rows[1]].mean(0), shaped[rows[-1]].mean(0)
+            for i in (1, 2, 3):
+                laid[f"ear.0{i}.{side}"] = (a + (i - 1) / 3 * (b - a), a + i / 3 * (b - a))
     move_joints(rig, body, before, shaped, laid)
     symmetrize_rig(rig)
     body.data.use_mirror_x = body.data.use_mirror_topology = True   # the owner edits one side, the other follows (no Mirror modifier: README)
@@ -1500,6 +1547,7 @@ def gates(report):
 def selftest():
     """Guard for the rules that need no dog file: `blender -b --factory-startup --python make_dog.py -- --selftest`.
     Each assert names the rule it holds; a failure exits 1."""
+    ear_shape.selftest()                                      # D-EAR-2: ear outline, ring slot order, cup keeps thickness
     t = np.linspace(0, 2 * np.pi, 8, endpoint=False)
     ring = np.stack([np.cos(t) * 4, np.sin(t) * 0.2, np.zeros(8)], 1)     # a flat tail ring 0.4 mm narrow (mm, D-UNITS-1)
     grown = thicken_rings(ring, [np.arange(8)], 3)

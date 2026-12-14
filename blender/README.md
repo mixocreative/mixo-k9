@@ -67,10 +67,15 @@ breed, a 320 MB `dogs.blend`, broken by any cage edit and not editable by a pers
   camera per view solved from `landmarks.json`, outline vertices pushed to the photo mask's edge, landmark vertices pulled, moves
   averaged, smoothed and kept L/R symmetric; make_dog runs it when the breed has `masks.npz` (report `photoFit`). Judge: `reference/photo_sheet.py`.
   `reference/silhouette_iou.py` scores the export against the photos (side, front, top, head-front);
+  the French Bulldog's head-front.png is a full-body FRONT view, judged as one (its own camera and landmarks): the owner's major ear and face reference;
   `BAD_PHOTOS` there lists the photos that show something else, with the reason, and they are never scored.
 - **Ears and tail.** astra-review's ears and tail (`placeholder/cage_parts.json`, laid by a similarity on the
   root ring) where a breed has one; `PART_SOURCE` makes a breed use the target's own ear instead (the
   Labrador: the template's stood off the head like a board). A kept ear or tail is thickened to print.
+  `EAR_FROM_PHOTOS` breeds (French Bulldog) get upright ears BUILT from the front photos (D-EAR-2,
+  `ear_shape.py`, numpy only, `python blender/ear_shape.py` = selftest): five parallel rings, width and splay
+  from the photo outline between `ear_tip`, `ear_root_front` and `ear_root_outer` (landmarks.json), depth and
+  cup from the target's ear, the template's slot order kept, the right ear the left one's mirror.
 - **Fit keys are tamed, not remade.** Where a key's end would make the dog cross itself, its move is halved
   there; the JSON line's `keysTamed` says which keys and what share of the mesh, so a weak slider is known.
 - **No crossings.** Counted on both diagonals of every quad, at rest and at each slider end.
