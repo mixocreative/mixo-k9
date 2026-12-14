@@ -12,7 +12,8 @@ With swapped ear or tail parts (`../parts/`, DECISIONS D-PARTS-2) the mesh that 
 the body with its own ear or tail cut off and capped, plus the posed parts, as separate closed surfaces. They
 cross, so the checks always send such a dog to the rebuild, whose union makes it one solid. The scale is still
 measured on the body alone. A rebuild that fails its own check is tried again on a coarser grid
-(`RESOLVE_ATTEMPTS` in `../limits.ts`) before the file is Failed.
+with the field cleared (`RESOLVE_ATTEMPTS`, `RESOLVE_CLEAR_VOXELS` in `../limits.ts`; the trap is told in
+`resolveSelfIntersection.ts`) before the file is Failed.
 
 A dog that does not pass through itself is exported vertex for vertex. A folded one (sit, lie, play bow, a fit
 slider at its end) is rebuilt as one solid on a voxel grid and loses detail finer than the voxel; the report

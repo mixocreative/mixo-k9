@@ -86,12 +86,28 @@ export const RESOLVE_CRUMB_FRACTION = 1e-3;
  * meant; resolveSelfIntersection.ts says why it must stay tiny.
  */
 export const RESOLVE_WELD_VOXELS = 1e-3;
+/**
+ * On a second or third try the rebuilt field is never read closer to zero than this part of a voxel: a sample
+ * nearer the surface is read as this far from it, on its own side. resolveSelfIntersection.ts says why
+ * (levelSet's snap). Measured on a howling Pug and a lying Great Dane: 0 leaves 140 to 190 pairs of sheets
+ * meeting at a point, 0.15 half of them, 0.3 none to six, and the volume moves by under 0.02 %.
+ * Not on the first try: without the snap the surface comes out in twice as many triangles (Pug: 243 000 to
+ * 547 000), which is twice the file for the many dogs whose first rebuild already passes.
+ */
+export const RESOLVE_CLEAR_VOXELS = 0.3;
+/**
+ * With the field cleared, levelSet looks for the surface along each grid edge to within this part of a voxel
+ * instead of drawing a straight line between the two samples, which the clearing has moved. Without it a face
+ * lying on the grid's nodes comes out a quarter of a voxel proud (the folded-tube test: volume 1.3 % over).
+ */
+export const RESOLVE_CLEAR_SEEK_VOXELS = 0.02;
 /** How far, in voxels, two sheets of the rebuilt surface that meet at a point are pulled apart. */
 export const RESOLVE_NUDGE_VOXELS = 0.05;
 /**
  * How many times a folded dog is rebuilt before its export is Failed, and the share of the grid budget each
  * further try gets. A rebuild can fail its own solid check by where the grid happens to fall (measured: a
- * sitting Labrador with swapped ears, 4 crossing pairs at 8 000 000 nodes, none at 6 400 000).
+ * sitting Labrador with swapped ears, 4 crossing pairs at 8 000 000 nodes, none at 6 400 000). The further
+ * tries also clear the field (RESOLVE_CLEAR_VOXELS), so they do not rest on luck alone.
  */
 export const RESOLVE_ATTEMPTS = 3;
 export const RESOLVE_RETRY_BUDGET = 0.8;

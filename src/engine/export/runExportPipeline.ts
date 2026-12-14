@@ -6,7 +6,7 @@ import type { ExportPhase, ExportReport } from '../../contracts/exportProtocol';
 import type { ExportSnapshot } from '../../contracts/exportSnapshot';
 import type { MeshData } from '../../contracts/meshData';
 import { composeCoat } from '../colour/composeCoat';
-import { RESOLVE_ATTEMPTS, RESOLVE_RETRY_BUDGET, SDF_MAX_VOXELS_DESKTOP } from '../limits';
+import { RESOLVE_ATTEMPTS, RESOLVE_CLEAR_VOXELS, RESOLVE_RETRY_BUDGET, SDF_MAX_VOXELS_DESKTOP } from '../limits';
 import { poseParts, prepareParts, type ChosenPart } from '../parts/joinParts';
 import { checkPoseStands } from '../pose/checkPoseStands';
 import { resolveDogState } from '../resolveDogState';
@@ -101,9 +101,11 @@ export async function runExportPipeline(
     const folded = checked.reimported;
     // The grid can leave two sheets of the surface a hair apart (a thigh against the belly), and the rebuild's
     // nudge then pushes one through the other: one or two crossing pairs, by the luck of where the grid's
-    // nodes fall. A grid a little coarser falls elsewhere, so a rebuild that fails its check is tried again.
+    // nodes fall. So a rebuild that fails its check is tried again: on a grid a little coarser, which falls
+    // elsewhere, and with the field cleared, which leaves the nudge next to nothing to do (and costs twice the
+    // triangles, the reason the first try goes without).
     for (let attempt = 0, budget = maxVoxels; attempt < RESOLVE_ATTEMPTS; attempt++, budget *= RESOLVE_RETRY_BUDGET) {
-      const rebuilt = await resolveSelfIntersection(folded, budget);
+      const rebuilt = await resolveSelfIntersection(folded, budget, attempt === 0 ? 0 : RESOLVE_CLEAR_VOXELS);
       rebuiltVoxelMm = rebuilt.voxelMm;
       checked = readAndCheck(writeStl(rebuilt.meshMm));
       if (decideExportLabel(checked.report).label === 'printable') break;

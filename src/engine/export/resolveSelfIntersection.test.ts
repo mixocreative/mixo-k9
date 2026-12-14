@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { SDF_BAND_VOXELS } from '../limits';
+import { RESOLVE_CLEAR_VOXELS, SDF_BAND_VOXELS } from '../limits';
 import { decideExportLabel } from './decideExportLabel';
 import { readStl } from './readStl';
 import { chooseVoxelMm, resolveSelfIntersection } from './resolveSelfIntersection';
@@ -37,6 +37,19 @@ test('a tube folded through itself becomes one solid: the overlap is counted onc
   expect(Math.abs(report.signedVolume - union)).toBeLessThan(union * VOLUME_TOL);
   // The solid keeps the size it had, to within the voxel it was rebuilt at.
   for (let axis = 0; axis < 3; axis++) expect(Math.abs(report.bounds.max[axis] - folded.bounds.max[axis])).toBeLessThan(voxelMm);
+});
+
+test('two solids a hair apart: a cleared field brings their surfaces out apart, with nothing to nudge', async () => {
+  // A block resting on a block along one edge, the gap opening from nothing to a few voxels: what a thigh on a
+  // belly is. Uncleared, levelSet joins the two surfaces at points all along the gap (158 when this was written).
+  const upper = makeBox([0, 10, 0], [10, 20, 10]);
+  [[0, 9.8], [1, 11.5], [5, 11.9], [4, 10.1]].forEach(([vertex, y]) => (upper.positions[vertex * 3 + 1] = y));
+  const resting = joinMeshes(makeBox([0, 0, 0], [10, 10, 10]), upper);
+
+  expect((await resolveSelfIntersection(resting, MAX_VOXELS)).touchingVertices).toBeGreaterThan(50);
+  const { meshMm, touchingVertices } = await resolveSelfIntersection(resting, MAX_VOXELS, RESOLVE_CLEAR_VOXELS);
+  expect(touchingVertices).toBe(0);
+  expect(decideExportLabel(checkAsFile(meshMm)).failing).toEqual([]);
 });
 
 test('the voxel is the finest that keeps the whole grid, margin included, within the budget', () => {
