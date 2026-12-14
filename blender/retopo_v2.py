@@ -8,6 +8,14 @@ is the selftest.
   inset         one ring of quads just inside a patch's rim: the loops round an eye that R2 opens along.
   pair_rim      turns a hole's rim to pair slot by slot with the body's neck ring (welded by index, no seam).
   ear_grid      an ear piece's quads: rows of a flat tube (front then back), both ends closed by a strip.
+  bat_ear_grid  a bat ear's grid from the front photo's outline: slanted root line, arched top (photo shares).
+  turn_2d, fit_scale_shift   lay the photo's outline into the front view (its lean kept, sized on the target).
+  fill_grid, smooth_grid     a grid's missing cells filled from neighbours; noise evened out.
+  fit_grid      a grid's values as one low-degree polynomial surface (the ear's bowl and thickness, unnoised).
+  harmonic_fill a membrane over held vertices (the smooth skull the head is fitted to under each ear).
+  sheet_normals the through-direction of a grid taken as one sheet (where an ear's back is laid).
+  near_weight   1 near, 0 far, smooth between: where the head takes its fit on the skull under the ears.
+  ear_least, ear_shell       the print rule's thickness per ear point; front and back grids in ear_grid order.
   symmetrize    every vertex the mean of itself and its mirror's reflection; the midline at x = 0.
   open_edges    edges not used by exactly two quads (0 = watertight); inverted_edges (0 = one winding).
 Traps:
@@ -177,6 +185,126 @@ def ear_grid(rows, cols):
     return np.array(quads)
 
 
+def bat_ear_grid(rows, cols, heights, centres, halves, root_in, root_out, top, arch, blend=0.35):
+    """A bat ear's grid in the photo's share space (ear_shape.ear_profile: `up` along the root-line-middle -> tip
+    axis, `across` away from the head's middle, both in shares of that length), from its root line to its top.
+    Returns (points (rows, cols, 2) as (across, up), above (rows, cols): each point's share of its column's
+    root-to-top height). Column j is the fraction u_j in [-1, 1] across the outline's width at its height
+    (centres +- halves, read at `heights`); it starts on the root line, which runs straight from `root_in` (the
+    crotch, (across, up), u = -1) to `root_out` (u = +1), and ends at `top - arch * u_j ** 2`, so the top ring
+    is an arch (a level top ring subdivided to a flat-topped paddle). Over the lowest `blend` of each column the
+    width eases from the root line's ends to the outline's (the outline read at the root line's height takes in
+    head pixels past the outer root: there the ear stood 9 mm out of the temple).
+    Why per-column bottoms: a bat ear's root line slants down the skull's side (the photo's outer root lies a
+    quarter of the length below the crotch); one level bottom row either floated the outer corner over the
+    sloping skull or, sunk deep enough, stood out of the temple as a lump."""
+    u = np.linspace(-1.0, 1.0, cols)
+    root = root_in[1] + (u + 1) / 2 * (root_out[1] - root_in[1])
+    tops = top - arch * u ** 2
+    t = np.linspace(0.0, 1.0, rows)[:, None]
+    s = root + t * (tops - root)
+    ctr, half = np.interp(s, heights, centres), np.interp(s, heights, halves)
+    w = np.clip(t / blend, 0, 1)
+    w = w * w * (3 - 2 * w)
+    lo, hi = root_in[0] + w * (ctr - half - root_in[0]), root_out[0] + w * (ctr + half - root_out[0])
+    return np.stack([lo + (u + 1) / 2 * (hi - lo), s], -1), np.broadcast_to(t, s.shape).copy()
+
+
+def turn_2d(points, angle):
+    """(..., 2) points turned by `angle` (radians, counter-clockwise)."""
+    c, s = np.cos(angle), np.sin(angle)
+    p = np.asarray(points, float)
+    return np.stack([c * p[..., 0] - s * p[..., 1], s * p[..., 0] + c * p[..., 1]], -1)
+
+
+def fit_scale_shift(src, dst):
+    """(scale, shift) with dst ~ scale * src + shift in least squares (no turn: the photo keeps its own lean)."""
+    src, dst = np.asarray(src, float), np.asarray(dst, float)
+    a, b = src - src.mean(0), dst - dst.mean(0)
+    scale = float((a * b).sum() / (a * a).sum())
+    return scale, dst.mean(0) - scale * src.mean(0)
+
+
+def fit_grid(values, valid, deg_u=2, deg_t=3):
+    """`values` (rows, cols) replaced by the least-squares polynomial in (u across [-1, 1], t up [0, 1]) of
+    degree deg_u x deg_t through the valid cells, evaluated on every cell. Why: the target's bowl read straight
+    behind each grid point is noisy (lumps, the rolled inner rim): sampled as is, the ear's back went wavy and
+    read as a fold; degree 2 across is the bowl, 3 up lets it open toward the tip."""
+    rows, cols = values.shape
+    t, u = np.meshgrid(np.linspace(0, 1, rows), np.linspace(-1, 1, cols), indexing="ij")
+    basis = np.stack([u ** i * t ** j for i in range(deg_u + 1) for j in range(deg_t + 1)], -1)
+    coef = np.linalg.lstsq(basis[valid], values[valid], rcond=None)[0]
+    return basis @ coef
+
+
+def smooth_grid(values, rounds, keep=0.5):
+    """(rows, cols, ...) values each blended `1 - keep` toward its 4 neighbours' mean, `rounds` times."""
+    v = np.asarray(values, float)
+    for _ in range(rounds):
+        p = np.pad(v, [(1, 1), (1, 1)] + [(0, 0)] * (v.ndim - 2), mode="edge")
+        v = keep * v + (1 - keep) * 0.25 * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])
+    return v
+
+
+def fill_grid(values, valid, rounds=200):
+    """`values` (rows, cols) with the invalid cells replaced by the mean of their 4 neighbours, round after
+    round (a Laplace fill: smooth, never past the valid values' range); the valid cells stay."""
+    v = np.where(valid, values, np.nanmean(np.where(valid, values, np.nan)))
+    for _ in range(rounds):
+        p = np.pad(v, 1, mode="edge")
+        mean = 0.25 * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])
+        v = np.where(valid, values, mean)
+    return v
+
+
+def sheet_normals(front, toward):
+    """(rows, cols, 3) unit normals of a grid of points taken as one sheet (central differences along both grid
+    directions), each turned to face `toward`. Why the sheet's and not the target's own normals: at an ear's rim
+    the surface faces sideways, and a back laid along it widened the ear instead of thickening it."""
+    du, dv = np.gradient(front, axis=1), np.gradient(front, axis=0)
+    n = np.cross(du, dv)
+    n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-12)
+    return n * np.where(n @ np.asarray(toward, float) < 0, -1.0, 1.0)[..., None]
+
+
+def harmonic_fill(points, edges, free, rounds=2000):
+    """`points` with every `free` vertex moved, round after round, to the mean of its edge neighbours, the others
+    held: a membrane stretched over the held rim (edges (E, 2)). Used to lay a smooth skull under an ear: the
+    ear's two sides, both free, close onto one sheet spanning its root."""
+    p, free = np.array(points, float), np.asarray(free, bool)
+    e = np.asarray(edges)
+    a, b = e[free[e].any(1)].T                    # only the edges at a free vertex matter (all of its edges)
+    n = len(p)
+    count = np.bincount(np.r_[a, b], minlength=n).astype(float)
+    move = free & (count > 0)
+    rim = np.unique(np.r_[a, b][~free[np.r_[a, b]]])
+    if len(rim):
+        p[move] = p[rim].mean(0)                  # start flat at the rim's middle: a tall ear converges slowly
+    for _ in range(rounds):
+        acc = np.stack([np.bincount(a, p[b, k], n) + np.bincount(b, p[a, k], n) for k in range(3)], 1)
+        p[move] = acc[move] / count[move, None]
+    return p
+
+
+def near_weight(d, near, far):
+    """1 at distance <= near, 0 at >= far, smoothstep between (the share of the ear-side fit a head vertex takes)."""
+    w = np.clip((np.asarray(d, float) - near) / (far - near), 0, 1)
+    return 1 - w * w * (3 - 2 * w)
+
+
+def ear_least(above, root_least, flap_least, zone, ease=0.25):
+    """Thickness each ear point must keep: the root's up to `zone` of the height above the root line (and all
+    of the sunk part), eased over `ease` to the flap's."""
+    share = np.clip((np.asarray(above) - zone) / ease, 0, 1)
+    return root_least + share * (flap_least - root_least)
+
+
+def ear_shell(front, back):
+    """Ear piece points in ear_grid's order from each cell's front (the bowl, toward the viewer) and back point
+    (rows, cols, 3): ring r = front 0..cols-1, then back cols-1..0."""
+    return np.concatenate([front, back[:, ::-1]], 1).reshape(-1, 3)
+
+
 def symmetrize(points, mirror):
     """Each point the mean of itself and its mirror's reflection: exact X symmetry, midline at x = 0."""
     return 0.5 * (points + points[mirror] * (-1, 1, 1))
@@ -223,6 +351,34 @@ def selftest():
     ring = np.array([[np.cos(a), np.sin(a), 0] for a in np.linspace(0, 2 * np.pi, 8, endpoint=False)])
     idx = pair_rim(np.roll(ring[::-1], 3, 0), ring)
     assert np.allclose(np.roll(ring[::-1], 3, 0)[idx], ring)
+    # a bat ear's grid: on the slanted root line at the bottom, an arch at the top, rims on the outline
+    hts = np.linspace(0, 1, 11)
+    grid, above = bat_ear_grid(6, 5, hts, np.zeros(11), 0.4 * (1 - hts), (-0.4, 0.25), (0.4, -0.25), 0.95, 0.1)
+    assert np.allclose(grid[0, [0, -1]], ((-0.4, 0.25), (0.4, -0.25))) and np.allclose(grid[-1, :, 1], 0.95 - 0.1 * np.linspace(-1, 1, 5) ** 2)
+    assert np.allclose(grid[2, -1, 0], 0.4 * (1 - grid[2, -1, 1])) and np.allclose(above[:, 0], np.linspace(0, 1, 6))
+    assert np.all(np.diff(grid[..., 0], axis=1) > 0) and np.all(np.diff(grid[..., 1], axis=0) > 0)   # never folds
+    scale, shift = fit_scale_shift([(0, 0), (0, 1)], [(10, 5), (10, 7)])
+    assert abs(scale - 2) < 1e-9 and np.allclose(shift, (10, 5)) and np.allclose(turn_2d((1, 0), np.pi / 2), (0, 1))
+    vals, ok = np.arange(12.0).reshape(3, 4), np.ones((3, 4), bool)
+    ok[1, 1:3] = False
+    filled = fill_grid(np.where(ok, vals, 0), ok)
+    assert np.allclose(filled[ok], vals[ok]) and np.allclose(filled[1, 1:3], (5, 6), atol=0.6)
+    assert np.allclose(smooth_grid(np.ones((3, 3, 2)), 3), 1) and np.allclose(ear_least([-0.2, 0.3, 0.9], 4, 2.5, 0.45), (4, 4, 2.5))
+    xs, zs = np.meshgrid(np.linspace(0, 4, 5), np.linspace(0, 3, 4))
+    bowl = np.stack([xs, -0.1 * (xs - 2) ** 2, zs], -1)             # a sheet in x-z, its middle set back (a bowl)
+    n = sheet_normals(bowl, (0, -1, 0))
+    assert np.allclose(np.linalg.norm(n, axis=-1), 1) and (n[..., 1] < 0).all() and n[0, 0, 0] > 0 > n[0, -1, 0]
+    line = np.array([[0, 0, 0], [1, 5, 0], [2, -3, 0], [3, 0, 0]], float)   # a path: its middle pulled straight
+    flat = harmonic_fill(line, [(0, 1), (1, 2), (2, 3)], [False, True, True, False], 500)
+    assert np.allclose(flat, [[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0]], atol=1e-6)
+    tt, uu = np.meshgrid(np.linspace(0, 1, 6), np.linspace(-1, 1, 5), indexing="ij")
+    smooth = 2 + uu ** 2 - tt ** 3
+    noisy, ok = smooth + 0.01 * np.sin(7 * tt + 5 * uu), np.ones(smooth.shape, bool)
+    ok[0, 0] = ok[5, 4] = False
+    assert np.abs(fit_grid(noisy, ok) - smooth).max() < 0.02
+    assert np.allclose(near_weight([5, 20, 25, 40], 10, 30), [1, 0.5, 0.15625, 0])
+    shell = ear_shell(np.zeros((2, 3, 3)), np.ones((2, 3, 3)))
+    assert shell.shape == (12, 3) and np.allclose(shell[:3], 0) and np.allclose(shell[3:6], 1)
     g = ear_grid(5, 4)
     assert len(g) == 4 * 8 + 2 * 3 and open_edges(g) == 0 and inverted_edges(g) == 0
     s = symmetrize(p * (1.01, 1, 1) + (0.001, 0, 0), m)
