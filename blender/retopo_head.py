@@ -30,7 +30,8 @@ What it does (one function each):
      target as it is (near_weight blend), so it does not move when the ears change.
   6. gates: self-crossings (subdivided; ears against the head are the allowed overlap), watertight after the weld,
      symmetry, distance to the target (head skin; the shown ear against the target's thin ear, both ways), ear
-     thickness at an 80 mm print (shown ear only: root up to EAR_ROOT_ZONE of its height, flap above), quad counts.
+     thickness in model mm and at an 80 mm print (shown ear only: root up to EAR_ROOT_ZONE of its height, flap
+     above; reported, not gated: the export thickens what the chosen print size needs, D-EAR-4), quad counts.
 Traps:
   - The target is not symmetric; every round ends in retopo_v2.symmetrize, so the head is exactly mirrored.
   - Closest-point projection pulls a vertex onto whatever is nearest, the ear's root rim included: the crown under
@@ -72,6 +73,7 @@ UNTANGLE_ROUNDS = 30
 DETAIL_REACH = 6.0                 # add_detail: mm along the normal a detail point looks for the target
 DETAIL_FADE = 15.0                 # add_detail: mm ahead of the neck ring over which the detail fades in
 DETAIL_ROUNDS = 8
+DETAIL_EAR = (8.0, 25.0)           # add_detail: mm from an ear's designed points: none nearer, full past the second
 TANGENT_RELAX = 0.2                # fit_limit: share of the along-surface Laplacian per round (keeps quads even)
 FIT_STEP = 0.9
 LEVELS = 2
@@ -82,19 +84,20 @@ EAR_PROFILE = np.linspace(0.0, 1.0, 11)   # photo_ear: heights (shares of root-l
 EAR_SINK = 8.0                     # mm the ear's bottom ring lies inside the head, below its root ring
 EAR_TOP = 0.97                     # the top ring's middle, share of the length (the pinched end rounds the tip just past it)
 EAR_TIP = 0.2                      # photo_ear: share of the outline's width read at the tip that is kept there
-EAR_TOP_THICK = 0.6                # build_ear: the closed top ring's share of the print rule (at full depth its closing face squared the tip)
-EAR_ARCH = 0.08                    # the top ring's ends this share lower than its middle: a rounded tip
+EAR_CUP = (0.6, 0.5, 0.5)          # build_ear: the conch's depth (share of the half width) and where it is full (share of height, from - to)
+EAR_SHEET = (6.0, 3.0)             # build_ear (D-EAR-4): model mm through the ear, root (up to EAR_ROOT_ZONE) and flap
+EAR_TOP_THICK = 0.6                # build_ear: the closed top ring's share of EAR_SHEET (at full depth its closing face squared the tip)
+EAR_ARCH = 0.15                    # the top ring's ends this share lower than its middle: a rounded tip
+EAR_ROOT_IN = 2.0                  # build_ear: mm inside the skull's outline the outer root is kept (front view)
 EAR_ON_SKULL = 6.0                 # build_ear: mm from the head skin within which an ear point lies on the skull
 EAR_UNDER = 2.0                    # build_ear: mm under the skin such a point's back is kept
 EAR_PASSES = 2                     # build_ear rounds: on the target's skin, then on the skull under the first ear
 EAR_BLEND = (15.0, 35.0)           # mm from an ear: closer, the head is the skull fit's; further, the face fit's
 EAR_CLEAR = 4.0                    # ear_cover: mm off an ear piece within which the target is the ear's, not the head's
 EAR_SMOOTH = 2                     # build_ear: rounds of neighbour smoothing of the sheet normals the back is laid along
-EAR_THICK_MAX = 30.0               # build_ear: a target "thickness" over this mm is the ray going on through the skull
 EAR_FIT = 0.8                      # fit_limit: share of an ear vertex's miss (designed - subdivided) moved per round
 EAR_THIN = 1.8                     # thin_ears: skin thinner than this x the tagged ear's median thickness is ear
-EAR_ROOT_ZONE = 0.45               # share of the ear's height above its root line held to EAR_ROOT_MIN
-EAR_MARGIN = 1.3                   # designed thickness over the rule: the subdivided closed tip and rims round off (1.15: tip 1.6 mm)
+EAR_ROOT_ZONE = 0.45               # share of the ear's height above its root line that is root (EAR_SHEET's first, the gate's root)
 
 
 def coords(mesh, attr="co"):
@@ -349,14 +352,14 @@ def ear_depth(tree, x, z, y0, reach, front_max):
 
 
 def build_ear(cloud, tree, skin, height, outline):
-    """The left ear piece (points, quads, designed points) as a cupped bat ear. Its outline is the front photo's
-    (`outline`, photo_ear: bat_ear_grid from the root line to an arched top), turned by the photo's lean and laid
-    in the front view sized and placed on the target ear's tip and crotch. Its front (the bowl) is the target's
-    surface straight behind each grid point (ear_depth); its back lies along that surface's inward normal, as
-    far as the target ear is thick but at least the 80 mm print rule (root EAR_ROOT_MIN up to EAR_ROOT_ZONE of
-    the height, then EAR_FLAP_MIN): so the bowl keeps the target's depth and the thickness goes behind it, and
-    where the ear's outer edge lies on the skull's side its back goes into the skull, not out of the temple.
-    A ring below the root ring is sunk EAR_SINK into the head along one inward normal per column (closed inside).
+    """The left ear piece (points, quads, designed points) as a thin cupped bat ear (D-EAR-3, D-EAR-4). Its outline
+    is the front photo's (`outline`, photo_ear: bat_ear_grid from the root line to an arched top), turned by the
+    photo's lean and laid in the front view sized and placed on the target ear's tip and crotch, its outer root
+    kept inside the skull's outline. Its front (the bowl) is the target's surface straight behind each grid
+    point (ear_depth), deepened into the photo's conch (rv.ear_cup); its back lies EAR_SHEET behind along the
+    sheet's inward normal (thin as a real ear: the print rule is the export's, D-EAR-4), and where the ear's
+    outer edge lies on the skull's side its back goes into the skull, not out of the temple. A ring below the
+    root ring is sunk EAR_SINK into the head along one inward normal (closed inside).
     The designed points are what the SUBDIVIDED ear must pass through (fit_limit moves the cage to them)."""
     centres, halves, root_in, root_out, lean = outline
     tip = cloud[np.argmax(cloud[:, 2])]
@@ -366,6 +369,16 @@ def build_ear(cloud, tree, skin, height, outline):
     scale, shift = rv.fit_scale_shift(upright(np.array([root_in, (0.0, 1.0)])), np.array([crotch[[0, 2]], tip[[0, 2]]]))
     grid, above = rv.bat_ear_grid(EAR_ROWS - 1, EAR_COLS, EAR_PROFILE, centres, halves, root_in, root_out, EAR_TOP, EAR_ARCH)
     xz = scale * upright(grid) + shift
+    # The outer root on the head's side: the photo's outer root lies on the head's outline, but placed by the
+    # target's tip and crotch it can land outside the target's narrower skull, and the ear's foot then stood off
+    # the cheek as a lobe with a dark notch under it (the r1b seam). So the lower rows are pulled in across the
+    # ear until the outer root lies EAR_ROOT_IN inside the skull's outline at its height, eased out by the top.
+    ys = np.linspace(cloud[:, 1].min() - 20.0, cloud[:, 1].max() + 20.0, 15)
+    side = max((h[0].x for y in ys if (h := skin.ray_cast(Vector((xz[0, -1, 0] + 60.0, y, xz[0, -1, 1])), Vector((-1.0, 0.0, 0.0)), 120.0))[0] is not None),
+               default=None)
+    if side is not None and xz[0, -1, 0] > side - EAR_ROOT_IN:
+        pull = (side - EAR_ROOT_IN - xz[0, -1, 0]) * np.clip(1 - above / 0.6, 0, 1) * np.linspace(0, 1, EAR_COLS)
+        xz[..., 0] += pull
     y0, reach = cloud[:, 1].min() - 12.0, np.ptp(cloud[:, 1]) + 60.0
     front, seen = np.zeros(above.shape + (3,)), np.zeros(above.shape, bool)
     for r, c in np.ndindex(above.shape):
@@ -378,15 +391,16 @@ def build_ear(cloud, tree, skin, height, outline):
     front[..., 0], front[..., 2] = xz[..., 0], xz[..., 1]
     normal = rv.smooth_grid(rv.sheet_normals(front, (0.0, -1.0, 0.0)), EAR_SMOOTH)
     normal /= np.linalg.norm(normal, axis=-1, keepdims=True)
-    thick, ok_t = np.zeros(above.shape), np.zeros(above.shape, bool)
-    for r, c in np.ndindex(above.shape):                  # the target ear's own thickness along the sheet normal
-        out = tree.ray_cast(Vector(front[r, c] + normal[r, c] * 2.0), Vector(-normal[r, c]), EAR_THICK_MAX + 2.0)
-        if out[0] is not None and out[3] > 2.5:           # longer or none: through the skull or past the rim
-            thick[r, c], ok_t[r, c] = out[3] - 2.0, True
-    thick = rv.fit_grid(rv.fill_grid(thick, ok_t), full, 2, 2) if ok_t.any() else thick   # a wavy back read as a fold
-    least = EAR_MARGIN * height / PRINT_HEIGHT * rv.ear_least(above, EAR_ROOT_MIN, EAR_FLAP_MIN, EAR_ROOT_ZONE)
+    # the conch: the target's bowl is shallow (Hunyuan fills the ear), and a thin sheet laid on it read from 3/4
+    # as a flat blade; the photo's ear is a deep cup opening forward, rims standing in front of its middle
+    front[..., 1] += rv.ear_cup(above, np.linspace(-1.0, 1.0, EAR_COLS), np.linalg.norm(xz[:, -1] - xz[:, 0], axis=-1) / 2, EAR_CUP)
+    # D-EAR-4: the model's ear is as thin as the real one (EAR_SHEET, model mm, ~ the target's thin rim); the
+    # print rule is the export's job (thickened backwards, away from the cup, by what the chosen size needs).
+    # Trap: at the 80 mm rule the back stood 11 mm behind the bowl, thicker than the whole target ear, and
+    # from 3/4 and the side the ear read as a blunt slab.
+    least = rv.ear_least(above, *EAR_SHEET, EAR_ROOT_ZONE)
     least[-1] *= EAR_TOP_THICK
-    back = front - normal * np.maximum(thick, least)[..., None]
+    back = front - normal * least[..., None]
     # Where the ear still lies on the skull (its outer edge running down the side), a back laid out behind the
     # front stood out of the temple as a lump: that back is pulled EAR_UNDER under the skull (which holds that
     # part; the print rule is for the free-standing ear). Sinking those fronts too folded the ear onto its root
@@ -397,11 +411,13 @@ def build_ear(cloud, tree, skin, height, outline):
             qb, nb = (np.array(v) for v in skin.find_nearest(Vector(back[r, c]))[:2])
             if (back[r, c] - qb) @ nb > -EAR_UNDER:
                 back[r, c] = qb - nb * EAR_UNDER
-    # the sunk ring: each root column's front and back carried EAR_SINK into the head along ONE inward normal
-    # (the skull's, averaged over the two): carried apart along their own normals, they crossed (67 pairs)
+    # the sunk ring: the root ring carried EAR_SINK into the head along ONE inward normal (the skull's, averaged
+    # over the ring): carried apart along their own normals, front and back crossed (67 pairs); one normal per
+    # column, the thin sheet's sunk middle crossed its back (R1c, 13 pairs). Moving the root line itself into the
+    # skull (to hide its foot) crossed too (10-22 pairs): the outer root is pulled inside the outline instead.
     inward = np.array([-np.array(skin.find_nearest(Vector(f))[1]) - np.array(skin.find_nearest(Vector(b))[1])
                        for f, b in zip(front[0], back[0])])
-    inward = EAR_SINK * inward / np.linalg.norm(inward, axis=1, keepdims=True)
+    inward = EAR_SINK * inward.mean(0) / np.linalg.norm(inward.mean(0))
     front, back = np.vstack([[front[0] + inward], front]), np.vstack([[back[0] + inward], back])
     designed = rv.ear_shell(front, back)
     return designed.copy(), rv.ear_grid(EAR_ROWS, EAR_COLS), designed
@@ -573,7 +589,7 @@ def untangle(obj, head_ids, mirror_all, nb):
     return UNTANGLE_ROUNDS
 
 
-def add_detail(obj, tg, ring_c, ring_n):
+def add_detail(obj, tg, ring_c, ring_n, ears=None):
     """The head's detail as a Multires (level LEVELS) laid on the target, the way the v2 dog keeps the target's
     wrinkles off its loops (D-FIT-2): each subdivided head point moves along its normal to the target's head skin
     (within DETAIL_REACH, faded in over DETAIL_FADE mm ahead of the neck ring); ears and body stay smooth (the
@@ -589,6 +605,16 @@ def add_detail(obj, tg, ring_c, ring_n):
     smooth, tris, piece, normals = evaluated(obj)
     normals = normals / np.maximum(np.linalg.norm(normals, axis=1)[:, None], 1e-9)
     fade = np.clip(((smooth - ring_c) @ ring_n) / DETAIL_FADE, 0, 1) * (piece <= 1)
+    if ears is not None:
+        # none near an ear: there the skin target is the membrane laid under the ears (head_target covered),
+        # and its edge against the target's crown came through the detail as a jagged ridge between the ears
+        from mathutils import kdtree
+        kd = kdtree.KDTree(len(ears))
+        for k, e in enumerate(ears):
+            kd.insert(e, k)
+        kd.balance()
+        d = np.array([kd.find(p)[2] for p in smooth])
+        fade *= 1 - rv.near_weight(d, *DETAIL_EAR)
     move = np.zeros_like(smooth)
     for i in np.nonzero(fade > 0)[0]:
         best = None
@@ -673,8 +699,10 @@ def gates(obj, quads, pieces, tg, n_mirror, height, ring_c, ring_n, budget):
         hit = et.ray_cast(Vector(pts[i] - normals[i] * 0.01), Vector(-normals[i]), height)
         if hit[0] is not None:
             depth["root" if (pts[i][2] - lowest) / tall < EAR_ROOT_ZONE else "flap"].append(hit[3])
+    report["thinnestModelMm"] = {k: round(float(np.percentile(v, 2)), 2) if v else None for k, v in depth.items()}
     report["thinnestAt80mm"] = {k: round(float(np.percentile(v, 2)) * scale, 2) if v else None for k, v in depth.items()}
-    report["earRule"] = {"flapMin": EAR_FLAP_MIN, "rootMin": EAR_ROOT_MIN}
+    # D-EAR-4: the rule is the export's (thickened backwards by what the chosen size needs), not the model's
+    report["earRule"] = {"flapMin": EAR_FLAP_MIN, "rootMin": EAR_ROOT_MIN, "appliedAt": "export"}
     return report
 
 
@@ -780,9 +808,9 @@ def main():
     report.update(gates(obj, quads, pieces, tg, mirror_all, tg["height"], ring_c, ring_n, budget))
     report["untangleRounds"] = untangled
     if not args.no_detail:
-        report["detail"] = add_detail(obj, tg, ring_c, ring_n)
+        report["detail"] = add_detail(obj, tg, ring_c, ring_n, ear_all)
         d = gates(obj, quads, pieces, tg, mirror_all, tg["height"], ring_c, ring_n, budget)
-        report["detail"].update({k: d[k] for k in ("crossings", "headMm", "earLMm", "thinnestAt80mm")})
+        report["detail"].update({k: d[k] for k in ("crossings", "headMm", "earLMm", "thinnestModelMm", "thinnestAt80mm")})
     # the inner eye rims and the neck rim, in the r1 object's ids, for R2
     obj["k9_r1_eye_rims"] = json.dumps([head_index[r].tolist() for r in eye_rims])
     obj["k9_r1_neck_ring"] = json.dumps(ring_new.tolist())
