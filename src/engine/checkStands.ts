@@ -25,7 +25,8 @@ function hullOf(points: Point[]): Point[] {
 }
 
 /**
- * Input: x, y, z per vertex (Y up) and three vertex numbers per triangle of a closed surface.
+ * Input: x, y, z per vertex (Y up), three vertex numbers per triangle of a closed surface, and how thick the
+ * floor band is as a share of the dog's height (STAND_CONTACT_SHARE unless the caller wants a firmer stand).
  * Output: true if the dog stays up on a flat floor without a base or a support.
  * How: the floor contact is every vertex within STAND_CONTACT_SHARE of the dog's height above its lowest point;
  * the centre of mass is the surface's volume centroid (a solid print; a hollow one differs little). It stands
@@ -33,7 +34,7 @@ function hullOf(points: Point[]): Point[] {
  * Trap: a surface that folds through itself counts the overlap twice. That shifts the centre a little toward
  * the fold, which is where the real mass is too; it is a warning, never the label.
  */
-export function checkStands(positions: Float32Array, indices: Uint32Array): boolean {
+export function checkStands(positions: Float32Array, indices: Uint32Array, contactShare = STAND_CONTACT_SHARE): boolean {
   let [low, high, minX, maxX, minZ, maxZ] = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
   for (let i = 0; i < positions.length; i += 3) {
     low = Math.min(low, positions[i + 1]); high = Math.max(high, positions[i + 1]);
@@ -41,7 +42,7 @@ export function checkStands(positions: Float32Array, indices: Uint32Array): bool
     minZ = Math.min(minZ, positions[i + 2]); maxZ = Math.max(maxZ, positions[i + 2]);
   }
   if (!(high > low)) return true; // nothing to tip over
-  const floor = low + (high - low) * STAND_CONTACT_SHARE;
+  const floor = low + (high - low) * contactShare;
   const contact: Point[] = [];
   for (let i = 0; i < positions.length; i += 3) if (positions[i + 1] <= floor) contact.push([positions[i], positions[i + 2]]);
   const hull = hullOf(contact);
