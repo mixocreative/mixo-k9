@@ -73,6 +73,21 @@ subdivided quad tested on both diagonals); a thinner first band did not remove i
 drop and pendant ears start 28 mm off the cheek (`PART_FIT`): nearer, their root band folds in the "forward"
 and "down" poses; so they hang a little wide of the head. The plume is still one blade, no locks.
 
+## Step 3 (in progress): the base through the app's chain
+
+Done headless, 2026-12-15 (sheet `.tmp/dogbuild/v2-step3_1.jpg`): the base exports through the K9 panel
+(`k9_panel.export_dogs` on `base_v2.blend`'s `BaseV2` collection: 0 problems, `detail.glb` 5.95 MB, 38 shape
+keys), packages with `npm run package:breed -- <export>/basev2 --id base-v2 --root .tmp/dogbuild/v2/breeds`
+(55,040 triangles, preview 13,760), and `tests/unit/breed-evaluation.test.ts` pointed at that root passes
+reading, rest, fit, Printable export (R23), own-part regions and nine of ten patterns.
+
+Fails, and why: the 21 pose rows want ONE raw piece and get four (body, two eyeballs, tongue: shells on purpose,
+D-BASE-2; the rule predates them and must count shells at the switch, step 4); the blaze pattern marks 0 %
+(the base has no `region.mark.blaze` group yet).
+Not done: the parts as separate pieces in the app (D-PARTS-3: `src/engine/parts/joinParts.ts`, `cutOwnSkin.ts`
+still cut the old way), and the browser and phone run (paint, sliders, part swap, export). base-v2 is NOT in
+`breeds/`: that folder is the shipped catalogue.
+
 ## Sockets (D-SOCKET-1)
 
 | Socket | Ring | Patch | Start vertex | Winding |
