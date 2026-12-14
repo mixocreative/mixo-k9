@@ -10,7 +10,9 @@ through itself: `resolveSelfIntersection` → `writeStl` → `readStl` → `vali
 
 With swapped ear or tail parts (`../parts/`, DECISIONS D-PARTS-2) the mesh that enters at `resolvePrintScale` is
 the body with its own ear or tail cut off and capped, plus the posed parts, as separate closed surfaces. They
-cross, so the checks always send such a dog to the rebuild, whose union makes it one solid. The scale is still
+cross, so the checks always send such a dog to the rebuild, whose union makes it one solid. On a socket base
+(D-PARTS-3, base v2) a part with an open root ring is seated instead: its ring copies the body's and the STL's weld
+by position closes the seam, so only the allowed overlaps (eyeballs, tongue: `allowedShells.ts`) need the union. The scale is still
 measured on the body alone. A rebuild that fails its own check is tried again on a coarser grid
 with the field cleared (`RESOLVE_ATTEMPTS`, `RESOLVE_CLEAR_VOXELS` in `../limits.ts`; the trap is told in
 `resolveSelfIntersection.ts`) before the file is Failed.

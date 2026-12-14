@@ -124,6 +124,13 @@ export const RESOLVE_RETRY_BUDGET = 0.8;
  */
 export const OWN_SKIN_WEIGHT = 0.5;
 
+/**
+ * On a socket base (D-PARTS-3) the socket patch is tagged 1 on the cage; the export's subdivision carries the tag
+ * onto the faces round the patch falling off linearly (0.75, 0.5, 0.25 one level-2 row out). Only the patch and
+ * its ring keep a full 1, so anything lower is not the socket. Trap: 0.5 would take the first row outside too.
+ */
+export const SOCKET_TAG = 0.99;
+
 // ---- Coat paint (DECISIONS D-COLOUR-1). ----
 
 /**

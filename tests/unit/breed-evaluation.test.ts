@@ -12,8 +12,9 @@ import { evaluateGeometry } from '../../src/engine/evaluateGeometry';
 import { listFitControls, resolveMorphWeights } from '../../src/engine/fit/applyFit';
 import { runExportPipeline } from '../../src/engine/export/runExportPipeline';
 import { validateGeometry } from '../../src/engine/export/validateGeometry';
-import { boundsTolMm, DEFAULT_TARGET_HEIGHT_MM, GOLDEN_DRIFT_TOL_M } from '../../src/engine/limits';
-import { findOwnSkin } from '../../src/engine/parts/cutOwnSkin';
+import { countAllowedShells } from '../../src/engine/export/allowedShells';
+import { boundsTolMm, DEFAULT_TARGET_HEIGHT_MM, GOLDEN_DRIFT_TOL_M, SOCKET_TAG } from '../../src/engine/limits';
+import { cutOwnSkin, findOwnSkin } from '../../src/engine/parts/cutOwnSkin';
 import type { PoseDocument } from '../../src/engine/pose/composePose';
 import { multiplyMatrices, writeTrsMatrix } from '../../src/engine/math3d';
 import { resolveDogState } from '../../src/engine/resolveDogState';
@@ -24,14 +25,16 @@ const readGlb = (file: string) => {
   return readBreedMesh(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
 };
 const catalogue = loadCatalogue(readJson('catalogue/index.json').items as IndexEntry[], (path) => readJson(`catalogue/${path}`));
-const breeds = Object.entries(readJson('breeds/breeds.json') as Record<string, { live: string }>);
+// K9_BREEDS_ROOT: a test package outside the shipped catalogue (base v2: `.tmp/dogbuild/v2/breeds`).
+const ROOT = process.env.K9_BREEDS_ROOT ?? 'breeds';
+const breeds = Object.entries(readJson(`${ROOT}/breeds.json`) as Record<string, { live: string }>);
 
 test('breeds.json lists at least one breed', () => {
   expect(breeds.length).toBeGreaterThan(0);
 });
 
 describe.each(breeds)('%s', (id, entry) => {
-  const dir = `breeds/${id}/${entry.live.slice(0, 12)}`;
+  const dir = `${ROOT}/${id}/${entry.live.slice(0, 12)}`;
   const manifest = readJson(`${dir}/manifest.json`);
   const poses = listForBreed(catalogue, manifest).filter((item) => item.kind === 'pose');
 
@@ -98,7 +101,7 @@ describe.each(breeds)('%s', (id, entry) => {
     expect(report.failing).toEqual([]);
     expect(report.label).toBe('printable');
     expect(Math.abs(report.sizeMm[1] - DEFAULT_TARGET_HEIGHT_MM)).toBeLessThanOrEqual(boundsTolMm(DEFAULT_TARGET_HEIGHT_MM));
-  });
+  }, 60_000); // a dog with shells (eyeballs, tongue: allowedShells.ts) is always rebuilt, about 10 s
 
   test('the catalogue offers this breed at least the four launch body poses', () => {
     expect(poses.length).toBeGreaterThanOrEqual(4);
@@ -108,10 +111,11 @@ describe.each(breeds)('%s', (id, entry) => {
     const mesh = await readGlb(`${dir}/preview.glb`);
     const weights = resolveMorphWeights(mesh.morphs.map((morph) => morph.name), {});
     const state = resolveDogState(mesh, weights, item.pose as PoseDocument);
-    const report = validateGeometry({ positions: state.positions, indices: mesh.indices });
+    // One body, plus the shells the allowlist names with its reasons (eyeballs, tongue on base v2: D-BASE-2).
+    const report = validateGeometry({ positions: state.positions, indices: mesh.indices }, 1 + countAllowedShells(mesh));
     expect(report.nonFiniteCoords).toBe(0);
     expect(report.boundaryEdges).toBe(0);
-    expect(report.partCount).toBe(1);
+    expect(report.partCount).toBe(report.intendedParts);
     expect(report.signedVolume).toBeGreaterThan(0);
     // Paws (or whatever is lowest) on the floor the rest dog stood on.
     expect(report.bounds.min[1]).toBeCloseTo(Math.min(...mesh.positions.filter((_, i) => i % 3 === 1)), 5);
@@ -126,11 +130,17 @@ describe.each(breeds)('%s', (id, entry) => {
   // A breed's ears and tail are tagged on its mesh (DECISIONS D-MODEL-1, make_dog.tag_own_parts), and the cut that
   // swaps a part reads the chain's SKIN, not the tag (the preview mesh has no tags). So the two must say the same
   // thing, or choosing another ear would take off a cheek and leave the ear. A package without tags is not checked.
+  // A socket base (D-PARTS-3, base v2) has no ear or tail: its chain holds no skin and the tag is the socket patch,
+  // which must leave exactly one ring when cut, the ring a part seats on.
   test.each([['region_tail_own', /^tail\./], ['region_ear_own_l', /^ear\..*\.L$/], ['region_ear_own_r', /^ear\..*\.R$/]] as const)('own part %s: the skin its chain holds is the skin the breed tagged', async (region, bone) => {
     const mesh = await readGlb(`${dir}/detail.glb`);
     const tagged = mesh.regions?.[region];
     if (!tagged || !tagged.some((value) => value > 0.5)) return;
     const held = findOwnSkin(mesh, mesh.skeleton.names.flatMap((name, joint) => (bone.test(name) ? [joint] : [])));
+    if (!held.some((flag) => flag)) {
+      expect(cutOwnSkin(mesh.indices, Uint8Array.from(tagged, (value) => (value >= SOCKET_TAG ? 1 : 0))).loops).toHaveLength(1);
+      return;
+    }
     let [both, either] = [0, 0];
     tagged.forEach((value, vertex) => {
       if (value > 0.5 && held[vertex]) both++;

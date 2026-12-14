@@ -3,7 +3,9 @@
 // breed's bones. Pure.
 import type { MeshData, SkeletonData } from '../../contracts/meshData';
 import { evaluateGeometry } from '../evaluateGeometry';
+import { SOCKET_TAG } from '../limits';
 import { cutOwnSkin, findOwnSkin } from './cutOwnSkin';
+import { findOpenRims, matchRing } from './socketRing';
 
 export type PartSide = 'L' | 'R' | 'centre';
 
@@ -15,8 +17,13 @@ export interface FittedPart {
   bones: number[];
   /** Where each of the part's joints sits on the breed at rest (3 per joint). */
   pivots: Float32Array;
-  /** The breed's skin this part replaces: 1 per body vertex the chain's bones hold. */
+  /**
+   * The breed's skin this part replaces, cut off the body: 1 per body vertex the chain's bones hold, or on a
+   * socket base the socket patch when the part seats on it (else nothing: the part overlaps the closed patch).
+   */
   own: Uint8Array;
+  /** On a socket base, [body vertex, part vertex] per ring slot: the part's root ring takes the body's posed positions (D-PARTS-3). */
+  seat: [number, number][] | null;
   /** How far each of the breed's morphs moves that skin on average (3 per morph): the part goes with it. */
   morphShifts: Float32Array;
 }
@@ -67,6 +74,21 @@ export function findRootAnchor(positions: Float32Array, rim: readonly number[], 
 }
 
 /**
+ * The skin a part on this chain replaces. Input: the body, the chain's bones. Output: the skin the chain holds
+ * (D-PARTS-2), or, if it holds none, the body's socket patch from its own-part tag (D-PARTS-3, base v2: no ear
+ * or tail on the base, so nothing is skinned to the chain), and which of the two it is.
+ * Trap: the tag decides only where the chain holds nothing. A shipped breed carries the same tag on its own ear,
+ * and there the skin stays the rule, so the preview mesh (no tags) cuts what the detail mesh cuts.
+ */
+function findReplaced(body: MeshData, bones: readonly number[]): { skin: Uint8Array; socket: boolean } {
+  const skin = findOwnSkin(body, bones);
+  if (skin.some((flag) => flag)) return { skin, socket: false };
+  const chain = body.skeleton.names[bones[0]];
+  const tag = body.regions?.[chain.startsWith('tail') ? 'region_tail_own' : `region_ear_own_${chain.slice(-1).toLowerCase()}`];
+  return tag ? { skin: Uint8Array.from(tag, (value) => (value >= SOCKET_TAG ? 1 : 0)), socket: true } : { skin, socket: false };
+}
+
+/**
  * Input: a part's solid as authored (the master rig's space, the LEFT ear or the tail, joints named as its
  * chain), the breed mesh it goes on, and the side. Output: the fitted part, or null if the breed lacks a bone.
  * The part's root joint lands on the hole the breed's own ear or tail leaves (findRootAnchor; on the breed's
@@ -87,19 +109,20 @@ export function fitPart(part: MeshData, body: MeshData, side: PartSide): FittedP
   const breedHeads = bones.map((bone) => readJointHead(body.skeleton, bone));
   const root = part.skeleton.parents.indexOf(-1);
   const scale = bones.length > 1 ? measureChain(breedHeads) / measureChain(partHeads) : 1;
-  const own = findOwnSkin(body, bones);
+  const replaced = findReplaced(body, bones);
+  // The longest rim: stray vertices the chain holds elsewhere would leave small holes of their own.
+  const rimOf = (skin: Uint8Array) => cutOwnSkin(body.indices, skin).loops.reduce<number[]>((longest, loop) => (loop.length > longest.length ? loop : longest), []);
   const anchorOn = (skin: Uint8Array, jointHead: [number, number, number]) => {
-    // The longest rim: stray vertices the chain holds elsewhere would leave small holes of their own.
-    const rim = cutOwnSkin(body.indices, skin).loops.reduce<number[]>((longest, loop) => (loop.length > longest.length ? loop : longest), []);
+    const rim = rimOf(skin);
     return rim.length > 0 ? findRootAnchor(body.positions, rim, jointHead) : null;
   };
-  const anchor = anchorOn(own, breedHeads[root]) ?? [...breedHeads[root]];
+  const anchor = anchorOn(replaced.skin, breedHeads[root]) ?? [...breedHeads[root]];
   // A fitted breed's skin and weights are not mirror-true: its two ear holes sit centimetres apart in height
   // and its tail hole a few millimetres off the middle. Ears go on the mean of the two sides, a tail on the midline.
   if (side === 'centre') anchor[0] = breedHeads[root][0];
   else {
     const across = names.map((name) => body.skeleton.names.indexOf(name.replace(/\.[LR]$/, side === 'R' ? '.L' : '.R')));
-    const other = across.includes(-1) ? null : anchorOn(findOwnSkin(body, across), readJointHead(body.skeleton, across[root]));
+    const other = across.includes(-1) ? null : anchorOn(findReplaced(body, across).skin, readJointHead(body.skeleton, across[root]));
     if (other) anchor.forEach((value, axis) => { anchor[axis] = (value + (axis === 0 ? -other[0] : other[axis])) / 2; });
   }
   const place = (out: Float32Array, at: number, x: number, y: number, z: number) => {
@@ -114,14 +137,21 @@ export function fitPart(part: MeshData, body: MeshData, side: PartSide): FittedP
   const indices = Uint32Array.from(part.indices);
   if (mirror < 0) for (let t = 0; t < indices.length; t += 3) [indices[t + 1], indices[t + 2]] = [indices[t + 2], indices[t + 1]];
 
-  const ownCount = own.reduce((count, flag) => count + flag, 0);
+  // A socket seats only a part with one open root ring of the socket's count (a v2 part); a closed part (the
+  // catalogue's v1 parts) stands on the closed patch and the export's union joins them, as on a shipped breed.
+  const rims = replaced.socket ? findOpenRims(indices) : [];
+  const seat = rims.length === 1 ? matchRing(rimOf(replaced.skin), body.positions, rims[0], positions) : null;
+  const own = !replaced.socket || seat ? replaced.skin : new Uint8Array(replaced.skin.length);
+
+  const { skin } = replaced;
+  const skinCount = skin.reduce((count, flag) => count + flag, 0);
   const morphShifts = new Float32Array(body.morphs.length * 3);
   body.morphs.forEach((morph, i) => {
-    for (let vertex = 0; vertex < own.length; vertex++) {
-      if (own[vertex]) for (let axis = 0; axis < 3; axis++) morphShifts[i * 3 + axis] += morph.deltas[vertex * 3 + axis] / ownCount;
+    for (let vertex = 0; vertex < skin.length; vertex++) {
+      if (skin[vertex]) for (let axis = 0; axis < 3; axis++) morphShifts[i * 3 + axis] += morph.deltas[vertex * 3 + axis] / skinCount;
     }
   });
-  return { mesh: { ...part, positions, indices, colours: null, morphs: [] }, bones, pivots, own, morphShifts };
+  return { mesh: { ...part, positions, indices, colours: null, morphs: [] }, bones, pivots, own, seat, morphShifts };
 }
 
 /**

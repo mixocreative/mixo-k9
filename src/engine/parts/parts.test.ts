@@ -164,3 +164,41 @@ test('where two holes meet at one vertex, the faces round it go too, so every ri
   expect(cut.indices.length).toBe((32 - 8) * 3);
   expect(cut.loops.map((loop) => loop.length)).toEqual([8]);
 });
+
+// A socket base (D-PARTS-3): the head holds all its skin, the ear chain none, and the top face is the left ear's
+// socket patch, tagged as the export writes it. An open part (its root face missing) seats on it.
+const makeSocketBreed = (joints = BREED_JOINTS) => ({ ...makeRigged([-0.1, 0.6, -0.2], [0.3, 1, 0.2], joints, () => 0), regions: { region_ear_own_l: Float32Array.from({ length: 8 }, (_, v) => (v === 2 || v === 3 || v === 6 || v === 7 ? 1 : 0.4)) } });
+const makeOpenPart = () => {
+  const part = makePart();
+  const isFoot = (v: number) => part.positions[v * 3 + 1] < 0;
+  const faces = Array.from({ length: part.indices.length / 3 }, (_, t) => part.indices.subarray(t * 3, t * 3 + 3));
+  return { ...part, indices: Uint32Array.from(faces.filter((face) => !Array.from(face).every(isFoot)).flatMap((face) => Array.from(face))) };
+};
+
+test('on a socket base an open part seats on the socket ring: the patch goes, no cap, and the export is one closed solid', () => {
+  const breed = makeSocketBreed();
+  const prepared = prepareParts(breed, [{ mesh: makeOpenPart(), sides: ['L'] }]);
+  expect(prepared.fitted[0].seat).toHaveLength(4);
+  expect(prepared.cut.indices.length).toBe(breed.indices.length - 6);
+  expect(prepared.cut.loops).toEqual([]);
+  const state = resolveDogState(breed, [], null);
+  const whole = validateGeometry(readStl(writeStl(joinMeshes({ positions: state.positions, indices: prepared.cut.indices }, poseParts(prepared, state)))));
+  expect([whole.boundaryEdges, whole.overSharedEdges, whole.misorientedEdges, whole.partCount]).toEqual([0, 0, 0, 1]);
+  expect(whole.signedVolume).toBeGreaterThan(0);
+});
+
+test('on a socket base a closed part does not seat: nothing is cut, the part stands on the patch for the union', () => {
+  const floating = BREED_JOINTS.map(([name, parent, head]): Joint => (name === 'ear.01.L' ? [name, parent, [0.3, 1.3, 0]] : [name, parent, head]));
+  const fitted = fitPart(makePart(), makeSocketBreed(floating), 'L')!;
+  expect(fitted.seat).toBeNull();
+  expect(fitted.own.some((flag) => flag)).toBe(false);
+  // Rooted on the middle of the socket, not on the joint.
+  expect(Array.from(fitted.pivots.subarray(0, 3))).toEqual([0.1, 1, 0].map((value) => expect.closeTo(value)));
+});
+
+test('a shipped breed (its chain holds its own ear) keeps cutting by skin even where it is tagged too', () => {
+  const breed = { ...makeBreed(), regions: { region_ear_own_l: new Float32Array(8) } };
+  const fitted = fitPart(makePart(), breed, 'L')!;
+  expect(fitted.seat).toBeNull();
+  expect(fitted.own.reduce((sum, flag) => sum + flag, 0)).toBe(4);
+});

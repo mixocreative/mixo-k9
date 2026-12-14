@@ -60,6 +60,11 @@ symmetric mesh that X-Mirror can edit and Subdivision can smooth.
 - Swapping a part never changes the body's `topologyRevision`, and paint is stored per piece.
 - At export the rings weld by position. The voxel union is only for the allowed overlaps: eyeball, tongue, ears
   sunk into the head, a curled tail lying on the back.
+- Built in the app 2026-12-15 (DECISIONS D-PARTS-3): a socket base is found by its chain holding no skin and its
+  own-part tag marking the patch; a part with one open root ring of the rim's count seats (patch cut, no cap, ring
+  copied from the posed skin); a closed v1 part stands on the patch for the union. The ring order comes from
+  position, not `k9_socket_slot` (the GLB carries no point attributes). Still open: the v2 parts are not exported
+  to the catalogue, the preview mesh has no tags, paint per piece.
 
 ## The face
 - **Eye:**
@@ -116,7 +121,7 @@ table.
 - Exact symmetry (≤ 0.01 mm). mm units (scale 0.001), true size.
 
 ## Build order
-Built so far: steps 0, 1a and 1b (2026-12-15, `blender/base_v2/`, D-BASE-2, D-SOCKET-1, D-FACE-1). Changed in 1b: the lids pivot on the eye's corner line, not at the eyeball's centre (D-FACE-1); a `fit.flews` key was added (32 fit keys) so the mouth gate can be checked with the flews at their fullest. Step 2 built (parts on the sockets, `parts_v2.py`); its budget rows moved to ear-parts 112 (both ears) and tail-part 84 (ten rings: a curl of 300 deg needs them), the others trimmed to their built counts. Step 3 started headless (`blender/base_v2/README.md` "Step 3"): the base exports, packages and passes the app engine's breed rows except the one-piece pose rule (shells) and the blaze region; D-PARTS-3 in the app and the phone run are not done.
+Built so far: steps 0, 1a and 1b (2026-12-15, `blender/base_v2/`, D-BASE-2, D-SOCKET-1, D-FACE-1). Changed in 1b: the lids pivot on the eye's corner line, not at the eyeball's centre (D-FACE-1); a `fit.flews` key was added (32 fit keys) so the mouth gate can be checked with the flews at their fullest. Step 2 built (parts on the sockets, `parts_v2.py`); its budget rows moved to ear-parts 112 (both ears) and tail-part 84 (ten rings: a curl of 300 deg needs them), the others trimmed to their built counts. Step 3 started headless (`blender/base_v2/README.md` "Step 3"): the base exports, packages and passes the app engine's breed rows; the one-piece pose rule counts the shells by an allowlist (`src/engine/export/allowedShells.ts`); D-PARTS-3 is built in the app (seat on boxes; no v2 part in the catalogue yet); the phone run is not done.
 
 0. **Spec and guards.** No visual review.
    - Socket spec, quad budget table, the Multires-and-keys decision.

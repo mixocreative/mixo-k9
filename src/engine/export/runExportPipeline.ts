@@ -63,7 +63,8 @@ function needsRebuild(report: ValidationReport): boolean {
  * to re-import it with. Add one before 3MF carries anything STL cannot (colour, several parts).
  * Trap: a dog with a swapped ear or tail is ALWAYS rebuilt, and no rule here says so. The body with its own
  * ear cut off and capped, and the part pushed into it, are closed surfaces that cross or sit apart, which is
- * exactly what needsRebuild looks for; the rebuild's union is what makes them one solid (D-PARTS-2).
+ * exactly what needsRebuild looks for; the rebuild's union is what makes them one solid (D-PARTS-2). Not a part
+ * seated on a socket base (D-PARTS-3): its ring copies the body's, so the STL weld alone closes it.
  * Trap: the scale is still fixed from the body alone, own ears and tail included (D-SCALE-1), so the same dog
  * is the same size whichever parts it wears; an erect ear then stands above the target height.
  * Colour (step 8): with the Full colour profile, a 3MF or GLB carries the coat (base, pattern, paint), composed
