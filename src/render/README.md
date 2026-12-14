@@ -10,7 +10,7 @@ Start here: `renderScene.ts` (`startViewport(canvas)`: the one way in), then `fr
 | createOrbitCamera.ts | the orbit camera and its pointer rules (spec §04A); `zoomAt` closes on a place on the dog, for the brush |
 | frameCamera.ts | pure: framing distance, zoom and pan limits, zoom at a point, the pixel-ratio cap. Unit-tested |
 | loadBreedGlb.ts | loads a GLB (URL or bytes) at real size; hands back the joints and morph targets by name, the body, the bounds; zeroes every morph weight |
-| driveDog.ts | puts an evaluated dog on the loaded one: morph weights, joint rotations, the floor lift; paints the vertex colours; `cutBody` swaps the body's triangles when a part hides its own ear or tail |
+| driveDog.ts | puts an evaluated dog on the loaded one: morph weights, joint rotations and places (on a fitted dog the places are not the joints: `engine/fit/fitJoints.ts` `placeViewportBones`), the floor lift; paints the vertex colours; `cutBody` swaps the body's triangles when a part hides its own ear or tail |
 | showParts.ts | draws the swapped ear and tail parts, already posed by the engine, as one plain mesh in the coat's material, coloured per vertex |
 | syncDog.ts | hears the breed and project stores and keeps the scene's shape the same as the project: which mesh is on show (preview, then detail), fit, pose, parts |
 | syncCoat.ts | keeps the dog's colours the same as the project's coat (base, pattern, paint), and is the brush while the Paint mode is on: a press on the dog becomes dabs on the paint layer. Reads stores, like syncDog |
@@ -98,8 +98,9 @@ and follows any fit, pose or part. A stroke is committed to the project when the
   Measure before adding dirty ranges: it is one `bufferSubData` of a few hundred kilobytes.
 
 **The posing tool** (`syncPose.ts`, DECISIONS D-POSE-1). Nothing of it is in the 3D scene: `syncDog` hands it
-every evaluated dog (`setPosed`), it reads the joints' places from the engine's `worldMatrices`, and
-`PoseOverlay.tsx` projects them with `Viewport.getView()` onto a 2D canvas. A press picks the nearest handle
+every evaluated dog (`setPosed`), it reads the joints' places from the engine's `worldMatrices` and measures
+every drag on that state's `skeleton` (the FITTED one, DECISIONS D-FIT-JOINTS: never `mesh.skeleton`, which is
+the default dog's), and `PoseOverlay.tsx` projects them with `Viewport.getView()` onto a 2D canvas. A press picks the nearest handle
 in SCREEN pixels (26 under a finger, 16 under a mouse), so the dot is not the touch target; a press beside
 every handle returns false from `begin` and turns the view. A drag calls the engine (`rotateJoint`,
 `dragTarget`, `moveBody`) from the pose the drag STARTED on, with the whole movement so far, and shows it with

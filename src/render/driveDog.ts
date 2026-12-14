@@ -11,7 +11,7 @@ export interface DogDrive {
   jointNames: readonly string[];
   /** 4 per joint (xyzw), in the parent's frame. */
   localRotations: Float32Array;
-  /** 3 per joint, in the parent's frame. */
+  /** 3 per joint, in the parent's frame: DogState.localTranslations. */
   localTranslations: Float32Array;
   liftM: number;
 }
@@ -31,7 +31,8 @@ export function driveDog(dog: LoadedBreed, drive: DogDrive): void {
     const [x, y, z, w] = drive.localRotations.subarray(joint * 4, joint * 4 + 4);
     const node = dog.joints.get(name);
     node?.rotationQuaternion?.set(x, y, z, w);
-    // The rest offset for every joint but a dragged body (Drag paws): set each time, so an Undo puts it back.
+    // The rest offset for every joint but a dragged body (Drag paws), and wherever placeViewportBones puts the
+    // bones of a fitted dog: set each time, so an Undo or a fit slider back at the middle puts it back.
     node?.position.set(drive.localTranslations[joint * 3], drive.localTranslations[joint * 3 + 1], drive.localTranslations[joint * 3 + 2]);
   });
   // The loader's __root__ carries the whole dog; in a right-handed scene it has no transform of its own.

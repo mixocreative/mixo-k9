@@ -67,8 +67,9 @@ export function startPoseSync(viewport: Viewport): PoseSync {
   const mark = () => {
     const on = mode();
     if (!on || !shown) return usePoseTool.setState({ marks: [], bones: [], missed: [] });
-    const { skeleton } = shown.mesh;
-    const { worldMatrices, liftM } = shown.state;
+    // The FITTED skeleton, here and in the tool below: the handles are drawn on the joints the dog on show bends
+    // at, and a drag is measured on the same ones. The mesh's own skeleton is the default dog's.
+    const { skeleton, worldMatrices, liftM } = shown.state;
     const place = (bone: string): Vec3 | null => {
       const joint = skeleton.names.indexOf(bone);
       return joint < 0 ? null : [worldMatrices[joint * 16 + 12], worldMatrices[joint * 16 + 13] + liftM, worldMatrices[joint * 16 + 14]];
@@ -138,7 +139,7 @@ export function startPoseSync(viewport: Viewport): PoseSync {
       const grab = meetPlane(origin, direction, hit.at, normal);
       moved = false;
       if (hit.kind === 'joint') {
-        const { skeleton } = shown.mesh;
+        const { skeleton } = shown.state;
         // The bone as it lies in the view's plane. One pointing at the camera has no direction there: use "down the screen".
         const axis = boneAxis(skeleton, measurePose(skeleton, before), hit.id);
         let flat = add(axis, normal, -dot(axis, normal));
@@ -155,7 +156,7 @@ export function startPoseSync(viewport: Viewport): PoseSync {
     },
     move(origin, direction) {
       if (!drag || !shown) return;
-      const { skeleton } = shown.mesh;
+      const { skeleton } = shown.state;
       moved = true;
       if (drag.kind === 'rotate') {
         // The bone's far end goes where the pointer carried it, round the joint, in the plane across the view.

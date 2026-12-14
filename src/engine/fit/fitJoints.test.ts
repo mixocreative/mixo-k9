@@ -4,6 +4,7 @@ import { evaluateGeometry } from '../evaluateGeometry';
 import { multiplyMatrices, quatFromAxisDeg, writeTrsMatrix } from '../math3d';
 import { measureRestJoints } from '../pose/poseSkeleton';
 import { solveSkeleton } from '../pose/solveSkeleton';
+import { resolveDogState } from '../resolveDogState';
 import { makeTestRig } from '../testRig';
 import { fitJoints, placeViewportBones } from './fitJoints';
 
@@ -52,6 +53,10 @@ test('a fitted dog bends about the joint the fit moved: the skin at the knee sta
   expect(bent(fitJoints(leg, [1, 0]))).toEqual(close([0, 0, 0, 0.2, 0.5, 0, -0.3, 0.5, 0]));
   // The fault this guards: bent about the unfitted knee at (0, 0.5), the vertex at the knee is dragged off it.
   expect(bent(leg.skeleton).slice(3, 6)).toEqual(close([0.1, 0.6, 0]));
+  // resolveDogState is the one door: it must take the fitted road.
+  const state = resolveDogState(leg, [1, 0], { schemaVersion: '0.1.0', rigVersion: '0.1.0', id: 'bent', layers: [], controls: {}, overrides: { knee: { fkDelta: KNEE_BENT.knee } } });
+  expect(Array.from(state.positions.subarray(3, 6))).toEqual(close([0.2, 0.5 + state.liftM, 0]));
+  expect(state.skeleton).not.toBe(leg.skeleton);
 });
 
 test('placeViewportBones: bones put there and skinned from the GLB\'s own inverse binds draw the fitted pose', () => {

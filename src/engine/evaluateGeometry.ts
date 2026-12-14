@@ -16,9 +16,9 @@ export interface EvaluationState {
  * Input: a mesh and the state to show it in. Output: new x, y, z per vertex in metres; the mesh is not changed.
  * Trap: a vertex's four weights are divided by their sum here. The preview LOD stores them as bytes, so they
  * add up to 254 or 256 as often as 255; unnormalised, the whole dog would shrink or swell by half a percent.
- * shortcut: fit morphs move vertices but not the rest joints (spec §04B wants joint offsets per morph and
- * recomputed inverse binds; the manifest carries none yet). A long-legged dog therefore bends at the authored
- * knee height. Add fitted joints here when packages ship the offsets.
+ * Trap: the skin matrices must come from the skeleton fitted to these morph weights (fit/fitJoints.ts, as
+ * resolveDogState does). Morphs move the skin here; solved on the unfitted skeleton, a pose would turn that
+ * skin about joints it has moved away from.
  */
 export function evaluateGeometry(mesh: MeshData, state: EvaluationState): Float32Array {
   const { positions, joints, weights, morphs } = mesh;

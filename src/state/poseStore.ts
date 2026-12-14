@@ -5,6 +5,8 @@
 // changes the old one, so a step back is the pose that was there before.
 import { create } from 'zustand';
 import type { SkeletonData } from '../contracts/meshData';
+import { resolveMorphWeights } from '../engine/fit/applyFit';
+import { fitJoints } from '../engine/fit/fitJoints';
 import { POSE_UNDO_STEPS } from '../engine/limits';
 import type { Vec3 } from '../engine/math3d';
 import type { PoseDocument } from '../engine/pose/composePose';
@@ -101,10 +103,16 @@ export function redoPose(): void {
 }
 
 /**
- * The skeleton the tools pose: the loaded breed's. Preview and detail mesh carry the same bones at the same
- * places (tests/unit/breed-evaluation.test.ts), so either answers for both.
+ * The skeleton the tools pose: the loaded breed's, its joints moved with the project's fit (fitJoints), as the
+ * dog on show is solved. Preview and detail mesh carry the same bones at the same places
+ * (tests/unit/breed-evaluation.test.ts), so either answers for both.
+ * Trap: not `previewMesh.skeleton` as it is. That is the default dog's; on a fitted dog a locked paw would be
+ * held where the default dog's paw is.
  */
-export const poseSkeleton = (): SkeletonData | null => useBreeds.getState().loaded?.previewMesh.skeleton ?? null;
+export const poseSkeleton = (): SkeletonData | null => {
+  const mesh = useBreeds.getState().loaded?.previewMesh;
+  return mesh ? fitJoints(mesh, resolveMorphWeights(mesh.morphs.map((morph) => morph.name), useProject.getState().fit)) : null;
+};
 
 export function selectMark(id: string | null): void {
   usePoseTool.setState({ selected: id, stop: null });

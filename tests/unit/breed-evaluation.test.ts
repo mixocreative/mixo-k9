@@ -8,11 +8,13 @@ import { describe, expect, test } from 'vitest';
 import { readBreedMesh } from '../../src/assets/readBreedMesh';
 import { listForBreed, loadCatalogue, type IndexEntry } from '../../src/catalogue/loadCatalogue';
 import { evaluateStencilLayer, makeStencilMesh, type Stencil } from '../../src/engine/colour/stencil';
-import { resolveMorphWeights } from '../../src/engine/fit/applyFit';
+import { evaluateGeometry } from '../../src/engine/evaluateGeometry';
+import { listFitControls, resolveMorphWeights } from '../../src/engine/fit/applyFit';
 import { runExportPipeline } from '../../src/engine/export/runExportPipeline';
 import { validateGeometry } from '../../src/engine/export/validateGeometry';
 import { boundsTolMm, DEFAULT_TARGET_HEIGHT_MM, GOLDEN_DRIFT_TOL_M } from '../../src/engine/limits';
 import type { PoseDocument } from '../../src/engine/pose/composePose';
+import { multiplyMatrices, writeTrsMatrix } from '../../src/engine/math3d';
 import { resolveDogState } from '../../src/engine/resolveDogState';
 
 const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
@@ -50,6 +52,35 @@ describe.each(breeds)('%s', (id, entry) => {
       expect(worst, file).toBeLessThan(GOLDEN_DRIFT_TOL_M);
       expect(Math.abs(liftM), file).toBeLessThan(GOLDEN_DRIFT_TOL_M);
     }
+  });
+
+  // Fit moves the joints (DECISIONS D-FIT-JOINTS). Two things that would break with a rig the rule misreads
+  // (a scaled bone, a node between two joints): the fit must not move a resting vertex twice, and the viewport,
+  // which skins with the GLB's own inverse binds from the bone places it is handed, must draw the engine's dog.
+  test('a fitted dog: its rest is the morphs alone, and the viewport\'s bones skin a pose as the engine does (R17)', async () => {
+    const mesh = await readGlb(`${dir}/preview.glb`);
+    const names = mesh.morphs.map((morph) => morph.name);
+    const weights = resolveMorphWeights(names, Object.fromEntries(listFitControls(names).map((control) => [control.id, -1])));
+    const rest = resolveDogState(mesh, weights, null);
+    const morphed = Float32Array.from(mesh.positions);
+    mesh.morphs.forEach((morph, i) => { if (weights[i]) morph.deltas.forEach((delta, at) => { morphed[at] += delta * weights[i]; }); });
+    const drift = rest.positions.reduce((most, value, at) => Math.max(most, Math.abs(value - morphed[at] - (at % 3 === 1 ? rest.liftM : 0))), 0);
+    expect(drift).toBeLessThan(GOLDEN_DRIFT_TOL_M);
+
+    const state = resolveDogState(mesh, weights, (poses.find((item) => item.id === 'lie') ?? poses[0]).pose as PoseDocument);
+    const { skeleton } = mesh;
+    const [world, local, skin] = [new Float32Array(skeleton.names.length * 16), new Float32Array(16), new Float32Array(skeleton.names.length * 16)];
+    for (const joint of skeleton.order) {
+      const turn = Array.from(state.localRotations.subarray(joint * 4, joint * 4 + 4)) as [number, number, number, number];
+      writeTrsMatrix(local, 0, state.localTranslations, joint * 3, turn, skeleton.restS, joint * 3);
+      if (skeleton.parents[joint] < 0) multiplyMatrices(world, joint * 16, skeleton.parentMatrix, 0, local, 0);
+      else multiplyMatrices(world, joint * 16, world, skeleton.parents[joint] * 16, local, 0);
+      multiplyMatrices(skin, joint * 16, world, joint * 16, skeleton.inverseBinds, joint * 16);
+    }
+    const drawn = evaluateGeometry(mesh, { morphWeights: weights, skinMatrices: skin, liftM: state.liftM });
+    expect(drawn.reduce((most, value, at) => Math.max(most, Math.abs(value - state.positions[at])), 0)).toBeLessThan(GOLDEN_DRIFT_TOL_M);
+    // And it is a different dog from the one bent about the default joints: the rule is on.
+    expect(state.skeleton).not.toBe(skeleton);
   });
 
   test('the default dog exports Printable at the default size (R23)', async () => {

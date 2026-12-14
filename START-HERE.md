@@ -99,7 +99,7 @@ One job per module, said in its first line. Folders that exist at Gate 0 (the fu
 | --- | --- | --- |
 | `src/engine/` | pure code, no React, no Babylon: `resolveDogState.ts` (fit + pose → vertices, the one path preview and export share), `evaluateGeometry.ts` (morphs, skinning), `math3d.ts` | `resolveDogState.ts`, then `limits.ts` (every tolerance and limit) |
 | `src/engine/pose/` | `composePose` (pose document → bone turns), `solveSkeleton` (turns → joint matrices), `rigControls` (the four sliders) | `solveSkeleton.ts` (the frame a turn is written in) |
-| `src/engine/fit/` | `applyFit` (slider list from shape keys, values → morph weights), `measureShoulderHeight` | `applyFit.ts` |
+| `src/engine/fit/` | `applyFit` (slider list from shape keys, values → morph weights), `fitJoints` (the rest joints moved with the fitted skin, D-FIT-JOINTS; and where the viewport's bones go for it), `measureShoulderHeight` | `applyFit.ts` |
 | `src/engine/colour/` | the coat, per vertex: `composeCoat` (base and belly → pattern → paint → features; the one function screen and file both call), `stencil` (patterns from catalogue data), `paintLayer` (the paint, its saved form, its move to a new model), `brush`, `castRay`, `pointGrid`, `photoProjection` (the owner's photo: where it sits, a colour from it, the paint it gives the vertices the camera sees) | `composeCoat.ts` |
 | `src/engine/parts/` | the swapped ear and tail parts (D-PARTS-2): `fitPart` (a part onto a breed, and its pose), `cutOwnSkin` (the breed's own ear or tail off its skin), `joinParts` (both, for one dog) | `joinParts.ts` |
 | `src/engine/export/` | scale, STL and 3MF writers, the solid checks, the rebuild of a folded dog as one solid, the label, and `runExportPipeline` that runs them in order | `README.md`, then `runExportPipeline.ts` |
@@ -316,9 +316,14 @@ The first wiring of Gate B. Each is a choice to confirm or change, or a piece no
    Labrador's angles.
 4. **Paw contact is one number**: the posed dog is moved up or down until its lowest vertex is on the floor
    (`resolveDogState.ts`). No IK, no per-paw contact, no pelvis solve.
-5. **Fit moves skin, not joints.** Packages carry no per-morph joint offsets, so inverse binds are not
-   recomputed (spec §04B `applyFit`): a long-legged dog bends at the authored knee. Shoulder height is
-   measured on the skin and shown; the shoulder-height control is not built.
+5. **Fit moves the joints by measurement, not by authored offsets** (D-FIT-JOINTS, `fit/fitJoints.ts`).
+   Packages carry no per-morph joint offsets, so each joint goes with the skin its bone shares with its
+   parent's, and inverse binds are recomputed from that in every resolved state. A long-legged dog bends at
+   its own knee. Not done: a joint whose bone shares no skin goes with its parent; the BREED's rest joints are
+   not corrected (a draft breed fitted from the master cage still has joints off its skin at the default
+   fit); the pose tools on the preview mesh and the dog shown from the detail mesh measure their joints on
+   different vertices, a millimetre apart. Shoulder height is measured on the skin and shown; the
+   shoulder-height control is not built.
 6. **The belly is read from brightness**: packages ship no `belly` region mask, so `mixCoatColour.ts` takes
    the vertices brighter than the coat as belly and the darker ones as fixed features.
    **Colour is per vertex of the detail mesh** (the package has no UVs or textures yet), paint included
