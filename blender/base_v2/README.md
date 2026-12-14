@@ -72,7 +72,9 @@ before/after sheets).
 
 Known (quality pass): the short muzzle still shows a soft step where the cheek (76 mm) meets the muzzle
 (~65 mm) at ring 23/24, and its open mouth folds the palate into a crease; the next cut is a wider
-`SHORT_BROAD` near the stop once the eye ring can move with it.
+`SHORT_BROAD` near the stop once the eye ring can move with it. Not done in the quality pass: the uneven
+quads round the shoulder and hip rims (`relax_flanks`, `FLANK_RELAX` 3); the next cut is more rounds over a
+wider region, checked against the 39-state crossing gate.
 
 ## Step 2: the ear and tail parts
 
