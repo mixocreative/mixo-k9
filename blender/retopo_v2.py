@@ -299,6 +299,19 @@ def ear_least(above, root_least, flap_least, zone, ease=0.25):
     return root_least + share * (flap_least - root_least)
 
 
+def ear_cup(above, u, half, cup):
+    """(rows, cols) mm each ear front point goes BACK (+Y) to make the conch: `cup` = (depth as a share of the
+    row's half width `half` (rows,), height share where it is full from, to). Deepest in the middle column
+    (1 - u^2, 0 at both rims), eased in from the root line (0 there: the root lies on the skull) and out to the
+    closed tip (0 there: the pinched top would fold)."""
+    depth, rise, fall = cup
+    t = np.asarray(above, float)
+    t = t[:, None] if t.ndim == 1 else t          # one height per row, or per point (bat_ear_grid's `above`)
+    ease = lambda x: (lambda c: c * c * (3 - 2 * c))(np.clip(x, 0, 1))
+    along = ease(t / rise) * (1 - ease((t - fall) / (1 - fall)))
+    return depth * np.asarray(half, float)[:, None] * along * (1 - np.asarray(u, float) ** 2)[None, :]
+
+
 def ear_shell(front, back):
     """Ear piece points in ear_grid's order from each cell's front (the bowl, toward the viewer) and back point
     (rows, cols, 3): ring r = front 0..cols-1, then back cols-1..0."""
@@ -379,6 +392,8 @@ def selftest():
     assert np.allclose(near_weight([5, 20, 25, 40], 10, 30), [1, 0.5, 0.15625, 0])
     shell = ear_shell(np.zeros((2, 3, 3)), np.ones((2, 3, 3)))
     assert shell.shape == (12, 3) and np.allclose(shell[:3], 0) and np.allclose(shell[3:6], 1)
+    cup = ear_cup(np.linspace(0, 1, 6), np.linspace(-1, 1, 5), np.full(6, 10.0), (0.5, 0.3, 0.8))
+    assert np.allclose(cup[[0, -1]], 0) and np.allclose(cup[:, [0, -1]], 0) and cup[3, 2] == cup.max() == 5.0
     g = ear_grid(5, 4)
     assert len(g) == 4 * 8 + 2 * 3 and open_edges(g) == 0 and inverted_edges(g) == 0
     s = symmetrize(p * (1.01, 1, 1) + (0.001, 0, 0), m)
