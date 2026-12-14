@@ -93,6 +93,10 @@ export const RESOLVE_WELD_VOXELS = 1e-3;
  * meeting at a point, 0.15 half of them, 0.3 none to six, and the volume moves by under 0.02 %.
  * Not on the first try: without the snap the surface comes out in twice as many triangles (Pug: 243 000 to
  * 547 000), which is twice the file for the many dogs whose first rebuild already passes.
+ * Debt (2026-12-14): the dog that does need a retry, about one rebuilt dog in twenty in test:slow, gets that
+ * doubled file and a slower check (a desktop Bernese with swapped parts: 1 240 000 triangles). Next cut: keep
+ * the grid and clear only round the points where the first try's sheets touched (RebuiltSolid could hand
+ * them back in place of their count), so the retry keeps both the detail and the triangle count.
  */
 export const RESOLVE_CLEAR_VOXELS = 0.3;
 /**
