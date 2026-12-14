@@ -22,12 +22,12 @@ for id in ${1:-$ALL}; do
     name="${v%%|*}"; how="${v#*|}"
     [ -f "$id/$name.png" ] && continue
     # Trap: -i takes several files, so it must come AFTER the prompt or it swallows the prompt as an image.
-    # A usage limit is waited out (Codex prints "try again at 5:55 PM") and the same view retried.
+    # A usage limit is waited out (Codex prints "try again at 5:55 PM" or "try again at Dec 15th, 2026 3:58 AM") and the same view retried.
     while :; do
     timeout 900 codex exec --skip-git-repo-check -s workspace-write \
       "The attached image is a side view of one specific dog. Use your image generation tool to create ONE photorealistic studio photograph of THE SAME dog (same breed, same coat colour and markings, same proportions, same ears and tail; the tail in its natural place behind the dog, never between the legs) and save it as $id/$name.png in the current folder. Camera: $how. Standing naturally in a show stack, head level, mouth closed, all four legs visible where the view allows, plain seamless light-grey background, soft even studio light, no collar, no people, no text, orthographic-looking (long lens, little perspective). Do nothing else. Print the saved file path." \
       -i "$id/side.png" < /dev/null > "$id/log-$name.txt" 2>&1
-    at=$(grep -o 'try again at [0-9:]* [AP]M' "$id/log-$name.txt" | head -1 | sed 's/try again at //')
+    at=$(grep -o 'try again at [^.]*[AP]M' "$id/log-$name.txt" | head -1 | sed -E 's/try again at //; s/([0-9])(st|nd|rd|th),/\1/')
     [ -z "$at" ] && break
     echo "$(date +%H:%M) usage limit; waiting until $at" >> progress-views.txt
     t=$(date -d "$at" +%s); [ "$t" -le "$(date +%s)" ] && t=$(( t + 86400 ))   # a reset after midnight
