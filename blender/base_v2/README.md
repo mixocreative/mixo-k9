@@ -88,10 +88,18 @@ shapes rebuilt on the sockets (`parts_v2.py`, `make_parts_v2.py`):
   body are the allowed overlap (D-EAR-1) and are only reported.
 - `tail-curled` is asymmetric on purpose (`ASYMMETRIC`: the curl leans left).
 
-Known: `tail-saber` has 1 crossing pair at the 35 deg wag, two 1 mm triangles at the root's side (a warped
-subdivided quad tested on both diagonals); a thinner first band did not remove it (it made 60 at rest). The
-drop and pendant ears start 28 mm off the cheek (`PART_FIT`): nearer, their root band folds in the "forward"
-and "down" poses; so they hang a little wide of the head. The plume is still one blade, no locks.
+Quality pass (2026-12-15): an ear's root now hands over to its chain over 0.6 of its length (was 0.15), which
+lets the hanging ears come in: `PART_FIT` takes a third value, `tuck`, mm the flap below the fold is drawn in
+towards the cheek (`EAR_TUCK_KEYS`, 0 at the root and fold, all of it from the fourth key down). The drop
+ear's root band is now 22 mm off the skin (was 28) with an 8 mm tuck; the pendant keeps 28 with a 4 mm tuck
+(nearer, it folds in "forward"). `--tune` searches lift x out x tuck.
+
+Known: `tail-saber`'s 1 crossing pair at the 35 deg wag is gone (0 inside in every pose), but not by a change
+to the tail: it went when the base under its root changed (the face pass and step 3's `bare_part_chains`),
+so it is a near miss that can come back; the next cut, if it does, is a wider first band at the root's side.
+The plume stays one blade: it already uses its whole 84-quad row (ten 8-vertex rings and the cap), so locks
+need either a budget row change (owner) or fewer rings, which the 300 deg curl shares. The hanging ears still
+stand a little off the cheek at the root (rest: 0 contacts with the body).
 
 ## Step 3 (in progress): the base through the app's chain
 

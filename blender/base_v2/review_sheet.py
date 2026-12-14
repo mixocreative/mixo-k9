@@ -6,6 +6,9 @@ Writes <out>/v2-step<step>_1.jpg (rest: cage wire over subdivided surface, five 
 gates read from base_v2.summary.json), _2.jpg (the short and the long muzzle, same views plus a head
 close-up) and, from step 1b, _3.jpg (the face: mouth open at rest / short / long / full flews, side and 3/4;
 the eye open and blinked). Plain Pillow, no Blender. Every number on the sheet comes from the summary, never typed here.
+
+  --step quality --before DIR --after DIR: <out>/v2-quality_compare.jpg, compare_shots.py's close-ups of two
+  builds side by side (before on the left of each pair), for a quality pass.
 """
 import argparse
 import json
@@ -105,12 +108,43 @@ def part_pages(renders, out):
     return paths
 
 
+# The quality sheet's pairs: compare_shots.py names (BASE_SHOTS / PART_SHOTS) and their captions.
+QUALITY = (("open-short_side", "Open mouth, short muzzle: side"), ("open-short_34", "Open mouth, short muzzle: 3/4"),
+           ("open-long_side", "Open mouth, long muzzle: side"), ("open-long_34", "Open mouth, long muzzle: 3/4"),
+           ("eye", "Eye close-up"), ("short_34", "Short muzzle: 3/4"),
+           ("ear-drop_front", "Drop ears: front"), ("ear-pendant_front", "Pendant ears: front"),
+           ("tail-saber_wag_34", "Saber tail at the 35 deg wag: 3/4"), ("tail-saber_wag_top", "Saber tail at the wag: top"))
+
+
+def quality_page(before, after, out):
+    """Before/after pairs, two pairs a row. Trap: both folders must come from the SAME compare_shots.py, or
+    the cameras differ and the pair compares framing, not the mesh."""
+    cols, rows = 4, [QUALITY[i:i + 2] for i in range(0, len(QUALITY), 2)]
+    sheet = Image.new("RGB", (TILE * cols, 50 + len(rows) * (TILE + 30)), "white")
+    draw = ImageDraw.Draw(sheet)
+    draw.text((10, 10), "Base mesh v2 quality pass: before (left of each pair) and after", fill="black", font=font(26))
+    for r, pairs in enumerate(rows):
+        y = 50 + r * (TILE + 30)
+        for c, (name, caption) in enumerate(pairs):
+            draw.text((c * 2 * TILE + 10, y + 4), caption, fill="black", font=font(20))
+            sheet.paste(tile(before, name), (c * 2 * TILE, y + 30))
+            sheet.paste(tile(after, name), ((c * 2 + 1) * TILE, y + 30))
+    path = os.path.join(out, "v2-quality_compare.jpg")
+    sheet.save(path, quality=88)
+    return path
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--renders", default=os.path.join(ROOT, ".tmp", "dogbuild", "v2", "renders"))
     parser.add_argument("--out", default=os.path.join(ROOT, ".tmp", "dogbuild"))
     parser.add_argument("--step", default="1a")
+    parser.add_argument("--before")
+    parser.add_argument("--after")
     args = parser.parse_args()
+    if args.step == "quality":
+        print(quality_page(args.before, args.after, args.out))
+        return
     if args.step == "2":
         for path in part_pages(os.path.join(ROOT, ".tmp", "dogbuild", "v2", "parts"), args.out):
             print(path)

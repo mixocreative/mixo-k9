@@ -48,8 +48,9 @@ SPEC = json.load(open(os.path.join(HERE, "spec.json"), encoding="utf-8"))
 CHAINS = {"ear": ["ear.01", "ear.02", "ear.03"], "tail": ["tail.01", "tail.02", "tail.03", "tail.04", "tail.05"]}
 ROOT_BONE = {"ear": "head", "tail": "pelvis"}
 # Over this share of the part the root bone hands over to the chain. 0.15 on the saber tail folded its
-# first band at a 35 deg wag (1 crossing); the tail eases over longer.
-ROOT_EASE = {"ear": 0.15, "tail": 0.3}
+# first band at a 35 deg wag (1 crossing); the tail eases over longer. An ear eases over 0.6: at 0.15 a
+# hanging flap nearer the cheek folded its root band in the "forward" pose (the pendant: 340 crossings).
+ROOT_EASE = {"ear": 0.6, "tail": 0.3}
 # The part's poses for the crossing check: (axis, degrees). An ear turns at its first bone only (ears back /
 # forward / down, as the app's sliders will); a tail spreads the turn evenly over its five bones.
 POSES = {"ear": {"back": ("Z", 25.0), "forward": ("Z", -25.0), "down": ("X", 25.0)},
@@ -262,11 +263,12 @@ def tune(wanted, body, rig, cage):
     for part_id in wanted:
         rows = []
         ear = pv.part_shapes.PARTS[part_id]["kind"] == "ear"
-        for lift in ((0.0, 20.0, 40.0, 60.0, 80.0) if ear else (0.0,)):    # a tail's lift would be sideways: off the midline
-            for out in ((16.0, 28.0, 40.0) if ear else (0.0, 3.0, 6.0, 9.0, 12.0, 20.0)):
-                obj, parts, own_rig = part_mesh(part_id, body, rig, cage, (lift, out))
+        tucks = (0.0, 4.0, 8.0, 12.0) if ear else (0.0,)
+        for lift in ((0.0, 20.0, 40.0, 60.0) if ear else (0.0,)):    # a tail's lift would be sideways: off the midline
+            for out, tuck in [(o, t) for o in ((16.0, 22.0, 28.0, 34.0) if ear else (0.0, 3.0, 6.0, 9.0, 12.0, 20.0)) for t in tucks]:
+                obj, parts, own_rig = part_mesh(part_id, body, rig, cage, (lift, out, tuck))
                 r = check(part_id, obj, own_rig, parts)
-                rows.append((sum(v["inside"] for v in r["crossings"].values()), r["crossings"]["rest"]["inside"], lift, out,
+                rows.append((sum(v["inside"] for v in r["crossings"].values()), out, r["crossings"]["rest"]["inside"], lift, tuck,
                              {k: v["inside"] for k, v in r["crossings"].items()}))
                 coll = obj.users_collection[0]
                 for o in list(coll.objects):

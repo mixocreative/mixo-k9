@@ -43,8 +43,11 @@ OUT_MM = 6.0           # the first ring stands this far off the skin, along the 
 # Parts that are not mirror-symmetric on purpose, with the reason; make_parts_v2.py reports their symmetry
 # but does not fail it.
 ASYMMETRIC = {"tail-curled": "the curl leans to the left so its tip lies beside the curl's root (part_shapes._curl)"}
-PART_FIT = {"ear-erect": (60.0, 28.0), "ear-drop": (0.0, 28.0), "ear-rose": (0.0, 6.0), "ear-button": (40.0, 28.0),
-            "ear-pendant": (0.0, 28.0), "tail-bob": (0.0, 12.0)}
+PART_FIT = {"ear-erect": (60.0, 28.0), "ear-drop": (0.0, 22.0, 8.0), "ear-rose": (0.0, 6.0), "ear-button": (40.0, 28.0),
+            "ear-pendant": (0.0, 28.0, 4.0), "tail-bob": (0.0, 12.0)}
+# How much of `tuck` each catalogue key takes (key 0 the old collar, 1 the root, 2 the fold over the top): the
+# root and fold stand where they were, so the root band keeps its room; the flap below them comes in.
+EAR_TUCK_KEYS = np.array([0.0, 0.0, 0.1, 0.35, 0.65, 0.9, 1.0, 1.0, 1.0])
 GROW = 6 / (4 + 2 * math.cos(2 * math.pi / 8))   # an 8-ring keeps 0.90 of its radius after subdivision
 # Ear rings: slot i of an 8-ring at section angle 45 deg x (i + 1), so slot 0 is the (+width, +face) corner and
 # the corners are the even slots, as the socket's 12-ring has them at 0, 4, 6 and 10.
@@ -170,13 +173,16 @@ def cap(ring, verts, bulge):
 def build_part(part_id, socket_ring, fit=None):
     """{verts (m,3) mm, quads (ids >= 0 the part's, < 0 socket slot -(s+1)), t (m,) 0 root .. 1 tip by arc,
     path (k,3) the ring centres root to tip (where make_parts_v2 lays the chain's bones)}.
-    fit (lift, out): where the part's path starts, mm up the socket's long side and out of the skin
-    (PART_FIT; make_parts_v2.py --tune searches them)."""
+    fit (lift, out[, tuck]): where the part's path starts, mm up the socket's long side and out of the skin,
+    and mm the flap is drawn in (-x) past its fold (EAR_TUCK_KEYS), so a hanging ear lies on the cheek,
+    sunk into it where they meet (the allowed overlap), while its root band keeps the room `out` gives it.
+    PART_FIT; make_parts_v2.py --tune searches them."""
     spec = part_shapes.PARTS[part_id]
     kind = spec["kind"]
     ring = np.asarray(socket_ring, float)
     c, n, w, f = socket_frame(ring, kind)
-    lift, out = fit or PART_FIT.get(part_id, (0.0, OUT_MM))
+    lift, out, *tuck = fit or PART_FIT.get(part_id, (0.0, OUT_MM))
+    tuck = tuck[0] if tuck else 0.0
     start = c + n * out + w * lift
     sock = [-(s + 1) for s in range(len(ring))]
     verts = []
@@ -186,7 +192,9 @@ def build_part(part_id, socket_ring, fit=None):
         verts.extend(np.asarray(points, float))
         return ids
     if kind == "ear":
-        stations = ring_stations(spec["keys"], start, EAR_RINGS, None, first_at=0.0)
+        keys = np.array(spec["keys"], float)
+        keys[:, 0] -= tuck / MM * EAR_TUCK_KEYS[:len(keys)]             # x is out of the head for a left ear
+        stations = ring_stations(keys, start, EAR_RINGS, None, first_at=0.0)
         prev = ring[[0, 2, 4, 5, 6, 8, 10, 11]]         # the socket's corners and long-side middles
         ids = []
         for st in stations:
