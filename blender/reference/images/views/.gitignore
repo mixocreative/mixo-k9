@@ -1,0 +1,5 @@
+# The view photos are 16 MB a breed (350 MB for all): kept on disk, not in git. gen_views.sh makes them again.
+*.png
+*.jpg
+log-*.txt
+progress.txt
