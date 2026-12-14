@@ -17,15 +17,17 @@ const readMesh = (file: string) => {
   const bytes = readFileSync(file);
   return readBreedMesh(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
 };
-const index = readJson('catalogue/index.json').items as IndexEntry[];
-const catalogue = loadCatalogue(index, (path) => readJson(`catalogue/${path}`));
+// K9_CATALOGUE_ROOT: a test catalogue in place of catalogue/ (base v2's parts: `.tmp/dogbuild/v2/catalogue`).
+const CATALOGUE = process.env.K9_CATALOGUE_ROOT ?? 'catalogue';
+const index = readJson(`${CATALOGUE}/index.json`).items as IndexEntry[];
+const catalogue = loadCatalogue(index, (path) => readJson(`${CATALOGUE}/${path}`));
 const breeds = breedsUnderTest;
 const EXPORT_TIMEOUT_MS = 120_000;
 
 type PartItem = CatalogueItem & { solid: string; sides: string[] };
 const readPart = async (item: PartItem) => {
   const folder = index.find((entry) => entry.kind === item.kind && entry.id === item.id && entry.version === item.version)!.path.replace(/[^/]+$/, '');
-  return { mesh: await readMesh(`catalogue/${folder}${item.solid}`), sides: item.sides };
+  return { mesh: await readMesh(`${CATALOGUE}/${folder}${item.solid}`), sides: item.sides };
 };
 
 describe.each(breeds)('%s', (id, entry) => {

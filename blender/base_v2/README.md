@@ -14,6 +14,8 @@ shipped dogs.
 | `make_base_v2.py` | **Blender side.** Builds the base into a mm scene with the K9 rig, fits the cage so its Subdivision meets the designed shape, adds the 32 fit keys and 6 expression keys, skins by tag, measures (face gates too) (crossings at rest and every key end, symmetry, sockets, budget) and writes `base_v2.summary.json`. `B --python blender/base_v2/make_base_v2.py -- [--out DIR] [--renders]` (B = Blender 5.2 `-b --factory-startup`). The .blend goes to `.tmp/dogbuild/v2/base_v2.blend` (a build product, not committed). |
 | `parts_v2.py` | **The ear and tail parts on the sockets, numpy only** (step 2): `build_part` cuts a catalogue part (`blender/parts/part_shapes.py`'s shapes) into rings joined to its socket ring by slot; an ear steps down from 12 to 8 inside the part. `PART_FIT` says where each part's path starts, `HUG` which of a hanging or folded ear's rings lie on the head. `python blender/base_v2/parts_v2.py` is its selftest. |
 | `make_parts_v2.py` | **The parts in Blender** (step 2): merges each part on a copy of the fitted base (both ears for an ear part), lays its chain along it, skins it, checks it (quads, closed, symmetry, crossings at rest and posed) and writes `parts_v2.summary.json`; `--renders` for the sheet, `--tune` to search `PART_FIT` and `HUG`. Needs `.tmp/dogbuild/v2/base_v2.blend`. |
+| `export_parts_v2.py` | **The parts as catalogue items, in a TEST catalogue** (`.tmp/dogbuild/v2/catalogue`, read with `K9_CATALOGUE_ROOT`): each part cut off its merged base with one open root ring, in metres, skinned to its chain only, its root joint on the anchor the app computes. Needs `parts_v2.blend` and the live base-v2 package. Never writes catalogue/. |
+| `seat_v2.py` | Pure: a packaged GLB read the way the app reads it (interleaved buffers), the socket rim the app cuts, the root anchor and chain length `fitPart.ts` uses. `python blender/base_v2/seat_v2.py` is its selftest. |
 | `parts_v2.summary.json` | What the last parts build measured (generated). |
 | `review_sheet.py` | The owner's sheet from the renders and the summary: `python blender/base_v2/review_sheet.py --step 1b` writes `.tmp/dogbuild/v2-step1b_{1,2,3}.jpg` (page 3, the face, only from 1b); `--step 2` writes one page per part, `.tmp/dogbuild/v2-step2_<part>.jpg`. |
 | `base_v2.summary.json` | What the last build measured, and the geometry the guard re-checks (socket rings, bone ends). Generated; never edit it. |
@@ -153,13 +155,33 @@ skin bone heat gave the ear and tail chains to `head` and `pelvis`, so the app t
 holding none. Re-exported (6.39 MB) and packaged to `.tmp/dogbuild/v2/breeds`: the breed evaluation
 (`K9_BREEDS_ROOT=.tmp/dogbuild/v2/breeds`) passes all 43 rows; the pose rows count the eyeballs and tongue by
 `src/engine/export/allowedShells.ts`. The app side of D-PARTS-3 is in `src/engine/parts/` (README there).
-Not done: the v2 parts are not exported to the catalogue, so a part on the base is still a v1 closed part joined
-by the union; the phone run. base-v2 is NOT in `breeds/`: that folder is the shipped catalogue.
+Not done then: the v2 parts were not exported to the catalogue (done in round 2, below); the phone run. base-v2 is
+NOT in `breeds/`: that folder is the shipped catalogue.
+
+The v2 parts in the app (round 2, 2026-12-15): `export_parts_v2.py` writes the ten parts to a test catalogue,
+`.tmp/dogbuild/v2/catalogue` (a copy of catalogue/ whose ears and tails are v2's), and the dev server and the tests
+read it with `K9_CATALOGUE_ROOT` (launch config `k9-v2-dev`). Each part has one open root ring, 48 vertices on an
+ear and 32 on the tail once subdivided: the count of the body's socket rim, so the app seats it (D-PARTS-3). On the
+base-v2 package all ten parts export Printable standing at the phone budget, and an ear and tail swapped with
+every fit slider at either end (`K9_SLOW_BREEDS=.tmp/dogbuild/v2/breeds K9_CATALOGUE_ROOT=.tmp/dogbuild/v2/catalogue
+npm run test:slow -- tests/slow/parts-export.slow.ts`, 12 rows); the breed evaluation passes its 43 rows with
+both roots set. The drop ear and saber tail seen seated in the viewport: `.tmp/dogbuild/v2-parts_app.jpg`.
+Known: fitPart moves a part's root joint onto the socket's anchor and scales the part by chain length (breed /
+part), a v1 rule. The export puts the root joint on that anchor and draws the joints toward it until the chain is
+the base's length, so on base v2 a part lands unmoved and unscaled, but its bends move (up to 39 mm on the erect
+ear, 87-138 mm on the tails): posed in the app, a part bends in the wrong places. The open ring also lands 4.6 mm
+(ear) / 5.4 mm (tail) from the body's rim (an open boundary subdivides differently) and seatRing pulls it the rest.
+The next cut is a seat rule in `fitPart.ts`: a part that seats is authored in the base's space and is neither moved
+nor scaled, so its own joints can ship as they are. Parts are drawn white in the viewport (paint per piece is not
+built, D-PARTS-3).
 
 The base's material (round 2): an export with no material falls back to glTF's default material, metallic 1,
-and the dog rendered dark grey in the app. A scratch re-export with a material but no COLOR_0 (package
-5de45e564cbb) went invisible in the viewport. `add_coat` now gives the base what every shipped breed's GLB has:
-COLOR_0 (linear VEC3, from the `Col` attribute) plus one matte, non-metallic, double-sided material.
+and the dog rendered dark grey in the app. `add_coat` now gives the base what every shipped breed's GLB has:
+COLOR_0 (linear VEC3, from the `Col` attribute, coat and dark eyes and nose) plus one matte, non-metallic,
+double-sided material; packaged as 95afbeaceb19 it shows matte and coloured in the viewport. The scratch package
+that "went invisible" (5de45e564cbb, a material and no COLOR_0) was put live again and drew normally, grey, with its
+parts: the invisibility did not come back and its cause is not known (the GLB is not it). Package with
+`--title "Base v2 (draft)"`, or the breed list shows the id.
 
 ## Sockets (D-SOCKET-1)
 
