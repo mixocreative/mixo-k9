@@ -1,8 +1,9 @@
-// Fits one catalogue ear or tail part to a breed (DECISIONS D-PARTS-1, spec §04B): root on the breed's chain
-// root, sized by chain length, mirrored for the right side, and posed by the breed's bones. Pure.
+// Fits one catalogue ear or tail part to a breed (DECISIONS D-PARTS-1, D-PARTS-2, spec §04B): root on the hole
+// the breed's own ear or tail leaves, sized by chain length, mirrored for the right side, and posed by the
+// breed's bones. Pure.
 import type { MeshData, SkeletonData } from '../../contracts/meshData';
 import { evaluateGeometry } from '../evaluateGeometry';
-import { findOwnSkin } from './cutOwnSkin';
+import { cutOwnSkin, findOwnSkin } from './cutOwnSkin';
 
 export type PartSide = 'L' | 'R' | 'centre';
 
@@ -35,10 +36,42 @@ function measureChain(heads: number[][]): number {
 }
 
 /**
+ * Where a part's root goes on a breed. Input: the body's rest positions, the rim of the hole its own ear or
+ * tail leaves (in cutOwnSkin's loop order), and the chain root's joint head. Output: the joint head moved onto
+ * the line through the middle of the hole, square to it, no further out than the hole and no deeper than the
+ * hole's radius.
+ * Why not the joint itself: a breed fitted from the master cage keeps the master's joints, and they do not
+ * follow the skin (a greyhound's tail.01 floats 8 cm behind its croup, a bulldog's ear.01 sits above its
+ * skull). A part rooted there hangs in the air and the export is two pieces (SOLID-PARTS).
+ * Trap: the joint's own depth is kept while it is inside the body, so a breed whose joints are right (the
+ * Labrador) wears its parts where it always did, but for the sideways move onto the line.
+ */
+export function findRootAnchor(positions: Float32Array, rim: readonly number[], jointHead: readonly number[]): [number, number, number] {
+  const from = (vertex: number) => [0, 1, 2].map((axis) => positions[vertex * 3 + axis]);
+  const centre = [0, 1, 2].map((axis) => rim.reduce((sum, vertex) => sum + positions[vertex * 3 + axis], 0) / rim.length);
+  // The cap's own normal: its fan is (centre, rim[i + 1], rim[i]), which faces out of the body.
+  const out = [0, 0, 0];
+  let radius = 0;
+  rim.forEach((vertex, i) => {
+    const a = from(rim[(i + 1) % rim.length]).map((value, axis) => value - centre[axis]);
+    const b = from(vertex).map((value, axis) => value - centre[axis]);
+    out[0] += a[1] * b[2] - a[2] * b[1];
+    out[1] += a[2] * b[0] - a[0] * b[2];
+    out[2] += a[0] * b[1] - a[1] * b[0];
+    radius += Math.hypot(b[0], b[1], b[2]) / rim.length;
+  });
+  const length = Math.hypot(out[0], out[1], out[2]) || 1;
+  const depth = -[0, 1, 2].reduce((sum, axis) => sum + ((jointHead[axis] - centre[axis]) * out[axis]) / length, 0);
+  const sunk = Math.min(Math.max(depth, 0), radius);
+  return [0, 1, 2].map((axis) => centre[axis] - (out[axis] / length) * sunk) as [number, number, number];
+}
+
+/**
  * Input: a part's solid as authored (the master rig's space, the LEFT ear or the tail, joints named as its
  * chain), the breed mesh it goes on, and the side. Output: the fitted part, or null if the breed lacks a bone.
- * The part's root joint lands on the breed's; its size is the breed's chain length over the part's own, both
- * measured joint to joint; it is never turned (a part brings its own carriage). The right side is the left
+ * The part's root joint lands on the hole the breed's own ear or tail leaves (findRootAnchor; on the breed's
+ * joint if the chain holds no skin), a tail on the breed's midline; its size is the breed's chain length over
+ * the part's own, both measured joint to joint; it is never turned (a part brings its own carriage). The right side is the left
  * mirrored in X, with its triangles turned over so they still face out.
  * shortcut: `lengthReferenceM` in the item counts the last bone to its tip, which a GLB does not carry, so
  * both lengths are read from the two skeletons instead. The ratio differs only if a breed's last bone is
@@ -54,10 +87,25 @@ export function fitPart(part: MeshData, body: MeshData, side: PartSide): FittedP
   const breedHeads = bones.map((bone) => readJointHead(body.skeleton, bone));
   const root = part.skeleton.parents.indexOf(-1);
   const scale = bones.length > 1 ? measureChain(breedHeads) / measureChain(partHeads) : 1;
+  const own = findOwnSkin(body, bones);
+  const anchorOn = (skin: Uint8Array, jointHead: [number, number, number]) => {
+    // The longest rim: stray vertices the chain holds elsewhere would leave small holes of their own.
+    const rim = cutOwnSkin(body.indices, skin).loops.reduce<number[]>((longest, loop) => (loop.length > longest.length ? loop : longest), []);
+    return rim.length > 0 ? findRootAnchor(body.positions, rim, jointHead) : null;
+  };
+  const anchor = anchorOn(own, breedHeads[root]) ?? [...breedHeads[root]];
+  // A fitted breed's skin and weights are not mirror-true: its two ear holes sit centimetres apart in height
+  // and its tail hole a few millimetres off the middle. Ears go on the mean of the two sides, a tail on the midline.
+  if (side === 'centre') anchor[0] = breedHeads[root][0];
+  else {
+    const across = names.map((name) => body.skeleton.names.indexOf(name.replace(/\.[LR]$/, side === 'R' ? '.L' : '.R')));
+    const other = across.includes(-1) ? null : anchorOn(findOwnSkin(body, across), readJointHead(body.skeleton, across[root]));
+    if (other) anchor.forEach((value, axis) => { anchor[axis] = (value + (axis === 0 ? -other[0] : other[axis])) / 2; });
+  }
   const place = (out: Float32Array, at: number, x: number, y: number, z: number) => {
-    out[at] = breedHeads[root][0] + mirror * scale * (x - partHeads[root][0]);
-    out[at + 1] = breedHeads[root][1] + scale * (y - partHeads[root][1]);
-    out[at + 2] = breedHeads[root][2] + scale * (z - partHeads[root][2]);
+    out[at] = anchor[0] + mirror * scale * (x - partHeads[root][0]);
+    out[at + 1] = anchor[1] + scale * (y - partHeads[root][1]);
+    out[at + 2] = anchor[2] + scale * (z - partHeads[root][2]);
   };
   const positions = new Float32Array(part.positions.length);
   for (let at = 0; at < positions.length; at += 3) place(positions, at, part.positions[at], part.positions[at + 1], part.positions[at + 2]);
@@ -66,7 +114,6 @@ export function fitPart(part: MeshData, body: MeshData, side: PartSide): FittedP
   const indices = Uint32Array.from(part.indices);
   if (mirror < 0) for (let t = 0; t < indices.length; t += 3) [indices[t + 1], indices[t + 2]] = [indices[t + 2], indices[t + 1]];
 
-  const own = findOwnSkin(body, bones);
   const ownCount = own.reduce((count, flag) => count + flag, 0);
   const morphShifts = new Float32Array(body.morphs.length * 3);
   body.morphs.forEach((morph, i) => {
@@ -84,8 +131,9 @@ export function fitPart(part: MeshData, body: MeshData, side: PartSide): FittedP
  * breed's, so the part follows the body, and the joints after it are chained from there.
  * Trap: do not skin the part with the breed's matrices as they are. The breed's ear.02 or tail.03 sits where
  * the breed's own ear hangs or tail points; turned about that, an erect ear or a curled tail swings off its base.
- * shortcut: fit moves skin, not joints (evaluateGeometry), so the part is moved by the average morph shift of
- * the skin it replaces and is not resized. Replace with the fitted chain when packages ship joint offsets.
+ * shortcut: fit moves the part by the average morph shift of the skin it replaces and does not resize it.
+ * The skin matrices are the fitted skeleton's (fit/fitJoints.ts), so the part turns about the same fitted
+ * joints as the body; fit the part's own chain to them when a fit must also lengthen an ear or a tail.
  */
 export function posePart(fitted: FittedPart, skinMatrices: Float32Array, morphWeights: ArrayLike<number>, liftM: number): Float32Array {
   const { bones, pivots, morphShifts } = fitted;

@@ -377,7 +377,11 @@ or change, or a piece not built, with its next step.
    tails), so `lengthReferenceM` is not read. On the first draft Labrador an ear came out about a tenth larger
    than in `blender/parts/renders/`.
 5. **Fit moves a part but does not resize it**: it is carried by the average shift of the skin it replaces
-   (the fitted joints do not exist yet, item 5 of the editor's list). `npm run test:slow` exports a dog with
+   and turned by the fitted skeleton's bones (item 5 of the editor's list); its own chain is not fitted.
+   **A part roots on the hole, not on the joint** (`findRootAnchor`): the middle of the rim its own skin
+   leaves, as deep as the breed's joint is but never outside the hole or more than a rim radius in. The draft
+   breeds' ear and tail joints float off their skin (a greyhound's tail root by 8 cm), and a part rooted there
+   was a second piece. `npm run test:slow` exports a dog with
    parts at the default fit and with every slider at each end, not at each slider's end alone.
 6. **The print scale ignores the parts** (D-SCALE-1): an 80 mm dog with erect ears is about 92 mm tall.
 7. **A part has no coat of its own**: on screen and in the file each of its vertices takes the colour of the

@@ -9,7 +9,7 @@ import { quatFromAxisDeg } from '../math3d';
 import { solveSkeleton } from '../pose/solveSkeleton';
 import { resolveDogState } from '../resolveDogState';
 import { cutOwnSkin } from './cutOwnSkin';
-import { fitPart, posePart, readJointHead } from './fitPart';
+import { findRootAnchor, fitPart, posePart, readJointHead } from './fitPart';
 import { poseParts, prepareParts } from './joinParts';
 
 type Joint = [name: string, parent: number, head: [number, number, number]];
@@ -38,10 +38,11 @@ function makeRigged(min: [number, number, number], max: [number, number, number]
   };
 }
 
-// The breed: a head 0.4 m wide whose top half is its own left ear's skin. Its ear HANGS: the second ear joint is
-// below the first, 0.2 m away. The right ear's bones exist and hold no skin.
+// The breed: a head 0.4 m wide whose top half is its own left ear's skin, the left ear's root joint in the middle
+// of its top (so the hole the ear leaves is centred on the joint, as on a well-rigged breed). Its ear HANGS: the
+// second ear joint is below the first, 0.2 m away. The right ear's bones exist and hold no skin.
 const BREED_JOINTS: Joint[] = [['head', -1, [0, 0, 0]], ['ear.01.L', 0, [0.1, 1, 0]], ['ear.02.L', 1, [0.1, 0.8, 0]], ['ear.01.R', 0, [-0.1, 1, 0]], ['ear.02.R', 3, [-0.1, 0.8, 0]]];
-const makeBreed = () => makeRigged([-0.2, 0.6, -0.2], [0.2, 1, 0.2], BREED_JOINTS, (y) => (y > 0.8 ? 1 : 0));
+const makeBreed = (joints = BREED_JOINTS) => makeRigged([-0.1, 0.6, -0.2], [0.3, 1, 0.2], joints, (y) => (y > 0.8 ? 1 : 0));
 // The part: an ear that STANDS, authored on a master rig twice the size (its chain is 0.4 m), away from the origin.
 const makePart = () => makeRigged([0.9, -0.1, -0.1], [1.1, 0.4, 0.1], [['ear.01.L', -1, [1, 0, 0]], ['ear.02.L', 0, [1, 0.4, 0]]], (y) => (y > 0.2 ? 1 : 0));
 
@@ -60,6 +61,28 @@ test('a part lands with its root on the breed\'s chain root, sized by chain leng
   [0.15, 1.2, 0.05].forEach((value, axis) => expect(max[axis]).toBeCloseTo(value));
   expect(Array.from(fitted.pivots)).toEqual([0.1, 1, 0, 0.1, 1.2, 0].map((value) => expect.closeTo(value)));
   expect(fitted.bones).toEqual([1, 2]);
+});
+
+test('a part goes on the hole its own skin leaves, not on a joint that floats off the skin', () => {
+  // The fault of the fitted draft breeds: the master's joints, a skin that moved. Here the ear's root joint is
+  // 0.3 m above the head and 0.2 m to the side of the hole; rooted there the part would hang in the air.
+  const joints = BREED_JOINTS.map(([name, parent, head]): Joint => (name === 'ear.01.L' ? [name, parent, [0.3, 1.3, 0]] : [name, parent, head]));
+  const fitted = fitPart(makePart(), makeBreed(joints), 'L')!;
+  expect(Array.from(fitted.pivots.subarray(0, 3))).toEqual([0.1, 1, 0].map((value) => expect.closeTo(value)));
+  // The part's foot is below the cap (y = 1) and its top above: the two cross, which is what the rebuild joins.
+  const { min, max } = bounds(fitted.mesh.positions);
+  expect(min[1]).toBeLessThan(1);
+  expect(max[1]).toBeGreaterThan(1);
+});
+
+test('findRootAnchor keeps a joint\'s depth inside the body, up to the hole\'s radius, and never leaves it outside', () => {
+  // A square hole of half-side 1 in the plane y = 0, wound as cutOwnSkin winds it for a body below it.
+  const positions = Float32Array.from([-1, 0, -1, -1, 0, 1, 1, 0, 1, 1, 0, -1]);
+  const rim = [3, 2, 1, 0];
+  const radius = Math.SQRT2;
+  expect(findRootAnchor(positions, rim, [0.5, 2, 0.5])).toEqual([0, 0, 0].map((value) => expect.closeTo(value))); // outside: onto the hole
+  expect(findRootAnchor(positions, rim, [0.5, -0.4, 0.5])).toEqual([0, -0.4, 0].map((value) => expect.closeTo(value))); // inside: its depth
+  expect(findRootAnchor(positions, rim, [0, -9, 0])).toEqual([0, -radius, 0].map((value) => expect.closeTo(value))); // too deep: one radius
 });
 
 test('the right side is the mirror in X, on the right bones, still wound outward', () => {
