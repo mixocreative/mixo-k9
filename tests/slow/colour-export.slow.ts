@@ -20,6 +20,42 @@ const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 const catalogue = loadCatalogue(readJson('catalogue/index.json').items as IndexEntry[], (path) => readJson(`catalogue/${path}`));
 const breeds = breedsUnderTest;
 
+/**
+ * The most the white area in the file may be of the area painted. An honest transfer measures 1.00 on a dog
+ * that is not rebuilt and up to 1.09 on a rebuilt one (the Pomeranian, a small saddle on a rough coat).
+ * What it catches: paint spread about a millimetre past the saddle's edge, at this print size. Tried
+ * 2026-12-14 with transferColours broken on purpose (the lightest corner of the nearest triangle, one ring of
+ * spread): the Pomeranian's rows failed here at 1.26 to 1.27.
+ * Trap: one ring on a smooth breed is only 1.07 to 1.11 and passes; this is not a test of the last half
+ * millimetre. Paint that lands further off than that is the astray count's to catch, and it has caught one:
+ * the greyhound's dark shoulder taking the saddle's white from 3 mm away (transferColour.ts, the stretched-skin trap).
+ */
+const WHITE_AREA_MOST = 1.15;
+
+/**
+ * Points on the painted skin, in millimetres, no two neighbours further apart than `spacingMm` along a
+ * triangle's edges: the painted surface as a point cloud. Painted is where the paint, blended across a triangle
+ * from its corners as the export blends it, is at least half: the whole of a triangle with three painted
+ * corners, the painted side of one at the saddle's edge.
+ */
+function samplePaintedSkin(positions: ArrayLike<number>, indices: ArrayLike<number>, painted: boolean[], mmPerM: number, spacingMm: number): Float32Array {
+  const points: number[] = [];
+  for (let t = 0; t < indices.length; t += 3) {
+    const on = [0, 1, 2].map((k) => (painted[indices[t + k]] ? 1 : 0));
+    if (on[0] + on[1] + on[2] === 0) continue;
+    const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((axis) => positions[indices[t + k] * 3 + axis] * mmPerM));
+    const longest = Math.max(Math.hypot(...b.map((v, i) => v - a[i])), Math.hypot(...c.map((v, i) => v - a[i])), Math.hypot(...c.map((v, i) => v - b[i])));
+    const steps = Math.max(1, Math.ceil(longest / spacingMm));
+    for (let i = 0; i <= steps; i++) {
+      for (let j = 0; i + j <= steps; j++) {
+        if ((on[0] * (steps - i - j) + on[1] * i + on[2] * j) * 2 < steps) continue;
+        points.push(...a.map((v, axis) => v + ((b[axis] - v) * i + (c[axis] - v) * j) / steps));
+      }
+    }
+  }
+  return Float32Array.from(points);
+}
+
 /** The area of a mesh's triangles, and of those whose three corners all pass `marked`. */
 function measureArea(positions: ArrayLike<number>, indices: ArrayLike<number>, marked: (corner: number, vertex: number) => boolean): { all: number; marked: number } {
   const area = { all: 0, marked: 0 };
@@ -74,22 +110,30 @@ describe.each(breeds)('%s', (id, entry) => {
     const posed = resolveDogState(mesh, weights, pose).positions;
     const posedY = posed.filter((_, i) => i % 3 === 1);
     const mmPerM = DEFAULT_TARGET_HEIGHT_MM / (Math.max(...posedY) - Math.min(...posedY));
-    const paintedMm = Float32Array.from(painted.flatMap((on, vertex) => (on ? [posed[vertex * 3] * mmPerM, posed[vertex * 3 + 1] * mmPerM, posed[vertex * 3 + 2] * mmPerM] : [])));
 
-    // 1. As much of the dog is white in the file as was painted: the paint is neither lost nor spread.
+    // 1. As many square millimetres are white in the file as were painted: the paint is neither lost nor spread.
+    // Trap: compare AREAS, not shares of the whole skin. A folded dog's rebuilt solid has lost the skin the fold
+    // hides (thigh on belly, chin on paws: a fifth of it lying curled), so the same saddle is a larger share of
+    // the file with no paint gone anywhere. The check did compare shares until 2026-12-14 and failed every
+    // lying breed at 1.26 to 1.4 while the white area itself was within 3 % (9 % on the Pomeranian's coarse coat).
     const source = measureArea(posed, mesh.indices, (_, vertex) => painted[vertex]);
     const written = measureArea(file.positions, file.indices, isWhite);
-    const [paintedShare, whiteShare] = [source.marked / source.all, written.marked / written.all];
-    // 2. Every white corner is where a painted vertex is: within the rebuild's voxel and a facet of the saddle's edge.
+    const [paintedMm2, whiteMm2] = [source.marked * mmPerM * mmPerM, written.marked];
+    // 2. Every white corner is where the painted SKIN is: within the rebuild's voxel and a facet of the saddle's edge.
+    // Trap: the painted skin, not the painted vertices. A pose stretches skin (a greyhound's shoulder in Play bow:
+    // triangles 10 mm long on an 80 mm dog), and a rebuilt corner in the middle of such a triangle, or on the
+    // painted half of one at the saddle's edge, is white, rightly, and further from every painted vertex than
+    // the reach. Counted against vertices until 2026-12-14, the greyhound's Play bow had 190 such corners: 113
+    // of them on the saddle, and 77 a real leak, which is fixed in the transfer and not here.
     const reachMm = (output.report.rebuiltVoxelMm ?? 0) * 2 + 2;
-    const grid = buildPointGrid(paintedMm, reachMm);
+    const grid = buildPointGrid(samplePaintedSkin(posed, mesh.indices, painted, mmPerM, reachMm / 4), reachMm);
     let astray = 0;
     file.indices.forEach((vertex, corner) => {
       if (isWhite(corner) && findNearest(grid, file.positions[vertex * 3], file.positions[vertex * 3 + 1], file.positions[vertex * 3 + 2], reachMm) < 0) astray++;
     });
-    console.log(`${poseId} | ${output.report.rebuiltVoxelMm === null ? 'exact' : `rebuilt at ${output.report.rebuiltVoxelMm.toFixed(2)} mm`} | painted ${(paintedShare * 100).toFixed(1)} % of the skin, white ${(whiteShare * 100).toFixed(1)} % of the file | ${astray} white corners astray`);
-    expect(whiteShare / paintedShare).toBeGreaterThan(0.75);
-    expect(whiteShare / paintedShare).toBeLessThan(1.25);
+    console.log(`${poseId} | ${output.report.rebuiltVoxelMm === null ? 'exact' : `rebuilt at ${output.report.rebuiltVoxelMm.toFixed(2)} mm`} | painted ${paintedMm2.toFixed(0)} mm², white ${whiteMm2.toFixed(0)} mm² in the file (× ${(whiteMm2 / paintedMm2).toFixed(2)}), which kept ${((written.all / (source.all * mmPerM * mmPerM)) * 100).toFixed(0)} % of the skin | ${astray} white corners astray`);
+    expect(whiteMm2 / paintedMm2).toBeGreaterThan(0.75);
+    expect(whiteMm2 / paintedMm2).toBeLessThan(WHITE_AREA_MOST);
     expect(astray).toBe(0);
   }, 120_000);
 });
