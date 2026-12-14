@@ -51,9 +51,13 @@ ROOT_BONE = {"ear": "head", "tail": "pelvis"}
 # first band at a 35 deg wag (1 crossing); the tail eases over longer. An ear eases over 0.6: at 0.15 a
 # hanging flap nearer the cheek folded its root band in the "forward" pose (the pendant: 340 crossings).
 ROOT_EASE = {"ear": 0.6, "tail": 0.3}
-# The part's poses for the crossing check: (axis, degrees). An ear turns at its first bone only (ears back /
-# forward / down, as the app's sliders will); a tail spreads the turn evenly over its five bones.
-POSES = {"ear": {"back": ("Z", 25.0), "forward": ("Z", -25.0), "down": ("X", 25.0)},
+# The part's poses for the crossing check: (axis, degrees). An ear turns at its first bone only; a tail spreads
+# the turn evenly over its five bones. An ear bone's roll puts its Z forward (k9_panel's roll rule), so a turn
+# about Z swings the ear OUT from the head (+) or INTO it (-), and a turn about X swings it forward / back.
+# Trap (quality round 2): the old "forward" pose was Z -25, a swing 25 deg INTO the skull (rendered, 2026-12-15),
+# so a flap lying on the cheek could only pass it by standing 22-28 mm off: the headphones. An ear cannot
+# swing into its own head; the poses are now out, forward and back.
+POSES = {"ear": {"out": ("Z", 25.0), "forward": ("X", 25.0), "back": ("X", -25.0)},
          "tail": {"up": ("X", -40.0), "wag": ("Z", 35.0), "down": ("X", 30.0)}}
 VIEWS = {"ear": {"front": ((0, -1500, 700), (0, -380, 680), 300), "34": ((1100, -1300, 900), (0, -380, 660), 300),
                  "side": ((1500, -380, 690), (0, -380, 680), 300)},
@@ -62,10 +66,24 @@ VIEWS = {"ear": {"front": ((0, -1500, 700), (0, -380, 680), 300), "34": ((1100, 
 
 
 def body_parts():
-    """The fitted base body and rig from base_v2.blend, and the cage's socket and patch bookkeeping."""
+    """The fitted base body and rig from base_v2.blend, and the cage's socket and patch bookkeeping (with
+    `skin`, the subdivided body's rest vertices and normals, that parts_v2 lays a hanging flap on)."""
     bpy.ops.wm.open_mainfile(filepath=BASE)
     body, rig = bpy.data.objects["BaseV2_body"], bpy.data.objects["BaseV2_rig"]
-    return body, rig, cv.build_cage()
+    cage = cv.build_cage()
+    cage["skin"] = skin_of(body)
+    return body, rig, cage
+
+
+def skin_of(body):
+    """(points, normals) of the body's subdivided rest surface, eyeballs and tongue left out (a flap is laid on
+    the skin, never on a shell)."""
+    mesh = fr.evaluated(body)
+    shells = {cv.PIECES.index(p) for p in fr.SHELLS}
+    piece = [0] * len(mesh.polygons)
+    mesh.attributes["k9_piece"].data.foreach_get("value", piece)
+    keep = sorted({v for p, k in zip(mesh.polygons, piece) if k not in shells for v in p.vertices})
+    return (np.array([mesh.vertices[i].co for i in keep]), np.array([mesh.vertices[i].normal for i in keep]))
 
 
 def part_rig(rig, part, kind, coll):
@@ -87,7 +105,7 @@ def part_rig(rig, part, kind, coll):
     return new
 
 
-def part_mesh(part_id, body, rig, cage, fit=None):
+def part_mesh(part_id, body, rig, cage, fit=None, hug=None):
     """A new object: the base with the part merged on (both ears for an ear), skinned and subdivided, on its
     own copy of the rig."""
     spec = pv.part_shapes.PARTS[part_id]
@@ -95,7 +113,7 @@ def part_mesh(part_id, body, rig, cage, fit=None):
     co = np.array([v.co for v in body.data.vertices])
     faces = [list(p.vertices) for p in body.data.polygons]
     sockets = ["ear.L", "ear.R"] if kind == "ear" else ["tail"]
-    left = pv.build_part(part_id, co[cage["sockets"]["ear.L" if kind == "ear" else "tail"]], fit)
+    left = pv.build_part(part_id, co[cage["sockets"]["ear.L" if kind == "ear" else "tail"]], fit, cage["skin"], hug)
     parts = [("part.L" if kind == "ear" else "part", left, cage["sockets"][sockets[0]])]
     if kind == "ear":
         parts.append(("part.R", pv.mirror_part(left), cage["sockets"]["ear.R"]))
@@ -197,6 +215,8 @@ def check(part_id, obj, rig, parts):
     if part_id in pv.ASYMMETRIC:
         out["asymmetricBecause"] = pv.ASYMMETRIC[part_id]
     out["fit"] = list(pv.PART_FIT.get(part_id, (0.0, pv.OUT_MM)))
+    if part_id in pv.HUG:
+        out["hug"] = list(pv.HUG[part_id])
     out["problems"] = problems(out)
     return out
 
@@ -258,24 +278,26 @@ def render(obj, kind, folder, part_id):
 
 
 def tune(wanted, body, rig, cage):
-    """Print, per part, the (lift, out) start with the fewest crossings inside the part over rest and its
-    poses; the chosen values are typed into parts_v2.PART_FIT by hand (a person reads the table first)."""
+    """Print, per part, the starts with the fewest crossings inside the part over rest and its poses, nearest
+    the skin first: (lift, out) and, for an ear HUG names, (first key hugged, gap). The chosen values are typed
+    into parts_v2.PART_FIT / HUG by hand (a person reads the table and the renders first)."""
     for part_id in wanted:
         rows = []
         ear = pv.part_shapes.PARTS[part_id]["kind"] == "ear"
-        tucks = (0.0, 4.0, 8.0, 12.0) if ear else (0.0,)
-        for lift in ((0.0, 20.0, 40.0, 60.0) if ear else (0.0,)):    # a tail's lift would be sideways: off the midline
-            for out, tuck in [(o, t) for o in ((16.0, 22.0, 28.0, 34.0) if ear else (0.0, 3.0, 6.0, 9.0, 12.0, 20.0)) for t in tucks]:
-                obj, parts, own_rig = part_mesh(part_id, body, rig, cage, (lift, out, tuck))
-                r = check(part_id, obj, own_rig, parts)
-                rows.append((sum(v["inside"] for v in r["crossings"].values()), out, r["crossings"]["rest"]["inside"], lift, tuck,
-                             {k: v["inside"] for k, v in r["crossings"].items()}))
-                coll = obj.users_collection[0]
-                for o in list(coll.objects):
-                    bpy.data.objects.remove(o)
-                bpy.data.collections.remove(coll)
-        rows.sort()
-        print("TUNE", part_id, rows[:4])
+        lifts = (-15.0, 0.0, 20.0, 40.0, 60.0) if ear else (0.0,)   # a tail's lift would be sideways: off the midline
+        outs = (6.0, 10.0, 14.0, 18.0, 22.0, 28.0) if ear else (0.0, 3.0, 6.0, 9.0, 12.0, 20.0)
+        hugs = [(k, g) for k in (2, 3, 4) for g in (-3.0, -1.0, 1.0)] if part_id in pv.HUG else [None]
+        for lift, out, hug in [(l, o, h) for l in lifts for o in outs for h in hugs]:
+            obj, parts, own_rig = part_mesh(part_id, body, rig, cage, (lift, out), hug)
+            r = check(part_id, obj, own_rig, parts)
+            rows.append((sum(v["inside"] for v in r["crossings"].values()), out, abs(lift), lift, hug,
+                         {k: v["inside"] for k, v in r["crossings"].items()}))
+            coll = obj.users_collection[0]
+            for o in list(coll.objects):
+                bpy.data.objects.remove(o)
+            bpy.data.collections.remove(coll)
+        rows.sort(key=lambda x: x[:3])
+        print("TUNE", part_id, rows[:6])
 
 
 def main():

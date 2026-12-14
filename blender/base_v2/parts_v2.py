@@ -43,11 +43,15 @@ OUT_MM = 6.0           # the first ring stands this far off the skin, along the 
 # Parts that are not mirror-symmetric on purpose, with the reason; make_parts_v2.py reports their symmetry
 # but does not fail it.
 ASYMMETRIC = {"tail-curled": "the curl leans to the left so its tip lies beside the curl's root (part_shapes._curl)"}
-PART_FIT = {"ear-erect": (60.0, 28.0), "ear-drop": (0.0, 22.0, 8.0), "ear-rose": (0.0, 6.0), "ear-button": (40.0, 28.0),
-            "ear-pendant": (0.0, 28.0, 4.0), "tail-bob": (0.0, 12.0)}
-# How much of `tuck` each catalogue key takes (key 0 the old collar, 1 the root, 2 the fold over the top): the
-# root and fold stand where they were, so the root band keeps its room; the flap below them comes in.
-EAR_TUCK_KEYS = np.array([0.0, 0.0, 0.1, 0.35, 0.65, 0.9, 1.0, 1.0, 1.0])
+PART_FIT = {"ear-erect": (60.0, 28.0), "ear-drop": (-30.0, 12.0), "ear-rose": (0.0, 6.0), "ear-button": (20.0, 18.0),
+            "ear-pendant": (-15.0, 12.0), "tail-bob": (0.0, 12.0)}
+# HUG: the flap past its fold lies ON the head (owner, quality round 2: hanging ears stood off the cheek "like
+# headphones"). Per ear: (first key hugged, gap mm from the flap's inner face to the skin; < 0 sinks it in,
+# the allowed overlap the export's union closes). Keys before `first` keep the catalogue path (root and fold);
+# the hug eases in over one key. Needs `skin` (the subdivided base's vertices and normals): without it (the
+# selftest) the part keeps the catalogue path. Trap: the hug is measured on the BASE's rest head; on a breed
+# with a narrower head the app keeps the part's shape, so the flap stands off by the difference.
+HUG = {"ear-drop": (4, 0.0), "ear-pendant": (4, -1.0), "ear-rose": (6, 1.0), "ear-button": (6, 1.0)}
 GROW = 6 / (4 + 2 * math.cos(2 * math.pi / 8))   # an 8-ring keeps 0.90 of its radius after subdivision
 # Ear rings: slot i of an 8-ring at section angle 45 deg x (i + 1), so slot 0 is the (+width, +face) corner and
 # the corners are the even slots, as the socket's 12-ring has them at 0, 4, 6 and 10.
@@ -120,17 +124,32 @@ def path_frames(keys, start, length_mm):
     return pos + start, arc, keys
 
 
-def ring_stations(keys, start, count, length_mm, first_at=0.12):
+def ring_stations(keys, start, count, length_mm, first_at=0.12, hug=None, skin=None):
     """`count` stations spread along the path from `first_at` of its length to the tip, each
-    (centre, tangent, a, b, under, face, cup) in mm."""
+    (centre, tangent, a, b, under, face, cup) in mm. hug (share per key, gap mm) with skin (points, normals):
+    each station is moved by its share toward the skin, its inner face `gap` off it and facing it."""
     pos, arc, keys = path_frames(keys, start, length_mm)
     s = np.linspace(first_at, 1.0, count) * arc[-1]
     rows = np.column_stack([np.interp(s, arc, pos[:, i]) for i in range(3)] + [np.interp(s, arc, keys[:, i]) for i in range(3, keys.shape[1])])
-    tangent = np.gradient(rows[:, :3], axis=0)
-    out = []
-    for r, t in zip(rows, tangent):
-        out.append((r[:3], unit(t), r[3] * MM * GROW, r[4] * MM * GROW, r[5] * MM * GROW, unit(r[6:9]), r[9]))
-    return out
+    centres, faces = rows[:, :3].copy(), [unit(r[6:9]) for r in rows]
+    if hug is not None and skin is not None:
+        share = np.interp(s, arc, hug[0][1:])                  # keys[0], the collar, is dropped by path_frames
+        for k, (r, sh) in enumerate(zip(rows, share)):
+            if sh > 0:
+                near, normal = nearest_skin(centres[k], skin)
+                centres[k] += sh * (near + normal * (r[4] * MM + hug[1]) - centres[k])
+                faces[k] = unit(faces[k] + sh * (-normal - faces[k]))
+    tangent = np.gradient(centres, axis=0)
+    return [(c, unit(t), r[3] * MM * GROW, r[4] * MM * GROW, r[5] * MM * GROW, fc, r[9])
+            for c, t, r, fc in zip(centres, tangent, rows, faces)]
+
+
+def nearest_skin(point, skin):
+    """(nearest skin point, its unit normal) of `point`; skin = (points (n,3), normals (n,3)) of a dense mesh
+    (the subdivided base: vertices 2-5 mm apart, so the nearest vertex is the nearest surface to that)."""
+    points, normals = skin
+    i = int(np.argmin(np.sum((points - point) ** 2, axis=1)))
+    return points[i], unit(normals[i])
 
 
 def ring_at(station, before, shape, angles, shifts):
@@ -170,19 +189,17 @@ def cap(ring, verts, bulge):
     return [(r[0], r[1], mid, r[7]), (r[1], r[2], r[3], mid), (mid, r[3], r[4], r[5]), (r[7], mid, r[5], r[6])]
 
 
-def build_part(part_id, socket_ring, fit=None):
+def build_part(part_id, socket_ring, fit=None, skin=None, hug=None):
     """{verts (m,3) mm, quads (ids >= 0 the part's, < 0 socket slot -(s+1)), t (m,) 0 root .. 1 tip by arc,
     path (k,3) the ring centres root to tip (where make_parts_v2 lays the chain's bones)}.
-    fit (lift, out[, tuck]): where the part's path starts, mm up the socket's long side and out of the skin,
-    and mm the flap is drawn in (-x) past its fold (EAR_TUCK_KEYS), so a hanging ear lies on the cheek,
-    sunk into it where they meet (the allowed overlap), while its root band keeps the room `out` gives it.
-    PART_FIT; make_parts_v2.py --tune searches them."""
+    fit (lift, out): where the part's path starts, mm up the socket's long side and out of the skin (PART_FIT).
+    skin (points, normals) of the subdivided base at rest: a hanging or folded ear's flap is laid on it (HUG;
+    `hug` = (first key, gap mm) overrides it, for make_parts_v2.py --tune). Without skin the catalogue path."""
     spec = part_shapes.PARTS[part_id]
     kind = spec["kind"]
     ring = np.asarray(socket_ring, float)
     c, n, w, f = socket_frame(ring, kind)
-    lift, out, *tuck = fit or PART_FIT.get(part_id, (0.0, OUT_MM))
-    tuck = tuck[0] if tuck else 0.0
+    lift, out = fit or PART_FIT.get(part_id, (0.0, OUT_MM))
     start = c + n * out + w * lift
     sock = [-(s + 1) for s in range(len(ring))]
     verts = []
@@ -193,10 +210,11 @@ def build_part(part_id, socket_ring, fit=None):
         return ids
     if kind == "ear":
         keys = np.array(spec["keys"], float)
-        keys[:, 0] -= tuck / MM * EAR_TUCK_KEYS[:len(keys)]             # x is out of the head for a left ear
-        stations = ring_stations(keys, start, EAR_RINGS, None, first_at=0.0)
+        first, gap = hug or HUG.get(part_id, (len(keys), 0.0))
+        share = np.clip(np.arange(len(keys)) - first + 1, 0, 1)      # 0 before `first`, 1 from it on
         prev = ring[[0, 2, 4, 5, 6, 8, 10, 11]]         # the socket's corners and long-side middles
         ids = []
+        stations = ring_stations(keys, start, EAR_RINGS, None, first_at=0.0, hug=(share, gap), skin=skin)
         for st in stations:
             prev = ring_at(st, prev, 6.0, EAR_ANGLES, (0, 2, 4, 6))
             ids.append(add(prev))
@@ -274,7 +292,23 @@ def selftest():
         mirrored = mirror_part(part)
         assert np.allclose(mirrored["verts"][:, 0], -part["verts"][:, 0])
         print(f"{pid:12s} {len(part['quads']):3d} quads, {len(part['verts']):3d} verts")
+    hug_check()
     print(json.dumps({"parts_v2": "selftest PASS"}))
+
+
+def hug_check():
+    """A hugged station lands its inner face `gap` off a flat skin (the plane x = 0, normals +x), facing it."""
+    yy, zz = np.meshgrid(np.linspace(-300, 300, 121), np.linspace(-300, 300, 121))
+    plane = np.column_stack([np.zeros(yy.size), yy.ravel(), zz.ravel()])
+    skin = (plane, np.tile([1.0, 0, 0], (len(plane), 1)))
+    keys = np.array(part_shapes.PARTS["ear-drop"]["keys"], float)
+    share = np.clip(np.arange(len(keys)) - 3, 0, 1)                 # hugged from key 4 on
+    for gap in (-1.0, 2.0):
+        st = ring_stations(keys, np.array([40.0, 0, 0]), 8, None, first_at=0.0, hug=(share, gap), skin=skin)
+        last = st[-1]
+        b = last[3] / GROW                                           # the station's typed half thickness, mm
+        assert abs(last[0][0] - (b + gap)) < 2.0, (gap, last[0], b)  # within one plane step of nearest vertex
+        assert last[5] @ [-1, 0, 0] > 0.99, last[5]
 
 
 def _open_rim(faces, ring_ids):

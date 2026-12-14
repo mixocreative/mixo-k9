@@ -13,7 +13,7 @@
      "inside": 0,
      "againstBody": 0
     },
-    "back": {
+    "out": {
      "inside": 0,
      "againstBody": 0
     },
@@ -21,7 +21,7 @@
      "inside": 0,
      "againstBody": 0
     },
-    "down": {
+    "back": {
      "inside": 0,
      "againstBody": 0
     }
@@ -41,25 +41,28 @@
    "crossings": {
     "rest": {
      "inside": 0,
-     "againstBody": 0
+     "againstBody": 840
     },
-    "back": {
+    "out": {
      "inside": 0,
      "againstBody": 0
     },
     "forward": {
      "inside": 0,
-     "againstBody": 880
+     "againstBody": 1016
     },
-    "down": {
+    "back": {
      "inside": 0,
-     "againstBody": 0
+     "againstBody": 1288
     }
    },
    "fit": [
-    0.0,
-    22.0,
-    8.0
+    -30.0,
+    12.0
+   ],
+   "hug": [
+    4,
+    0.0
    ],
    "problems": []
   },
@@ -74,22 +77,26 @@
      "inside": 0,
      "againstBody": 0
     },
-    "back": {
+    "out": {
      "inside": 0,
-     "againstBody": 0
+     "againstBody": 676
     },
     "forward": {
      "inside": 0,
      "againstBody": 0
     },
-    "down": {
+    "back": {
      "inside": 0,
-     "againstBody": 0
+     "againstBody": 736
     }
    },
    "fit": [
     0.0,
     6.0
+   ],
+   "hug": [
+    6,
+    1.0
    ],
    "problems": []
   },
@@ -104,7 +111,7 @@
      "inside": 0,
      "againstBody": 0
     },
-    "back": {
+    "out": {
      "inside": 0,
      "againstBody": 0
     },
@@ -112,14 +119,18 @@
      "inside": 0,
      "againstBody": 0
     },
-    "down": {
+    "back": {
      "inside": 0,
-     "againstBody": 0
+     "againstBody": 808
     }
    },
    "fit": [
-    40.0,
-    28.0
+    20.0,
+    18.0
+   ],
+   "hug": [
+    6,
+    1.0
    ],
    "problems": []
   },
@@ -132,25 +143,28 @@
    "crossings": {
     "rest": {
      "inside": 0,
-     "againstBody": 0
+     "againstBody": 1556
     },
-    "back": {
+    "out": {
      "inside": 0,
      "againstBody": 0
     },
     "forward": {
      "inside": 0,
-     "againstBody": 2076
+     "againstBody": 640
     },
-    "down": {
+    "back": {
      "inside": 0,
-     "againstBody": 0
+     "againstBody": 2048
     }
    },
    "fit": [
-    0.0,
-    28.0,
-    4.0
+    -15.0,
+    12.0
+   ],
+   "hug": [
+    4,
+    -1.0
    ],
    "problems": []
   },
@@ -197,7 +211,7 @@
     },
     "up": {
      "inside": 0,
-     "againstBody": 545
+     "againstBody": 546
     },
     "wag": {
      "inside": 0,
@@ -219,7 +233,7 @@
    "budget": 84,
    "allQuads": true,
    "closed": true,
-   "symmetryMm": 71.459,
+   "symmetryMm": 71.4554,
    "crossings": {
     "rest": {
      "inside": 0,

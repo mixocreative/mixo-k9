@@ -12,8 +12,8 @@ shipped dogs.
 | `face_rig_v2.py` | **The face in Blender** (1b): weights by tag (over bone heat), the blink turn, and the face gates (blink, eye turn, mouth open). |
 | `cage_v2.py` | **The mesh, numpy only.** `build_cage()` returns vertices, quads, pieces, vertex groups and sockets; also the socket and budget rules and the muzzle shape. `python blender/base_v2/cage_v2.py` is its selftest (closed, all quads, outward, exactly symmetric, sockets, budget, each rule shown failing once). |
 | `make_base_v2.py` | **Blender side.** Builds the base into a mm scene with the K9 rig, fits the cage so its Subdivision meets the designed shape, adds the 32 fit keys and 6 expression keys, skins by tag, measures (face gates too) (crossings at rest and every key end, symmetry, sockets, budget) and writes `base_v2.summary.json`. `B --python blender/base_v2/make_base_v2.py -- [--out DIR] [--renders]` (B = Blender 5.2 `-b --factory-startup`). The .blend goes to `.tmp/dogbuild/v2/base_v2.blend` (a build product, not committed). |
-| `parts_v2.py` | **The ear and tail parts on the sockets, numpy only** (step 2): `build_part` cuts a catalogue part (`blender/parts/part_shapes.py`'s shapes) into rings joined to its socket ring by slot; an ear steps down from 12 to 8 inside the part. `PART_FIT` says where each part's path starts. `python blender/base_v2/parts_v2.py` is its selftest. |
-| `make_parts_v2.py` | **The parts in Blender** (step 2): merges each part on a copy of the fitted base (both ears for an ear part), lays its chain along it, skins it, checks it (quads, closed, symmetry, crossings at rest and posed) and writes `parts_v2.summary.json`; `--renders` for the sheet, `--tune` to search `PART_FIT`. Needs `.tmp/dogbuild/v2/base_v2.blend`. |
+| `parts_v2.py` | **The ear and tail parts on the sockets, numpy only** (step 2): `build_part` cuts a catalogue part (`blender/parts/part_shapes.py`'s shapes) into rings joined to its socket ring by slot; an ear steps down from 12 to 8 inside the part. `PART_FIT` says where each part's path starts, `HUG` which of a hanging or folded ear's rings lie on the head. `python blender/base_v2/parts_v2.py` is its selftest. |
+| `make_parts_v2.py` | **The parts in Blender** (step 2): merges each part on a copy of the fitted base (both ears for an ear part), lays its chain along it, skins it, checks it (quads, closed, symmetry, crossings at rest and posed) and writes `parts_v2.summary.json`; `--renders` for the sheet, `--tune` to search `PART_FIT` and `HUG`. Needs `.tmp/dogbuild/v2/base_v2.blend`. |
 | `parts_v2.summary.json` | What the last parts build measured (generated). |
 | `review_sheet.py` | The owner's sheet from the renders and the summary: `python blender/base_v2/review_sheet.py --step 1b` writes `.tmp/dogbuild/v2-step1b_{1,2,3}.jpg` (page 3, the face, only from 1b); `--step 2` writes one page per part, `.tmp/dogbuild/v2-step2_<part>.jpg`. |
 | `base_v2.summary.json` | What the last build measured, and the geometry the guard re-checks (socket rings, bone ends). Generated; never edit it. |
@@ -103,18 +103,35 @@ shapes rebuilt on the sockets (`parts_v2.py`, `make_parts_v2.py`):
 - A tail: the 8-vertex socket ring, ten 8-vertex rings, a 2 x 2 tip cap: 84 quads.
 - Each part's chain (ear.01-03, tail.01-05) is laid along its path in equal lengths on its own copy of the rig;
   the first ring stays with the head (pelvis) and hands over to the chain over the first 15 % (tail 30 %).
-- Checked on the subdivided dog at rest and posed (ears back, forward and down 25 deg at the root; the tail up
+- Checked on the subdivided dog at rest and posed (ears out, forward and back 25 deg at the root; the tail up
   40, wagging 35, down 30 spread over its five bones): crossings inside the part fail; crossings against the
   body are the allowed overlap (D-EAR-1) and are only reported.
 - `tail-curled` is asymmetric on purpose (`ASYMMETRIC`: the curl leans left).
 
 Quality pass (2026-12-15): an ear's root now hands over to its chain over 0.6 of its length (was 0.15), which
-lets the hanging ears come in: `PART_FIT` takes a third value, `tuck`, mm the flap below the fold is drawn in
-towards the cheek (`EAR_TUCK_KEYS`, 0 at the root and fold, all of it from the fourth key down). The drop
-ear's root band is now 22 mm off the skin (was 28) with an 8 mm tuck; the pendant keeps 28 with a 4 mm tuck
-(nearer, it folds in "forward"). `--tune` searches lift x out x tuck.
+lets the hanging ears come in (its `tuck` and the 22-28 mm stand-off are replaced by round 2's `HUG`, below).
 
-Known: `tail-saber`'s 1 crossing pair at the 35 deg wag is gone (0 inside in every pose), but not by a change
+Quality round 2 (2026-12-15), the ears lie on the head (owner: the drop and pendant ears hung wide of the head
+"like headphones"):
+- **The cause was the test pose, not the ear.** The old "forward" pose turned the ear 25 deg about its bone's Z,
+  which the K9 roll rule points forward: that swings a hanging ear INTO the skull (rendered). A flap lying on
+  the cheek could only pass it by standing 22-28 mm off. The ear poses are now out (Z +25), forward (X +25) and
+  back (X -25); an ear cannot swing into its own head.
+- **HUG** (`parts_v2.HUG`, first key hugged, gap mm): from that catalogue key on, each ring of the flap is moved
+  onto the base's subdivided rest skin (`make_parts_v2.skin_of`, nearest vertex and its normal), its inner face
+  `gap` mm off it (< 0 sinks it in, the allowed overlap) and facing it. The root and the fold keep the
+  catalogue path. Drop: start 30 mm down the socket and 12 mm out, hugged from the 4th key at 0 mm; pendant:
+  15 down, 12 out, 4th key, -1 mm; rose and button: the folded tip (from key 6) hugged 1 mm off. Without `skin`
+  (the selftest, or a caller that does not pass it) the part keeps the catalogue path.
+- `--tune` searches lift x out x (first key, gap); every part passes with 0 crossings inside at rest and in all
+  three poses. Erect and the tails are unchanged.
+- Trap: the hug is measured on the BASE's rest head. The app keeps the part's shape on a fitted breed, so on a
+  narrower head the flap stands off by the difference (a breed fit, plan step 4, lays the part on its own head).
+
+Known: the fold of a drop ear still stands ~25 mm out at the top in the front view (12 mm out at the root and
+the fold's own rise); nearer (out 8-10) the root band folds in the back pose. The next cut is a socket whose
+long side runs front to back for hanging ears (D-SOCKET-1 change, owner) so the flap needs no twist at the root.
+`tail-saber`'s 1 crossing pair at the 35 deg wag is gone (0 inside in every pose), but not by a change
 to the tail: it went when the base under its root changed (the face pass and step 3's `bare_part_chains`),
 so it is a near miss that can come back; the next cut, if it does, is a wider first band at the root's side.
 The plume stays one blade: it already uses its whole 84-quad row (ten 8-vertex rings and the cap), so locks
