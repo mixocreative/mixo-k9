@@ -38,7 +38,8 @@ The head carries the loops that only some breeds use; a lean breed just flattens
 
 ## Sockets: clean quad joins
 Every socket is the outline of a quad patch on the body, at a fixed place in the loop flow. A vertex group marks its
-start vertex and winding, so a join can never twist.
+ring and the point attribute `k9_socket_slot` its start vertex and winding (built: not group weights, which a midline
+ring cannot keep symmetric), so a join can never twist.
 
 | Socket | Ring | Notes |
 |---|---|---|
@@ -115,6 +116,8 @@ table.
 - Exact symmetry (≤ 0.01 mm). mm units (scale 0.001), true size.
 
 ## Build order
+Built so far: steps 0 and 1a (2026-12-15, `blender/base_v2/`, D-BASE-2, D-SOCKET-1).
+
 0. **Spec and guards.** No visual review.
    - Socket spec, quad budget table, the Multires-and-keys decision.
    - Eyelid pivots updated in `BONE_TABLE` (positions only).
