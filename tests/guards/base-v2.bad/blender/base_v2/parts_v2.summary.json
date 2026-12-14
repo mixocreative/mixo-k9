@@ -1,0 +1,20 @@
+{
+ "_": "BROKEN ON PURPOSE: ear-erect over its row and crossing at rest.",
+ "ok": false,
+ "parts": {
+  "ear-erect": {
+   "quads": 999,
+   "budget": 112,
+   "allQuads": true,
+   "closed": true,
+   "symmetryMm": 0,
+   "crossings": {
+    "rest": {
+     "inside": 4,
+     "againstBody": 0
+    }
+   },
+   "problems": []
+  }
+ }
+}

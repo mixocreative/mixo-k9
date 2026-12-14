@@ -12,7 +12,10 @@ shipped dogs.
 | `face_rig_v2.py` | **The face in Blender** (1b): weights by tag (over bone heat), the blink turn, and the face gates (blink, eye turn, mouth open). |
 | `cage_v2.py` | **The mesh, numpy only.** `build_cage()` returns vertices, quads, pieces, vertex groups and sockets; also the socket and budget rules and the muzzle shape. `python blender/base_v2/cage_v2.py` is its selftest (closed, all quads, outward, exactly symmetric, sockets, budget, each rule shown failing once). |
 | `make_base_v2.py` | **Blender side.** Builds the base into a mm scene with the K9 rig, fits the cage so its Subdivision meets the designed shape, adds the 32 fit keys and 6 expression keys, skins by tag, measures (face gates too) (crossings at rest and every key end, symmetry, sockets, budget) and writes `base_v2.summary.json`. `B --python blender/base_v2/make_base_v2.py -- [--out DIR] [--renders]` (B = Blender 5.2 `-b --factory-startup`). The .blend goes to `.tmp/dogbuild/v2/base_v2.blend` (a build product, not committed). |
-| `review_sheet.py` | The owner's sheet from the renders and the summary: `python blender/base_v2/review_sheet.py --step 1b` writes `.tmp/dogbuild/v2-step1b_{1,2,3}.jpg` (page 3, the face, only from 1b). |
+| `parts_v2.py` | **The ear and tail parts on the sockets, numpy only** (step 2): `build_part` cuts a catalogue part (`blender/parts/part_shapes.py`'s shapes) into rings joined to its socket ring by slot; an ear steps down from 12 to 8 inside the part. `PART_FIT` says where each part's path starts. `python blender/base_v2/parts_v2.py` is its selftest. |
+| `make_parts_v2.py` | **The parts in Blender** (step 2): merges each part on a copy of the fitted base (both ears for an ear part), lays its chain along it, skins it, checks it (quads, closed, symmetry, crossings at rest and posed) and writes `parts_v2.summary.json`; `--renders` for the sheet, `--tune` to search `PART_FIT`. Needs `.tmp/dogbuild/v2/base_v2.blend`. |
+| `parts_v2.summary.json` | What the last parts build measured (generated). |
+| `review_sheet.py` | The owner's sheet from the renders and the summary: `python blender/base_v2/review_sheet.py --step 1b` writes `.tmp/dogbuild/v2-step1b_{1,2,3}.jpg` (page 3, the face, only from 1b); `--step 2` writes one page per part, `.tmp/dogbuild/v2-step2_<part>.jpg`. |
 | `base_v2.summary.json` | What the last build measured, and the geometry the guard re-checks (socket rings, bone ends). Generated; never edit it. |
 
 ## Step 1a: what is built
@@ -51,6 +54,25 @@ Gates (all on the sheet's page 1, numbers from the summary): blink gap <= 0.1 mm
 deg 0 hits; mouth open 25 deg with the tongue out at rest, muzzle min, muzzle max and full flews, 0 crossings,
 shells closed; expression keys head-only.
 
+## Step 2: the ear and tail parts
+
+Five ears (erect, drop, rose, button, pendant) and five tails (otter, saber, curled, plume, bob), the catalogue's
+shapes rebuilt on the sockets (`parts_v2.py`, `make_parts_v2.py`):
+- An ear: the 12-vertex socket ring, a step-down band to 8 (each long side's 4 edges meet 2 through one extra
+  vertex, 4 quads; each short side 2 quads), six 8-vertex rings along the part's path, a 2 x 2 tip cap: 56 quads.
+- A tail: the 8-vertex socket ring, ten 8-vertex rings, a 2 x 2 tip cap: 84 quads.
+- Each part's chain (ear.01-03, tail.01-05) is laid along its path in equal lengths on its own copy of the rig;
+  the first ring stays with the head (pelvis) and hands over to the chain over the first 15 % (tail 30 %).
+- Checked on the subdivided dog at rest and posed (ears back, forward and down 25 deg at the root; the tail up
+  40, wagging 35, down 30 spread over its five bones): crossings inside the part fail; crossings against the
+  body are the allowed overlap (D-EAR-1) and are only reported.
+- `tail-curled` is asymmetric on purpose (`ASYMMETRIC`: the curl leans left).
+
+Known: `tail-saber` has 1 crossing pair at the 35 deg wag, two 1 mm triangles at the root's side (a warped
+subdivided quad tested on both diagonals); a thinner first band did not remove it (it made 60 at rest). The
+drop and pendant ears start 28 mm off the cheek (`PART_FIT`): nearer, their root band folds in the "forward"
+and "down" poses; so they hang a little wide of the head. The plume is still one blade, no locks.
+
 ## Sockets (D-SOCKET-1)
 
 | Socket | Ring | Patch | Start vertex | Winding |
@@ -75,14 +97,14 @@ About 61k triangles after subdivision: 1,918 cage quads x 16 x 2 at Multires lev
 
 | Piece | Quads (max) | Built in | Built now |
 | --- | ---: | --- | ---: |
-| trunk (body, neck, dewlap rows, rump grid) | 440 | 1a | 432 |
-| legs (4 legs, paws, 16 toes) | 670 | 1a | 664 |
-| head (skull, muzzle, flews and nose-roll rows) | 250 | 1a | 244 |
-| face (eyes, lids, socket walls, mouth, cavity, nose pad, nostrils; cut out of the head) | 290 | 1b | 272 |
+| trunk (body, neck, dewlap rows, rump grid) | 434 | 1a | 432 |
+| legs (4 legs, paws, 16 toes) | 666 | 1a | 664 |
+| head (skull, muzzle, flews and nose-roll rows) | 246 | 1a | 244 |
+| face (eyes, lids, socket walls, mouth, cavity, nose pad, nostrils; cut out of the head) | 280 | 1b | 272 |
 | eyeballs (2 quad spheres of 24) | 48 | 1b | 48 |
 | tongue (5 rings of 8) | 40 | 1b | 40 |
-| ear parts (both) | 118 | 2 | - |
-| tail part | 52 | 2 | - |
+| ear parts (both) | 112 | 2 | 112 |
+| tail part | 84 | 2 | 84 |
 | **total with parts on** | **1,918** | | |
 | socket caps (only with no part; replaced by the parts) | 20 | 1a | 20 |
 
@@ -101,7 +123,7 @@ About 61k triangles after subdivision: 1,918 cage quads x 16 x 2 at Multires lev
 
 ## Not yet built
 
-Ear and tail parts (step 2). Expression keys are authored on the Labrador head; per-breed scaling by
+The parts as catalogue files the app reads, and the app's ring copy (step 3, D-PARTS-3). Expression keys are authored on the Labrador head; per-breed scaling by
 `headLengthMm` (in the summary) comes with step 4. Fit-key joint offsets are written to the summary (`jointOffsetsMm`) but not yet into
 any package.
 

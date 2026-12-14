@@ -84,12 +84,37 @@ def page(rows, header, lines=()):
     return sheet
 
 
+def part_pages(renders, out):
+    """Step 2: one page per part (blender/base_v2/parts_v2.summary.json, .tmp/dogbuild/v2/parts/)."""
+    summary = json.load(open(os.path.join(HERE, "parts_v2.summary.json"), encoding="utf-8"))
+    paths = []
+    for pid, r in summary["parts"].items():
+        views = ("front", "34", "side") if pid.startswith("ear") else ("34", "side", "top")
+        lines = [(("PASS  " if not r["problems"] else "FAIL  ") + "gates", "darkgreen" if not r["problems"] else "red", "; ".join(r["problems"]) or "all pass"),
+                 ("Quads", "black", f"{r['quads']} (row {r['budget']}{', both ears' if pid.startswith('ear') else ''}); all quads {r['allQuads']}; closed {r['closed']}"),
+                 ("Symmetry", "black", f"{r['symmetryMm']} mm" + (f" (asymmetric on purpose: {r['asymmetricBecause']})" if r.get("asymmetricBecause") else "")),
+                 ("Crossings inside the part", "black", ", ".join(f"{k} {v['inside']}" for k, v in r["crossings"].items())),
+                 ("Against the body (allowed)", "black", ", ".join(f"{k} {v['againstBody']}" for k, v in r["crossings"].items())),
+                 ("Socket", "black", f"joined by slot to the {'12-vertex ear rings' if pid.startswith('ear') else '8-vertex tail ring'}; path starts {r['fit']} mm (lift, out)")]
+        sheet = page([("Cage (wire)", [tile(renders, f"{pid}_{v}_cage") for v in views]),
+                      ("Subdivided (level 2)", [tile(renders, f"{pid}_{v}_smooth") for v in views])],
+                     f"Base mesh v2, step 2: {pid} on its socket", lines)
+        path = os.path.join(out, f"v2-step2_{pid}.jpg")
+        sheet.save(path, quality=88)
+        paths.append(path)
+    return paths
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--renders", default=os.path.join(ROOT, ".tmp", "dogbuild", "v2", "renders"))
     parser.add_argument("--out", default=os.path.join(ROOT, ".tmp", "dogbuild"))
     parser.add_argument("--step", default="1a")
     args = parser.parse_args()
+    if args.step == "2":
+        for path in part_pages(os.path.join(ROOT, ".tmp", "dogbuild", "v2", "parts"), args.out):
+            print(path)
+        return
     summary = json.load(open(os.path.join(HERE, "base_v2.summary.json"), encoding="utf-8"))
     spec = json.load(open(os.path.join(HERE, "spec.json"), encoding="utf-8"))
     lines = [(("PASS  " if ok else "FAIL  ") + label, "darkgreen" if ok else "red", detail) for label, ok, detail in gates(summary, spec)]

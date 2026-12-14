@@ -9,6 +9,7 @@
 //     the spec's vertex, and ear.R is ear.L's mirror vertex for vertex.
 //  3. Budget: every piece within its row of spec.budget, the rows within totalQuads, all faces quads, the
 //     shape keys within spec.morphs.maxMorphTargets.
+//  4. Parts, once step 2 has written blender/base_v2/parts_v2.summary.json (see checkParts).
 // Trap: the summary is the generator's output, so this reads the GEOMETRY it wrote (ring positions, bone
 // ends) and recomputes each rule here; it never trusts the generator's own pass/fail.
 import { existsSync, readFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ const read = (file) => readFileSync(path.join(root, file), 'utf8');
 const problems = [];
 const SUMMARY = 'blender/base_v2/base_v2.summary.json';
 const SPEC = 'blender/base_v2/spec.json';
+const PARTS = 'blender/base_v2/parts_v2.summary.json';
 
 /** BONE_TABLE rows of k9_panel.py as [name, parent, head] with the .R lines added (expand_bone_table). */
 function boneTable(text) {
@@ -132,6 +134,18 @@ function checkBudget(summary, spec) {
   if (summary.shapeKeys.length > spec.morphs.maxMorphTargets) problems.push(`budget: ${summary.shapeKeys.length} shape keys, over ${spec.morphs.maxMorphTargets}`);
 }
 
+// 4. Parts (step 2, blender/base_v2/parts_v2.summary.json): each part within its spec row (an ear part is
+//    both ears), all quads, closed once merged on its socket, and nothing crossing inside it at rest.
+function checkParts(parts, spec) {
+  for (const [id, r] of Object.entries(parts.parts)) {
+    const row = spec.budget.rows[id.startsWith('ear') ? 'ear-parts' : 'tail-part'];
+    if (r.quads > row) problems.push(`part ${id}: ${r.quads} quads, over its row ${row}`);
+    if (!r.allQuads) problems.push(`part ${id}: not all quads`);
+    if (!r.closed) problems.push(`part ${id}: not closed on its socket`);
+    if (r.crossings.rest.inside) problems.push(`part ${id}: ${r.crossings.rest.inside} crossings inside it at rest`);
+  }
+}
+
 if (!existsSync(path.join(root, SUMMARY))) problems.push(`${SUMMARY} is missing: run blender/base_v2/make_base_v2.py`);
 else {
   const summary = JSON.parse(read(SUMMARY));
@@ -139,6 +153,7 @@ else {
   checkSkeleton(summary, spec, boneTable(read('blender/k9_panel.py')));
   checkSockets(summary, spec);
   checkBudget(summary, spec);
+  if (existsSync(path.join(root, PARTS))) checkParts(JSON.parse(read(PARTS)), spec);
   console.log(`base v2: ${summary.bones.length} bones, ${Object.keys(summary.sockets).length} sockets, ${summary.quads} quads`);
 }
 report('base-v2', problems);

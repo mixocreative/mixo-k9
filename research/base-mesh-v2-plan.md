@@ -116,7 +116,7 @@ table.
 - Exact symmetry (≤ 0.01 mm). mm units (scale 0.001), true size.
 
 ## Build order
-Built so far: steps 0, 1a and 1b (2026-12-15, `blender/base_v2/`, D-BASE-2, D-SOCKET-1, D-FACE-1). Changed in 1b: the lids pivot on the eye's corner line, not at the eyeball's centre (D-FACE-1); a `fit.flews` key was added (32 fit keys) so the mouth gate can be checked with the flews at their fullest.
+Built so far: steps 0, 1a and 1b (2026-12-15, `blender/base_v2/`, D-BASE-2, D-SOCKET-1, D-FACE-1). Changed in 1b: the lids pivot on the eye's corner line, not at the eyeball's centre (D-FACE-1); a `fit.flews` key was added (32 fit keys) so the mouth gate can be checked with the flews at their fullest. Step 2 built (parts on the sockets, `parts_v2.py`); its budget rows moved to ear-parts 112 (both ears) and tail-part 84 (ten rings: a curl of 300 deg needs them), the others trimmed to their built counts.
 
 0. **Spec and guards.** No visual review.
    - Socket spec, quad budget table, the Multires-and-keys decision.

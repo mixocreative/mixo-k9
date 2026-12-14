@@ -9,14 +9,14 @@
   "budget": {
     "totalQuads": 1918,
     "rows": {
-      "trunk": 440,
-      "legs": 670,
-      "head": 290,
-      "face": 260,
+      "trunk": 434,
+      "legs": 666,
+      "head": 246,
+      "face": 280,
       "eyeballs": 48,
       "tongue": 40,
-      "ear-parts": 118,
-      "tail-part": 52
+      "ear-parts": 112,
+      "tail-part": 84
     },
     "withoutParts": {"socket-caps": 20},
     "_": "Cage quads per piece, as built (k9_piece). x16 quads x2 triangles at Multires level 2: 1,918 quads = 61,376 triangles. head is step 1a's skull and muzzle; face is what step 1b cuts into it and adds (eyes, lids, socket walls, mouth, cavity, nose pad, nostrils). ear-parts is both ears. socket-caps are the patches that close the sockets when no part is on; a part replaces its cap, so the total counts the parts."
