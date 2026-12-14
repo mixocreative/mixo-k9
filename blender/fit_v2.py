@@ -7,10 +7,11 @@
                 key on it) is a linear function of the cage.
   similarity    the move, turn and uniform scale (Umeyama) as a 4x4 matrix: a part or an eye rides its ring
                 with it, and so do the bones that turn it (the lid bones' pivot line must turn with the lids).
-  harmonic      the moves of the free vertices of a mesh as the evened (Laplace) fill of the fixed ones': the
-                face (mouth, lips, cavity, nose) goes where the conformed head skin round it went, smoothly, so
-                two lips 2.5 mm apart move alike. An inverse-distance follow moved each lip by its own nearest skin
-                and crossed them (dropped).
+  follow        a free island (the tongue) moved by the inverse-distance mean of its nearest skin's moves.
+  smooth_moves  the head's conform as one smooth field (bi-Laplacian least squares) that follows the target on
+                the outer skin and carries the face's loops (lips, lids, cavity, nose) whole, so two lips 2.5 mm
+                apart move alike. Replaced a Laplace fill of the inside only: the outer face, conformed vertex by
+                vertex onto the target's wrinkles, still tore the lips (French Bulldog, 1,250 face crossings).
 Traps:
   - solve_fit returns each key's value in [0, 1]. A .min and a .max of one slider may both come out > 0;
     the ridge keeps that small, and the conform after the fit does the rest.
@@ -80,23 +81,71 @@ def similarity(src, dst):
     return m
 
 
+def mirror_affine(src, dst, ridge=0.0):
+    """4x4 of the affine map that best lays points `src` on `dst` and keeps the dog's mirror (X = 0) plane:
+    x' = a x;  (y', z') = B (y, z) + t  (B any 2x2: length, height, shear and the head's pitch). `ridge` pulls
+    a and B toward 1 and the identity (per point, in units of the points' spread).
+    Why mirror-safe: a general affine fitted to sampled pairs (never exact mirror pairs) leans the head to one
+    side; symmetrize then averages it into a pinch."""
+    src, dst = np.asarray(src, float), np.asarray(dst, float)
+    n = len(src)
+    r = ridge * n
+    a = (src[:, 0] @ dst[:, 0] + r * (src[:, 0] ** 2).mean()) / (src[:, 0] @ src[:, 0] + r * (src[:, 0] ** 2).mean())
+    X = np.column_stack([src[:, 1], src[:, 2], np.ones(n)])
+    spread = (X[:, :2] ** 2).mean()
+    reg = np.diag([r * spread, r * spread, 0.0])
+    want = np.array([[1.0, 0.0], [0.0, 1.0], [0.0, 0.0]]) * r * spread
+    sol = np.linalg.solve(X.T @ X + reg, X.T @ dst[:, 1:] + want)     # (3, 2): rows y, z, 1
+    m = np.eye(4)
+    m[0, 0] = a
+    m[1:3, 1:3] = sol[:2].T
+    m[1:3, 3] = sol[2]
+    return m
+
+
+def follow(src, moves, dst, k=8):
+    """(len(dst), 3) moves at `dst`: the inverse-square-distance mean of the moves of its k nearest `src` points
+    (a point on a source takes its move exactly)."""
+    src, moves, dst = (np.asarray(a, float) for a in (src, moves, dst))
+    d = np.linalg.norm(dst[:, None] - src[None], axis=2)
+    near = np.argsort(d, axis=1)[:, :k]
+    w = 1.0 / np.maximum(np.take_along_axis(d, near, 1), 1e-9) ** 2
+    return (w[:, :, None] * moves[near]).sum(1) / w.sum(1)[:, None]
+
+
 def apply(m, points):
     points = np.asarray(points, float)
     return points @ m[:3, :3].T + m[:3, 3]
 
 
-def harmonic(moves, fixed, edges, rounds=400):
-    """(n, 3) moves: the `fixed` rows kept, every other row the mean of its edge neighbours', evened until
-    it settles (Jacobi). A vertex joined to nothing fixed keeps 0."""
+def smooth_moves(moves, free, weight, edges, stiffness):
+    """(n, 3) moves with the `free` rows replaced by the smoothest field that follows them where `weight` > 0:
+    argmin_u  sum_i weight_i |u_i - moves_i|^2 + stiffness * sum_j |(L u)_j|^2
+    L the uniform graph Laplacian (u_j minus its edge neighbours' mean, a row for every vertex touching a free
+    one), the rows that are not free held at their own move. Weight 0 everywhere is the bi-harmonic fill.
+    Why (D-FIT-2, the face): drawn vertex by vertex onto the target, two lips 2.5 mm apart went to different
+    wrinkles and crossed (French Bulldog 1,250 face crossings). A field this smooth moves neighbours alike, so the
+    lip line, the lids and the cavity keep their shape; the target's fine detail goes to the Multires only.
+    Trap: stiffness is in the units of the data (mm^2 against mm^2 of bend): a free island with no weight and no
+    fixed neighbour is held by the tiny ridge only (it keeps ~0)."""
     moves = np.asarray(moves, float).copy()
-    free = ~np.asarray(fixed, bool)
+    free = np.asarray(free, bool)
     n = len(moves)
-    degree = np.maximum(np.bincount(edges.ravel(), minlength=n), 1).astype(float)[:, None]
-    for _ in range(rounds):
-        total = np.zeros_like(moves)
-        np.add.at(total, edges[:, 0], moves[edges[:, 1]])
-        np.add.at(total, edges[:, 1], moves[edges[:, 0]])
-        moves[free] = (total / degree)[free]
+    degree = np.maximum(np.bincount(edges.ravel(), minlength=n), 1).astype(float)
+    touch = free.copy()
+    touch[edges[free[edges].any(1)].ravel()] = True
+    rows = np.nonzero(touch)[0]
+    at = np.full(n, -1)
+    at[rows] = np.arange(len(rows))
+    L = np.zeros((len(rows), n))
+    L[at[rows], rows] = 1.0
+    for a, b in ((edges[:, 0], edges[:, 1]), (edges[:, 1], edges[:, 0])):
+        keep = touch[a]
+        np.add.at(L, (at[a[keep]], b[keep]), -1.0 / degree[a[keep]])
+    A, c = L[:, free], L[:, ~free] @ moves[~free]
+    w = np.asarray(weight, float)[free]
+    lhs = np.diag(w + 1e-9) + stiffness * A.T @ A
+    moves[free] = np.linalg.solve(lhs, w[:, None] * moves[free] - stiffness * A.T @ c)
     return moves
 
 
@@ -177,6 +226,56 @@ def shape_rings(rings, tip, start, cloud, least, grow=1.0, bins=12, first_out=No
     return out, path[-1]
 
 
+EAR_SLOTS = np.radians(45.0 * (np.arange(8) + 1))   # parts_v2.EAR_ANGLES: slot i at 45 deg x (i + 1) round the section
+EAR_SECTION = 6.0                                     # parts_v2's ear section: a rounded slab (2 would be an ellipse)
+
+
+def outline_ear(old_rings, start, tip, back, side, heights, centres, halves, thick, cup):
+    """An upright ear's rings drawn from its front-view outline (D-EAR-2, ear_shape.ear_profile's numbers):
+    ring k at heights[k] of the way from `start` (the socket's centre on the skull) to `tip`, its middle
+    centres[k] and its half width halves[k] (both shares of that length) across the ear, `thick[k]` mm through
+    it, its two edges `cup[k]` mm forward of its middle (the opening faces -back). `side` +1 for the left ear
+    (across points away from the head's middle, +X), -1 for the right. Returns (rings [(8, 3)], tip (3,)).
+    Every ring is a plane at right angles to ONE axis, so bunched rings never cut each other (ear_shape's trap),
+    and each takes the slot order of the ring before it (ring 0 that of old_rings[0], which the socket's
+    step-down quads are joined to): see align_slots."""
+    start, tip = np.asarray(start, float), np.asarray(tip, float)
+    length = np.linalg.norm(tip - start)
+    a = (tip - start) / length
+    back = unit(np.asarray(back, float) - (np.asarray(back, float) @ a) * a)
+    across = unit(np.cross(a, back))
+    across *= side * (np.sign(across[0]) or 1.0)
+    front = -back
+    c, s = np.cos(EAR_SLOTS), np.sin(EAR_SLOTS)
+    rings, before = [], np.asarray(old_rings[0], float)
+    for k, h in enumerate(heights):
+        half_w = halves[k] * length
+        x = half_w * np.sign(c) * np.abs(c) ** (2 / EAR_SECTION)
+        z = 0.5 * thick[k] * np.sign(s) * np.abs(s) ** (2 / EAR_SECTION) + cup[k] * (x / max(half_w, 1e-9)) ** 2
+        centre = start + h * length * a + centres[k] * length * across
+        ring = centre + np.outer(x, across) + np.outer(z, front)
+        before = align_slots(ring, before)
+        rings.append(before)
+    return rings, tip
+
+
+def align_slots(ring, like):
+    """`ring`'s 8 slots re-ordered (either winding, any cyclic shift) so each lies most like the same slot of
+    `like` round its own middle (both scaled to a unit mean radius)."""
+    def norm(r):
+        r = np.asarray(r, float) - np.mean(r, axis=0)
+        return r / np.linalg.norm(r, axis=1).mean()
+    b = norm(like)
+    best = None
+    for order in (list(range(8)), [0] + list(range(7, 0, -1))):
+        for shift in range(8):
+            cand = np.roll(np.asarray(ring, float)[order], -shift, axis=0)
+            cost = ((norm(cand) - b) ** 2).sum()
+            if best is None or cost < best[0]:
+                best = (cost, cand)
+    return best[1]
+
+
 def unit(v):
     v = np.asarray(v, float)
     return v / max(np.linalg.norm(v), 1e-12)
@@ -219,10 +318,31 @@ def selftest():
     rot = np.array([[np.cos(th), -np.sin(th), 0], [np.sin(th), np.cos(th), 0], [0, 0, 1]])
     moved = 1.7 * base @ rot.T + t
     assert np.allclose(apply(similarity(base, moved), base), moved, atol=1e-6)
-    # harmonic: a free vertex between two fixed ones takes their mean move
-    e = np.array([[0, 1], [1, 2]])
-    got = harmonic(np.array([[0, 0, 0], [9, 9, 9], [2, 0, 0.0]]), np.array([True, False, True]), e)
-    assert np.allclose(got[1], [1, 0, 0]), got
+    # follow: a point on a source takes its move; between two it takes a mean
+    f = follow([[0, 0, 0], [10, 0, 0]], [[1, 0, 0], [3, 0, 0]], [[0, 0, 0], [5, 0, 0]], k=2)
+    assert np.allclose(f, [[1, 0, 0], [2, 0, 0]], atol=1e-6), f
+    # mirror_affine: a mirror-keeping stretch and pitch is found exactly; it never moves or leans X
+    known = np.eye(4)
+    known[0, 0], known[1:3, 1:3], known[1:3, 3] = 1.8, [[1.2, 0.3], [-0.2, 1.5]], [4.0, -7.0]
+    got = mirror_affine(base, apply(known, base))
+    assert np.allclose(got, known, atol=1e-9), got
+    assert np.allclose(mirror_affine(base, moved)[0, 1:], 0), "x' depends on x only"
+    # smooth_moves: with no weight the free middle of a chain whose ends move as a ramp fills the ramp ...
+    chain = np.array([[i, i + 1] for i in range(10)])
+    data = np.zeros((11, 3))
+    data[:, 0] = np.arange(11.0)
+    data[2:-2, 0] = 99.0                                        # ignored: weight 0
+    free = np.zeros(11, bool)
+    free[2:-2] = True
+    got = smooth_moves(data, free, np.zeros(11), chain, 1.0)
+    assert np.allclose(got[:, 0], np.arange(11.0), atol=1e-6), got[:, 0]
+    # ... with weight and little stiffness it follows the data, and stiffer it evens an every-other zigzag
+    zig = np.zeros((11, 3))
+    zig[:, 0] = [0, 0] + [3.0 * (-1) ** i for i in range(7)] + [0, 0]
+    loose = smooth_moves(zig, free, np.ones(11), chain, 1e-4)
+    stiff = smooth_moves(zig, free, np.ones(11), chain, 10.0)
+    assert np.allclose(loose[free], zig[free], atol=0.05), loose[:, 0]
+    assert np.abs(np.diff(stiff[2:-2, 0])).max() < 0.2 * np.abs(np.diff(zig[2:-2, 0])).max(), stiff[:, 0]
     # shape_rings: a straight part laid on a longer, wider straight cloud reaches its tip and its width
     ring = np.array([[np.cos(a) * 4, np.sin(a) * 1, 0] for a in np.linspace(0, 2 * np.pi, 8, endpoint=False)])
     rings = [ring + (0, 0, z) for z in (0, 10, 20, 30)]
@@ -230,6 +350,13 @@ def selftest():
     new, tip = shape_rings(rings, np.array([0, 0, 40.0]), np.zeros(3), cloud, np.full(4, 1.0))
     assert tip[2] > 75 and abs(np.ptp(new[3][:, 0]) - 18) < 3, (tip, np.ptp(new[3][:, 0]))
     assert np.ptp(new[2][:, 1]) >= 1.0 - 1e-9, "the thin axis is held at least `least`"
+    # outline_ear: rings stand at their heights along start -> tip, as wide and thick as asked, slots as the old ring's
+    old = [np.array([[np.cos(t) * 5, 0, 30 + np.sin(t)] for t in EAR_SLOTS])[np.roll(np.arange(8), 3)]]
+    new, _ = outline_ear(old, np.zeros(3), np.array([0, 0, 100.0]), np.array([0, 1.0, 0]), 1, [0.1, 0.5],
+                         [0.0, 0.05], [0.3, 0.2], [6.0, 4.0], [0.0, 0.0])
+    assert np.allclose([r[:, 2].mean() for r in new], [10, 50]) and abs(np.ptp(new[0][:, 0]) - 60) < 1e-6, new[0]
+    assert abs(np.ptp(new[1][:, 1]) - 4) < 1e-6 and abs(new[1][:, 0].mean() - 5) < 1e-3
+    assert np.allclose(align_slots(old[0][::-1], old[0]), old[0]), "a reversed winding is turned back"
     print("fit_v2 selftest ok")
 
 
