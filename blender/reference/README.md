@@ -5,7 +5,7 @@ Realistic dog meshes made with Tencent Hunyuan3D (decision 2026-12-14). **Since 
 | Path | What |
 |---|---|
 | `<breed-id>_hunyuan.glb` (Labrador from Hunyuan3D-2.1, the other 21 from 2.0) | Cleaned reference per breed: nose to -Y, Z up, paws at Z=0, centred on X/Y, scaled so the **withers** (top of the shoulder blades, not the head) are at the breed's real height (table below). Largest shell only, holes filled, watertight, <= 300k triangles. |
-| `images/codex/<breed-id>.png` | The input image per breed: "generated with OpenAI image generation via Codex CLI" (true side profile, grey studio background). |
+| `images/<breed-id>/` | **Every reference photo of a breed, in one folder.** `side.png` is the Hunyuan input: "generated with OpenAI image generation via Codex CLI" (true side profile, grey studio background). |
 | `raw/` | The untouched Hunyuan output of every generation plus a raw render of each and `INDEX.md` (model, seed, resolution, time, triangles, verdict). |
 | `renders/<breed-id>_{side,front,back,top,three_quarter,head}.png` | Renders of the cleaned mesh (Blender Workbench, orthographic). |
 | `render_raw_vs_result.py` | **The picture gate.** Renders each raw reference beside the exported `k9_out/<id>/detail.glb` through one camera in one grey (three-quarter and head) and joins them into `raw_vs_result.jpg`; usage in its header. A breed passes when a person reads the two as the same dog. `raw_vs_fit.jpg` is the sheet that showed the cage-fitted dogs did not; `posed_sit_lie.jpg` is four breeds exported sitting and lying. |
@@ -20,7 +20,7 @@ Realistic dog meshes made with Tencent Hunyuan3D (decision 2026-12-14). **Since 
 - **Settings:** 50 steps, guidance 5, octree resolution 384 (Labrador at 512), seed 1234, background removed by `rembg` (default model) before generation. About 59 s and 5.7 GiB VRAM peak at 384; 480 s and 6.6 GiB at 512 (slow only because the GPU was shared).
 - **Install:** `S:\ai\hunyuan3d\` (own venv, Python 3.11, torch 2.6 cu124, transformers 4.46, diffusers 0.31). `HF_HOME` and rembg models live there too, nothing on C:. Rerun one image: `S:\ai\hunyuan3d\run_shape.cmd <image.png> <out.glb> --seed 1234 --octree 384`; a whole breed: `python run_breed.py <breed-id>`.
 - **Cleanup** (`clean_reference.py`): rotate 90 deg about Z (Hunyuan puts the dog's length along X), keep the largest shell, fill holes, drop to Z=0, scale so the highest vertex between 30 % and 42 % of the length from the nose equals the withers height, decimate to 300k triangles if above, check manifold.
-- **Image prompt:** see `images/codex/breeds.txt` and `gen.sh` in the same folder (the Codex agent's prompts). The owner's Gemini key is free-tier and every Gemini image model answered HTTP 429 "free_tier_requests, limit: 0", so Gemini was not used.
+- **Image prompt:** see `images/breeds.txt` and `images/gen.sh` (the Codex agent's prompts). The owner's Gemini key is free-tier and every Gemini image model answered HTTP 429 "free_tier_requests, limit: 0", so Gemini was not used.
 
 ## Withers heights used
 
@@ -76,9 +76,24 @@ and section 5(c): "You must not use, reproduce, modify, distribute, or display t
 
 Renders side by side: `raw/hy2.0-labrador-seed1234-oct512_*.png` (2.0, octree 512) and `raw/hy2.1-labrador-seed1234_*.png` (2.1). **2.1 is better**: the chest is deeper and wider (the 2.0 chest is narrow in the front view), the head and neck folds are better modelled, legs and otter tail are equally good. So `labrador_hunyuan.glb` is the 2.1 result. The other 21 breeds stay on 2.0 because 2.1 took 1235 s (peak 7.7 GiB allocated) while another process held 12-16 GB of the 3090 and the card spilled into system memory; 2.0 needs 5.7 GiB and took about 59 s. On a free GPU 2.1 ran at about 3 s per step in its first steps (not measured to the end). To redo any breed with 2.1 when the GPU is free: `python run_breed.py <breed-id> --model 2.1` (writes `raw/hy2.1-...` and overwrites `<breed-id>_hunyuan.glb`; check `nvidia-smi` and the lock file `.tmp/gpu.lock` first). 2.1 loads a pickled `.ckpt` from the official `tencent/Hunyuan3D-2.1` repo, so only run it from that repo.
 
-## Sculpting views
+## Reference photos, one folder per breed
 
-`images/views/<id>/`: 8 photos of the SAME dog per breed (side, front, rear, top, front-34, rear-34,
-head-front, head-34), made by Codex from `images/codex/<id>.png` with `images/views/gen_views.sh` (waits out
-usage limits, skips views that exist). Not in git (16 MB a breed). Known faults: some views come out as
-another angle or with the tail misplaced; check each breed's views before trusting them.
+`images/<id>/` holds every photo of that breed, all of the SAME dog:
+
+| File | Sculpting purpose |
+|---|---|
+| `side.png` | body proportions, silhouette (the Hunyuan input; in git) |
+| `front.png` | chest width, stance, facial proportions |
+| `rear.png` | pelvis, hind legs, tail attachment |
+| `top.png` | skull width, rib cage, waist |
+| `front-34.png` | facial depth, muzzle, shoulders |
+| `rear-34.png` | haunches and musculature |
+| `head-front.png` | eyes, nose, mouth, ears |
+| `head-34.png` | facial anatomy and expression |
+
+`images/gen.sh` makes `side.png` (Codex image generation, prompts in `images/breeds.txt`);
+`images/gen_views.sh` makes the other seven from it (`-i side.png`, so it is the same dog). Both skip files that
+exist; `gen_views.sh` waits out Codex usage limits. Progress: `images/progress-side.txt`,
+`images/progress-views.txt`. Only `side.png` is in git; the other views are 16 MB a breed, kept on disk.
+Known faults: a view can come out at another angle or with the tail misplaced (the Labrador's front view has
+its tail between the front legs): look at a breed's views before trusting them.

@@ -1,0 +1,10 @@
+log-*.txt
+progress.txt
+# Per breed: side.png (the Hunyuan input) is in git; the other views are 16 MB a breed, kept on disk only
+# (gen_views.sh makes them again).
+*/*.png
+!*/side.png
+!*/side-v1.png
+*/sheet.jpg
+*/log-*.txt
+progress-*.txt

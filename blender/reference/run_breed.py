@@ -22,7 +22,7 @@ def arg(name, d=None):
 breed = sys.argv[1]
 model, seed, octree = arg("--model", "2.0"), int(arg("--seed", 1234)), int(arg("--octree", 384))
 rot = arg("--rot", "0,0,90"); flip = "--flip" in sys.argv
-img = f"{HERE}/images/codex/{breed}.png"
+img = f"{HERE}/images/{breed}/side.png"
 tag = f"hy{model}-{breed}-seed{seed}" + (f"-oct{octree}" if octree != 384 else "")
 raw_glb = f"{HERE}/raw/{tag}.glb"
 work = f"{HY}/work/{tag}.glb"
