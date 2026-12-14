@@ -1,0 +1,303 @@
+{
+ "_about": "Photo landmarks, pixels [x, y] from the photo's top left, placed by eye on a 64 px grid (2026-12-15, plan step 4, for photo_sheet.py). L/R are the DOG's sides. A name left out is not seen in that photo. front and head-34 are BAD_PHOTOS (silhouette_iou.py): not placed.",
+ "side": {
+  "nose": [
+   200,
+   222
+  ],
+  "eye.L": [
+   298,
+   185
+  ],
+  "ear_root_front.L": [
+   362,
+   150
+  ],
+  "ear_root_back.L": [
+   435,
+   171
+  ],
+  "ear_tip.L": [
+   375,
+   273
+  ],
+  "stop": [
+   259,
+   176
+  ],
+  "chin": [
+   273,
+   294
+  ],
+  "withers": [
+   563,
+   333
+  ],
+  "tail_root": [
+   1024,
+   379
+  ],
+  "tail_tip": [
+   1379,
+   410
+  ],
+  "paw.front.L": [
+   469,
+   879
+  ],
+  "paw.front.R": [
+   410,
+   850
+  ],
+  "paw.hind.L": [
+   1109,
+   879
+  ],
+  "paw.hind.R": [
+   939,
+   845
+  ]
+ },
+ "head-front": {
+  "nose": [
+   777,
+   546
+  ],
+  "eye.L": [
+   959,
+   316
+  ],
+  "eye.R": [
+   585,
+   316
+  ],
+  "ear_root_front.L": [
+   1041,
+   77
+  ],
+  "ear_root_front.R": [
+   486,
+   77
+  ],
+  "ear_tip.L": [
+   1161,
+   683
+  ],
+  "ear_tip.R": [
+   384,
+   683
+  ],
+  "stop": [
+   777,
+   341
+  ],
+  "chin": [
+   777,
+   794
+  ]
+ },
+ "front-34": {
+  "nose": [
+   304,
+   217
+  ],
+  "eye.L": [
+   401,
+   164
+  ],
+  "eye.R": [
+   329,
+   157
+  ],
+  "ear_root_front.L": [
+   461,
+   116
+  ],
+  "ear_tip.L": [
+   512,
+   256
+  ],
+  "chin": [
+   350,
+   290
+  ],
+  "withers": [
+   649,
+   324
+  ],
+  "tail_root": [
+   1007,
+   358
+  ],
+  "tail_tip": [
+   1271,
+   401
+  ],
+  "paw.front.L": [
+   563,
+   922
+  ],
+  "paw.front.R": [
+   415,
+   896
+  ],
+  "paw.hind.L": [
+   1058,
+   887
+  ],
+  "paw.hind.R": [
+   806,
+   862
+  ]
+ },
+ "rear": {
+  "tail_root": [
+   768,
+   384
+  ],
+  "tail_tip": [
+   768,
+   546
+  ],
+  "ear_root_back.L": [
+   666,
+   119
+  ],
+  "ear_root_back.R": [
+   870,
+   119
+  ],
+  "ear_tip.L": [
+   657,
+   213
+  ],
+  "ear_tip.R": [
+   879,
+   213
+  ],
+  "withers": [
+   768,
+   273
+  ],
+  "paw.hind.L": [
+   618,
+   930
+  ],
+  "paw.hind.R": [
+   917,
+   930
+  ],
+  "paw.front.L": [
+   691,
+   853
+  ],
+  "paw.front.R": [
+   840,
+   853
+  ]
+ },
+ "rear-34": {
+  "nose": [
+   253,
+   183
+  ],
+  "eye.L": [
+   341,
+   145
+  ],
+  "ear_root_front.L": [
+   396,
+   106
+  ],
+  "ear_root_back.L": [
+   469,
+   128
+  ],
+  "ear_tip.L": [
+   401,
+   239
+  ],
+  "chin": [
+   324,
+   256
+  ],
+  "withers": [
+   563,
+   299
+  ],
+  "tail_root": [
+   956,
+   350
+  ],
+  "tail_tip": [
+   1311,
+   389
+  ],
+  "paw.front.L": [
+   440,
+   870
+  ],
+  "paw.front.R": [
+   563,
+   845
+  ],
+  "paw.hind.L": [
+   887,
+   922
+  ],
+  "paw.hind.R": [
+   1084,
+   879
+  ]
+ },
+ "top": {
+  "nose": [
+   133,
+   338
+  ],
+  "ear_root_front.L": [
+   374,
+   471
+  ],
+  "ear_root_front.R": [
+   386,
+   181
+  ],
+  "ear_tip.L": [
+   459,
+   495
+  ],
+  "ear_tip.R": [
+   483,
+   174
+  ],
+  "withers": [
+   700,
+   338
+  ],
+  "tail_root": [
+   1545,
+   338
+  ],
+  "tail_tip": [
+   2051,
+   326
+  ],
+  "paw.front.L": [
+   652,
+   591
+  ],
+  "paw.front.R": [
+   627,
+   121
+  ],
+  "paw.hind.L": [
+   1436,
+   591
+  ],
+  "paw.hind.R": [
+   1339,
+   121
+  ]
+ }
+}

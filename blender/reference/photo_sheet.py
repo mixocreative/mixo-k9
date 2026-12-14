@@ -39,7 +39,13 @@ def render(name, breed_id, prefix):
     for m in arm:
         m.show_viewport = m.show_render = False
     cage_pts = np.array([v.co[:] for v in body.data.vertices])
-    marks_at = md.model_landmarks(body, rig, md.Parts(breed_id), cage_pts)
+    if "k9_piece" in body.data.attributes:                   # a base v2 dog (make_dog_v2.py): no old master tags
+        spec2 = importlib.util.spec_from_file_location("make_dog_v2", os.path.join(BLENDER, "make_dog_v2.py"))
+        v2 = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(v2)
+        marks_at = v2.model_landmarks(body, rig, cage_pts)
+    else:
+        marks_at = md.model_landmarks(body, rig, md.Parts(breed_id), cage_pts)
     ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
     mesh = ev.to_mesh()
     pts = np.array([v.co[:] for v in mesh.vertices])
