@@ -12,3 +12,6 @@ blender/reference/raw/*.glb
 !blender/reference/raw/hy2.0-labrador-*.glb
 !blender/reference/raw/hy2.1-labrador-*.glb
 .claude/launch.json
+
+# Frozen backups of generated source data (large); kept in the project, not in git.
+assets/
