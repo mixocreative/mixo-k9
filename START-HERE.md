@@ -434,8 +434,10 @@ Built ahead of Gate A's fixtures (`src/engine/export/`). Each is a choice to con
    `landmarks` typed as id to `[x, y, z]`. The index gained `title` and `variantOf`.
 4. **`boneMap` is the identity** (rig id to the same node name): the K9 panel names bones by rig id.
 5. **`regions` come from files named `region-<id>.<ext>`**; nothing reads a mask inside the GLB yet. Fit
-   controls, shapes, traits and colours come only from an optional `breed.json` beside the GLB, which the K9
-   panel does not write yet.
+   controls, shapes, traits, colours and the breed's default ear and tail (`defaultParts`: `{ "ear": "ear-erect",
+   "tail": "tail-curled" }`, catalogue ids; the app starts a new dog of the breed with them and "Breed's own"
+   stays selectable) come only from an optional `breed.json` beside the GLB. The K9 panel does not write one;
+   `blender/make_breed.py` writes `defaultParts` there.
 6. **`landmarks.json` is `{"<id>": [x, y, z]}`, metres, in the GLB's frame (Y up)**, and the rest-bounds check
    is "every landmark inside the mesh's bounding box, within `FIT_JOINT_TOL_M`". The spec names the file but
    not its shape.

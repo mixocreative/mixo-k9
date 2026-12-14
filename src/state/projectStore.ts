@@ -9,6 +9,7 @@ import type { Coat, CoatPattern } from '../engine/colour/composeCoat';
 import type { PaintLayer } from '../engine/colour/paintLayer';
 import type { PhotoPlace, ViewName } from '../engine/colour/photoProjection';
 import { DEFAULT_TARGET_HEIGHT_MM } from '../engine/limits';
+import { carryParts, type PartChoices } from '../engine/parts/defaultParts';
 import { POSE_VERSIONS, type PoseDocument } from '../engine/pose/composePose';
 
 /** The breed a project is on, with the revisions it was last saved against (spec §08 "Saved project"). */
@@ -73,13 +74,22 @@ export const useProject = create<Project>(() => makeProject());
 
 const commit = (change: Partial<Project>) => useProject.setState(change);
 
+/** The default parts of the breed the project is on, as `id@version`: not saved, told again by every switchBreed. */
+let breedDefaults: { id: string; parts: PartChoices } | null = null;
+
 /**
  * Puts the project on a breed. Fit values, parts and colours carry over (spec §04B "Breed switch"); the new breed's
- * own belly default applies only to a project that has no breed yet.
+ * own belly default applies only to a project that has no breed yet. `defaultParts` is the manifest's, as
+ * `id@version`: a part the person did not change follows the new breed's default (engine/parts/defaultParts.ts).
+ * Trap: the same breed again (the autosave restored, a project opened) changes no part. Its parts are what the
+ * person saved, "Breed's own" included.
  */
-export function switchBreed(breed: ProjectBreed, lighterBellyDefault: boolean): void {
+export function switchBreed(breed: ProjectBreed, lighterBellyDefault: boolean, defaultParts: PartChoices = {}): void {
   const project = useProject.getState();
-  commit({ breed, colour: project.breed ? project.colour : { ...project.colour, lighterBelly: lighterBellyDefault } });
+  const was = !project.breed ? {} : breedDefaults?.id === project.breed.id ? breedDefaults.parts : null;
+  const parts = project.breed?.id === breed.id || !was ? project.parts : carryParts(project.parts, was, defaultParts);
+  breedDefaults = { id: breed.id, parts: defaultParts };
+  commit({ breed, parts, colour: project.breed ? project.colour : { ...project.colour, lighterBelly: lighterBellyDefault } });
 }
 
 export function setFit(controlId: string, value: number): void {
@@ -168,5 +178,6 @@ export function openProject(project: Project): void {
 /** New: every choice back to its default, on the same breed. */
 export function newProject(): void {
   const { breed, colour } = useProject.getState();
-  useProject.setState({ ...makeProject(), breed, colour: { ...makeProject().colour, lighterBelly: colour.lighterBelly } }, true); // pattern and paint go too
+  const parts = breed && breedDefaults?.id === breed.id ? { ...breedDefaults.parts } : {};
+  useProject.setState({ ...makeProject(), breed, parts, colour: { ...makeProject().colour, lighterBelly: colour.lighterBelly } }, true); // pattern and paint go too
 }

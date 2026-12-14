@@ -151,6 +151,21 @@
     "lighterBellyDefault": {
       "type": "boolean"
     },
+    "defaultParts": {
+      "$comment": "the catalogue ear and tail a new dog of this breed starts with, by item id (no version: the app takes the shipped one). A kind left out starts with the breed's own. Breed's own stays selectable.",
+      "type": "object",
+      "properties": {
+        "ear": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "tail": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        }
+      },
+      "additionalProperties": false
+    },
     "regions": {
       "type": "array",
       "items": {

@@ -20,6 +20,8 @@ export interface BreedManifest {
   regions?: string[];
   coatColours?: string[];
   lighterBellyDefault?: boolean;
+  /** Catalogue kind (`ear`, `tail`) to the id of the part a new dog of this breed starts with. */
+  defaultParts?: Record<string, string>;
   files: { path: string; sha256: string }[];
 }
 

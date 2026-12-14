@@ -21,7 +21,7 @@ npm run package:breed -- <folder> --id <id> [--title <text>] [--variant-of <id>]
 | --- | --- |
 | `detail.glb` (required) | shipped as is; its topology, rest bounds, bones and shape keys go in the manifest |
 | `landmarks.json`, `{"<id>": [x, y, z]}` in metres in the GLB's frame (Y up) | the manifest's `landmarks`; refused if one lies outside the mesh |
-| `breed.json`, any manifest fields only a person can give (`traits`, `coatColours`, `fit`, `shapes`, `name` in other languages) | copied into the manifest; anything the tool measures overrides it |
+| `breed.json`, any manifest fields only a person can give (`traits`, `coatColours`, `fit`, `shapes`, `defaultParts`, `name` in other languages) | copied into the manifest; anything the tool measures overrides it |
 | `region-<id>.<ext>` | shipped, and `<id>` is listed in `regions` |
 | every other file (textures) | shipped as is |
 
