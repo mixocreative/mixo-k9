@@ -35,7 +35,6 @@ VIEWS = {"side": ((1, 1), (2, 1), "height"), "front": ((0, 1), (2, 1), "height")
          "head-front": ((0, 1), (2, 1), "head")}
 # Photos that show something else than they should: never scored. Reason per entry.
 BAD_PHOTOS = {"labrador": {"front": "the tail hangs between the front legs", "head-34": "a full-body view, not the head"},
-              "french-bulldog": {"head-front": "a full-body view, crouched, not the head"},
               "dachshund": {"head-front": "a full-body view, crouched, not the head"}}
 
 

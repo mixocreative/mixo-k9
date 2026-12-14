@@ -1,5 +1,5 @@
 {
- "_about": "Photo landmarks, pixels [x, y] from the photo's top left, placed by eye on a 64 px grid (2026-12-14). L/R are the DOG's sides. A name left out is not seen in that photo. Review: python blender/reference/photo_landmarks.py <id> --sheet out.jpg",
+ "_about": "Photo landmarks, pixels [x, y] from the photo's top left, placed by eye on a 64 px grid (2026-12-14). L/R are the DOG's sides. A name left out is not seen in that photo. Review: python blender/reference/photo_landmarks.py <id> --sheet out.jpg ear_root_outer: where the ear's outer edge meets the head in a front view (ear_shape.py).",
  "side": {
   "nose": [
    218,
@@ -114,6 +114,14 @@
   "paw.hind.R": [
    535,
    905
+  ],
+  "ear_root_outer.L": [
+   928,
+   200
+  ],
+  "ear_root_outer.R": [
+   602,
+   200
   ]
  },
  "front-34": {
@@ -328,6 +336,68 @@
   "chin": [
    540,
    855
+  ]
+ },
+ "head-front": {
+  "nose": [
+   516,
+   394
+  ],
+  "eye.L": [
+   640,
+   360
+  ],
+  "eye.R": [
+   390,
+   360
+  ],
+  "ear_tip.L": [
+   705,
+   32
+  ],
+  "ear_tip.R": [
+   322,
+   32
+  ],
+  "ear_root_front.L": [
+   602,
+   195
+  ],
+  "ear_root_front.R": [
+   430,
+   195
+  ],
+  "ear_root_outer.L": [
+   762,
+   290
+  ],
+  "ear_root_outer.R": [
+   270,
+   290
+  ],
+  "stop": [
+   516,
+   300
+  ],
+  "chin": [
+   516,
+   584
+  ],
+  "paw.front.L": [
+   696,
+   1400
+  ],
+  "paw.front.R": [
+   324,
+   1400
+  ],
+  "paw.hind.L": [
+   796,
+   1330
+  ],
+  "paw.hind.R": [
+   220,
+   1330
   ]
  }
 }

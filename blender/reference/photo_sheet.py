@@ -1,11 +1,12 @@
 """PHOTO SHEET - a built dog judged against ALL its breed's photos: every photo, and under it the dog drawn
-from that photo's camera (and, for the head views, its base-mesh wire), with IoU and landmark error.
+from that photo's camera beside the raw target from the same camera (which differences are Hunyuan's, which
+ours) and, for the head views, its base-mesh wire, with IoU and landmark error. One row per view, two sheets.
 
 Two steps, because Blender's Python has no image library and plain Python has no Blender:
   B = "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup
   B <dogs.blend> --python blender/reference/photo_sheet.py -- "<Dog name>" <breed-id> <out-prefix>
       renders <out-prefix>_<view>[_wire].png and writes <out-prefix>.json ({view: iou, landmarkMm, cam})
-  python blender/reference/photo_sheet.py --compose <breed-id> <out-prefix> <sheet.jpg>
+  python blender/reference/photo_sheet.py --compose <breed-id> <out-prefix> <sheet.jpg>   (writes <sheet>_1.jpg, _2.jpg, _3.jpg head close-ups)
 The cameras are photo_fit's (solved from landmarks.json); the numbers are photo_fit.measure on the
 subdivided rest mesh, the one that prints. Views in BAD_PHOTOS are not in masks.npz: listed, not drawn.
 Trap: the subdivided mesh keeps the cage's vertices first, in order (Blender's Catmull-Clark), so the
@@ -33,6 +34,7 @@ def render(name, breed_id, prefix):
     coll = md.k9.find_dog(name)
     body = next(o for o in coll.all_objects if o.type == "MESH" and o.name.endswith("_body"))
     rig = next(o for o in coll.all_objects if o.type == "ARMATURE")
+    target = bpy.data.objects.get(f"{name}_target")
     arm = [m for m in body.modifiers if m.type == "ARMATURE"]
     for m in arm:
         m.show_viewport = m.show_render = False
@@ -63,6 +65,13 @@ def render(name, breed_id, prefix):
     cam.data.type = "ORTHO"
     scene.collection.objects.link(cam)
     scene.camera = cam
+    if target:
+        for c in target.users_collection:                    # Reference collections are render-off in dogs.blend
+            while c:
+                c.hide_render = False
+                c = next((p for p in bpy.data.collections if c.name in p.children), None)
+        target.color = (0.62, 0.7, 0.78, 1)
+        target.matrix_world = body.matrix_world               # imported into the dog's own frame (set_target.py)
     wire = bpy.data.objects.new("judge_wire", body.data)
     scene.collection.objects.link(wire)
     wire.matrix_world = body.matrix_world
@@ -88,9 +97,15 @@ def render(name, breed_id, prefix):
             wire.hide_render = not wired
             scene.render.filepath = f"{prefix}_{view}{tag}.png"
             bpy.ops.render.render(write_still=True)
+        wire.hide_render = True                               # left on after a head view's wire shot, it drew into the target cell
         for md_ in body.modifiers:
             if md_.type == "MULTIRES":
                 md_.show_render = True
+        if target:                                            # the raw target at the same camera: Hunyuan's error vs ours
+            body.hide_render, target.hide_render = True, False
+            scene.render.filepath = f"{prefix}_{view}_target.png"
+            bpy.ops.render.render(write_still=True)
+            body.hide_render, target.hide_render = False, True
         out[view] = {"iou": round(seen[view]["iou"], 3), "landmarkMm": round(seen[view]["landmarkMm"], 1)}
     bpy.data.objects.remove(wire)
     with open(prefix + ".json", "w") as f:
@@ -98,32 +113,59 @@ def render(name, breed_id, prefix):
     print(json.dumps({"k9": "photo-sheet", "breed": breed_id, "views": out}))
 
 
+def head_box(marks, shape):
+    """(x0, y0, x1, y1) a square round the head's landmarks (ears, eyes, nose, chin) with a margin, in the
+    photo's pixels and inside it; None when the view has too few of them."""
+    pts = np.array([p for n, p in marks.items() if n.startswith(("ear_", "eye.", "nose", "chin", "stop"))], float)
+    if len(pts) < 3:
+        return None
+    c, half = 0.5 * (pts.min(0) + pts.max(0)), 0.65 * np.ptp(pts, 0).max()
+    x0, y0 = np.clip(c - half, 0, None).astype(int)
+    x1, y1 = np.minimum(c + half, (shape[1], shape[0])).astype(int)
+    return x0, y0, x1, y1
+
+
 def compose(breed_id, prefix, sheet):
+    """One row per view: photo | raw target | our dog | (head views) base-mesh wire, all at the photo's solved
+    camera and scale; split in two sheets (<sheet>_1.jpg, _2.jpg) to stay readable (1920 px wide), and a
+    third (<sheet>_3.jpg) of head close-ups of the head views: the same cells cut to the photo's head.
+    Trap: every render has the photo's own frame (photo_fit's camera), so one crop in shares of the picture
+    cuts the same head out of all four cells."""
     import cv2
     sys.path.insert(0, HERE)
     from silhouette_iou import BAD_PHOTOS, PHOTOS
     from photo_masks import VIEWS
     got = json.load(open(prefix + ".json"))["views"]
-    cols = []
+    marks = json.load(open(os.path.join(PHOTOS, breed_id, "landmarks.json")))
+
+    def row(label, cells):
+        cells = [cv2.resize(c, (480, round(480 * c.shape[0] / c.shape[1]))) for c in cells]
+        height = max(c.shape[0] for c in cells)
+        cells = [np.vstack([c, np.full((height - c.shape[0], 480, 3), 255, np.uint8)]) for c in cells]
+        cells += [np.full_like(cells[0], 255)] * (4 - len(cells))
+        head = np.full((34, 1920, 3), 255, np.uint8)
+        cv2.putText(head, label, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 160), 2)
+        return np.vstack([head, np.hstack(cells)])
+    rows, close = [], []
     for view in VIEWS:
         photo = cv2.imread(os.path.join(PHOTOS, breed_id, view + ".png"))
         if photo is None:
             continue
-        cells = [photo]
-        for tag in ("", "_wire"):
-            if os.path.exists(f"{prefix}_{view}{tag}.png"):
-                cells.append(cv2.imread(f"{prefix}_{view}{tag}.png"))
-        cells = [cv2.resize(c, (480, round(480 * c.shape[0] / c.shape[1]))) for c in cells]
-        label = (f"{view}  IoU {got[view]['iou']:.2f}  landmarks {got[view]['landmarkMm']:.1f} mm" if view in got
-                 else f"{view}  SKIPPED: {BAD_PHOTOS.get(breed_id, {}).get(view, 'no photo')}")
-        cv2.putText(cells[0], label, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 160), 2)
-        col = np.vstack(cells)
-        cols.append(col)
-    height = max(c.shape[0] for c in cols)
-    cols = [np.vstack([c, np.full((height - c.shape[0], 480, 3), 255, np.uint8)]) for c in cols]
-    half = (len(cols) + 1) // 2
-    top, bottom = np.hstack(cols[:half]), np.hstack(cols[half:] + [np.full_like(cols[0], 255)] * (half - len(cols[half:])))
-    cv2.imwrite(sheet, np.vstack([top, bottom]), [cv2.IMWRITE_JPEG_QUALITY, 85])
+        cells = [photo] + [cv2.imread(f"{prefix}_{view}{tag}.png") for tag in ("_target", "", "_wire")
+                           if os.path.exists(f"{prefix}_{view}{tag}.png")]
+        label = (f"{view}  IoU {got[view]['iou']:.2f}  landmarks {got[view]['landmarkMm']:.1f} mm   |  photo | raw target | result | wire"
+                 if view in got else f"{view}  SKIPPED: {BAD_PHOTOS.get(breed_id, {}).get(view, 'no photo')}")
+        rows.append(row(label, cells))
+        box = head_box(marks.get(view, {}), photo.shape) if view in ("front", "head-front", "head-34") and view in got else None
+        if box:
+            share = np.array(box, float) / (photo.shape[1], photo.shape[0], photo.shape[1], photo.shape[0])
+            cut = lambda c: c[round(share[1] * c.shape[0]):round(share[3] * c.shape[0]), round(share[0] * c.shape[1]):round(share[2] * c.shape[1])]
+            close.append(row(f"{view} close-up   |  photo | raw target | result | wire", [cut(c) for c in cells]))
+    half = (len(rows) + 1) // 2
+    stem = os.path.splitext(sheet)[0]
+    for n, part in enumerate((rows[:half], rows[half:], close), 1):
+        if part:
+            cv2.imwrite(f"{stem}_{n}.jpg", np.vstack(part), [cv2.IMWRITE_JPEG_QUALITY, 85])
 
 
 if __name__ == "__main__":
