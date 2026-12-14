@@ -29,37 +29,63 @@ Twenty-one breeds made by `blender/make_breed.py` from the Labrador's cage (1,91
 order in every breed) and a generated reference surface (`blender/reference/<id>_hunyuan.glb`). Each is
 titled "<Breed> (draft)". What every one of them has: the breed's own body proportions, 50 bones, the 15 fit
 sliders, the marking regions, a surface that does not cross itself at rest or at any slider's end, and a
-standing export that is Printable (`npm test`). What none of them has been through: a person's eye in
-Blender, and the sitting / lying exports of `npm run test:slow`.
+standing export that is Printable (`npm test`). None has been through a person's eye in Blender.
 
-**Every breed except the Golden Retriever and the Beagle wears the Labrador's head**, placed and sized to
-the reference but not shaped to it: wrapping a drop-eared retriever head onto a flat face or a fox head
-folds it. Ears and tails are the Labrador's too; the swappable parts are how a breed gets its own.
-The pictures of each (reference, cage, result) are in `blender/reference/compare/<id>/`.
+**The packages here are one build behind `blender/placeholder/dogs.blend`.** The second build (same day:
+head and limb landmarks, the Multires detail layer, ears and tail left out of the wrap, `defaultParts`) is in
+`dogs.blend` and exported to `blender/placeholder/k9_out/<id>/` (not in git), but only the pictures in
+`blender/reference/compare/<id>/` show it: `npm run package:breed` refuses 17 of the 22 under their old ids
+("topologyRevision changed"), because the K9 export splits each quad on its shorter diagonal and a new shape
+splits differently. The owner decides which way to go:
+- the placeholder route above (delete `breeds/<id>/` and its `breeds.json` entry, then package; right while
+  no saved project depends on a draft), then put `labrador-placeholder` back first in `breeds.json` (the
+  tool sorts by id and the app opens the first breed), or
+- make the export's triangulation fixed (the same diagonal on every breed), which makes every breed one
+  topology for good, then package.
+Until then the app shows the first build: every breed except Golden Retriever and Beagle with the Labrador's
+head, no default parts.
 
-| Breed | Known faults |
-| --- | --- |
-| `golden-retriever` | head wrapped (plain, near the reference); feathering on legs and tail is a smooth mass |
-| `beagle` | head wrapped; tail is a stub (the reference's stands straight up) |
-| `german-shepherd` | hind legs wrong: the reference stands stacked (one leg back) and the cage is the same both sides; hind foot too long; tail short |
-| `french-bulldog` | needs a flat face and bat ears (parts); body close |
-| `pug` | needs a flat face; a lump on the croup where the curled tail was; tail is a stub |
-| `dachshund` | body close; head and ears are the Labrador's |
-| `chihuahua` | needs an apple head and erect ears (parts); tail is a stub |
-| `toy-poodle` | coat clip not modelled; body close |
-| `pomeranian` | POOR: the coat swallowed the reference's shape; head too large, body crumpled. Redo by hand |
-| `shih-tzu` | needs a flat face; a lump on the croup where the tail loop was; coat not modelled |
-| `corgi` | body close; needs erect ears (parts); no tail in the reference |
-| `border-collie` | body close; coat feathering not modelled |
-| `cocker-spaniel` | body close; long ears are the Labrador's |
-| `boxer` | needs a short muzzle; body close |
-| `great-dane` | body close; tail short |
-| `miniature-schnauzer` | beard and leg furnishings not modelled; a ridge on the croup |
-| `shiba-inu` | a lump on the croup where the curled tail was; needs erect ears and a curled tail (parts) |
-| `bernese` | body close; coat not modelled |
-| `maltese` | coat not modelled; a lump on the croup where the tail loop was |
-| `greyhound` | body close; head should be long and narrow; tail short |
-| `yorkshire-terrier` | body close; coat and erect ears not modelled |
+Checked on the second build's exports, before packaging (2026-12-14): all 22 are 61,376 triangles, 7.9 MB,
+read in 15 to 30 ms; the standing export is Printable with no rebuild in 0.5 to 1.2 s; sitting and lying
+export Printable (rebuilt, 5 to 7 s) on the Labrador, French Bulldog, Dachshund and Great Dane.
+
+The second build, as judged from its pictures (reference | cage | result; side, three-quarter, head). Ears
+and tails are the Labrador's on every breed by design: `defaultParts` names the catalogue ear and tail a new
+dog of the breed starts with, and "Breed's own" stays selectable.
+
+| Breed | Reads as its breed? | Head | Default parts | Known faults |
+| --- | --- | --- | --- | --- |
+| `labrador-placeholder` | yes | own | none | the master; detail layer added, cage unchanged |
+| `golden-retriever` | yes | fitted | tail-plume | feathering is a smooth mass; tail thick |
+| `beagle` | yes | fitted | ear-pendant | tail root stands proud of the croup |
+| `german-shepherd` | body only | fitted, plain | ear-erect, tail-saber | hind legs wrong: the reference stands with one leg back, the cage is the same both sides |
+| `french-bulldog` | yes | fitted: flat face, short muzzle | ear-erect, tail-bob | no wrinkles; the own tail is a 9 cm stub |
+| `pug` | body yes, head weak | fitted: short muzzle | ear-button, tail-curled | eyes sit high and are bent by the warp; upper croup is the warped master's, not wrapped |
+| `dachshund` | yes | fitted | ear-pendant | eyes bent by the warp |
+| `chihuahua` | body yes, head NO | fitted, collapsed | ear-erect | muzzle 12 mm long in the reference: nose pad squashed flat, eyes beside it. Redo the face by hand |
+| `toy-poodle` | body yes | fitted | ear-pendant, tail-bob | clip not modelled; a bulge under the jaw where the ear coat was; eyes and nose bent |
+| `pomeranian` | NO | master's, placed | ear-erect, tail-plume | FAILS: the coat swallowed the reference; a notch behind the mane, long snout. Redo by hand or from a silhouette |
+| `shih-tzu` | body only | master's, placed | ear-pendant, tail-plume | needs a flat face: the head is a small Labrador's; coat not modelled |
+| `corgi` | yes | fitted: fox muzzle | ear-erect, tail-bob | eyes bent by the warp |
+| `border-collie` | body yes | master's, placed | ear-button, tail-plume | the reference's head is turned, so the head is not fitted; feathering not modelled |
+| `cocker-spaniel` | yes | fitted | ear-pendant | long ears are the Labrador's; eyes bent |
+| `boxer` | yes | fitted: short muzzle, jowls | none | none seen |
+| `great-dane` | yes | fitted | tail-saber | none seen |
+| `miniature-schnauzer` | body yes | master's, placed | ear-button, tail-bob | beard, brows and leg furnishings not modelled; the own tail hangs level (the reference's is docked, upright) |
+| `shiba-inu` | yes | fitted: fox muzzle | ear-erect, tail-curled | eyes bent; upper croup not wrapped |
+| `bernese` | yes | fitted | tail-plume | coat not modelled |
+| `maltese` | body only | master's, placed | ear-pendant, tail-plume | head is a small Labrador's; coat not modelled |
+| `greyhound` | body yes, head weak | fitted | ear-rose, tail-saber | head too short and deep, eyes low; eyes and nose bent by the warp |
+| `yorkshire-terrier` | body yes | fitted, plain | ear-erect | coat not modelled |
+
+Where putting each eye or the nose pad back in its own round form made the surface cross itself, it was
+left as the warp stretched it (`warp.ownForms` in the tool's JSON line). Eyes left bent: German Shepherd,
+Pug, Dachshund, Pomeranian, Shih Tzu, Corgi, Cocker Spaniel, Shiba Inu, Bernese, Maltese, Yorkshire Terrier.
+Nose pad left bent: Chihuahua, Miniature Schnauzer. Both: Toy Poodle, Greyhound.
+
+Seen on every breed: with the Labrador's drop ears and the same eyes on each, the heads still read as
+relatives of the Labrador. The muzzle length, stop and skull now follow the reference; the breed's ear is the
+default part's job, and brows, wrinkles and coat are nobody's yet.
 
 To redo one after editing it by hand: export from `blender/placeholder/dogs.blend` with the K9 panel, then
 `npm run package:breed -- blender/placeholder/k9_out/<id> --id <id> --title "<Breed> (draft)"`.
