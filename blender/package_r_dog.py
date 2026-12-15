@@ -17,8 +17,7 @@ its own, by nearest vertex when the head replaced it):
     a vertex the face rig already weights (eyeballs, lids) keeps the rig's weights.
   - the 32 fit keys (`fit.*`): the old key's move at that vertex (inverse distance on the 4 nearest old vertices),
     an eyeball moving as one piece. NOT tamed: crossings at a key's ends are not measured here.
-  - region.tail-own (copied) and region.mark.blaze (drawn again by make_base_v2's rule on the new head). Not region.ear-own.*: the ears are the dog's own (fused), there is no
-    socket patch to cut, so the app does not offer another ear on it.
+  - region.tail-own (copied) and region.mark.blaze (drawn again by make_base_v2's rule on the new head). region.ear-own.L/.R tags the dog's own ear shells (weight_ears).
   - the coat: a `Col` attribute and one matte material (make_base_v2.add_coat's rule) so the export writes COLOR_0.
 Traps:
   - The expression keys (`expr.*`) are left out unless --keep-expr: they were authored on the old head's topology,
@@ -143,6 +142,46 @@ def copy_region(dog, old, name, tree, exact_idx):
     return count
 
 
+def weight_ears(dog, rig):
+    """Each own ear (faces of k9_r1_piece 2 = left, 3 = right) is weighted to its chain ear.01-03.<side>, by where the
+    vertex lies along the chain (hat functions centred on each bone's middle, so the bend between bones is smooth), and
+    tagged region.ear-own.<side> at 1. Why: an ear that rides the head cannot be posed or swapped (D-EAR-3), and the
+    app tells an own ear by the skin its chain holds. Trap: the ears are separate shells, so no vertex is shared with
+    the head and the old head weights on them are simply cleared first. Returns {side: vertex count}."""
+    me = dog.data
+    piece = me.attributes["k9_r1_piece"].data
+    counts = {}
+    for side, number in (("L", 2), ("R", 3)):
+        ids = sorted({v for poly in me.polygons if piece[poly.index].value == number for v in poly.vertices})
+        bones = [rig.data.bones[f"ear.0{n}.{side}"] for n in (1, 2, 3)]
+        heads = [np.array(rig.matrix_world @ b.head_local) for b in bones]
+        tails = [np.array(rig.matrix_world @ b.tail_local) for b in bones]
+        if np.sign(np.mean([me.vertices[i].co.x for i in ids])) != np.sign(heads[0][0]):
+            raise SystemExit(f"weight_ears: piece {number} is not on the {side} side of the dog")
+        length = np.array([np.linalg.norm(t - h) for h, t in zip(heads, tails)])
+        start = np.concatenate([[0.0], np.cumsum(length)[:-1]])
+        mid = start + length / 2
+        for i in ids:
+            for g in list(me.vertices[i].groups):
+                dog.vertex_groups[g.group].remove([i])
+            p = np.array(me.vertices[i].co)
+            best = None
+            for h, t, a, ln in zip(heads, tails, start, length):
+                u = np.clip(np.dot(p - h, t - h) / (ln * ln), 0.0, 1.0)
+                d = np.linalg.norm(p - (h + u * (t - h)))
+                if best is None or d < best[0]:
+                    best = (d, a + u * ln)
+            hat = np.maximum(0.0, 1.0 - np.abs(best[1] - mid) / np.maximum(length, 1e-6))
+            hat = hat if hat.sum() > 0 else (np.arange(3) == np.argmin(np.abs(best[1] - mid))).astype(float)
+            for b, w in zip(bones, hat / hat.sum()):
+                if w > 0:
+                    (dog.vertex_groups.get(b.name) or dog.vertex_groups.new(name=b.name)).add([i], float(w), "REPLACE")
+        tag = dog.vertex_groups.new(name=f"region.ear-own.{side}")
+        tag.add(ids, 1.0, "REPLACE")
+        counts[side] = len(ids)
+    return counts
+
+
 def ramp(v, a, b):
     """0 at a, 1 at b, smooth between (cage_v2.ramp); a may be the larger."""
     t = np.clip((np.asarray(v, float) - a) / (b - a), 0, 1)
@@ -225,8 +264,10 @@ def main(argv):
         group = dog.vertex_groups[f"eyeball.{side}"]
         eyeballs.append([v.index for v in dog.data.vertices if any(g.group == group.index for g in v.groups)])
     keys = transfer_keys(dog, old, near_k, exact_idx, eyeballs, args.keep_expr)
+    ears = weight_ears(dog, rig)
     regions = {"region.tail-own": copy_region(dog, old, "region.tail-own", tree, exact_idx),
-               "region.mark.blaze": add_blaze(dog, eyeballs, exact_idx)}
+               "region.mark.blaze": add_blaze(dog, eyeballs, exact_idx),
+               "region.ear-own": ears}
     add_coat(dog)
 
     # the dog is what the panel exports: one collection, `<Breed>_body` and `<Breed>_rig`
