@@ -418,10 +418,11 @@ def cut_surface(obj, faces, pieces, cut):
     return out
 
 
-def oriented(faces, pieces, co):
-    """Each piece group wound outward on its own (cage_v2.orient per closed part): skin, each eyeball, tongue."""
+def oriented(faces, pieces, co, socket=False):
+    """Each piece group wound outward on its own (cage_v2.orient per closed part): skin, each eyeball, tongue. On a socket
+    breed (D-HEAD-EARS) the ears are open at the root and welded to the head's rings, so they wind with the skin."""
     faces, pieces = [list(f) for f in faces], np.asarray(pieces)
-    groups = [np.isin(pieces, (0, 1))] + [pieces == p for p in (2, 3, 5)]
+    groups = ([np.isin(pieces, (0, 1, 2, 3))] + [pieces == 5]) if socket else [np.isin(pieces, (0, 1))] + [pieces == p for p in (2, 3, 5)]
     eyes = np.nonzero(pieces == 4)[0]
     if len(eyes):
         x = np.array([np.mean([co[v][0] for v in faces[f]]) for f in eyes])
@@ -437,16 +438,21 @@ def oriented(faces, pieces, co):
     return np.array(faces)
 
 
-def gates(obj, quads, pieces, mirror, tg, eyes):
+def gates(obj, quads, pieces, mirror, tg, eyes, socket=False):
     pts, tris, piece, normals = rh.evaluated(obj)
     cage = rh.coords(obj.data)
     out = {"allQuads": bool(quads.shape[1] == 4), "quads": {k: int((pieces == p).sum()) for k, p in
                                                                (("body", 0), ("head", 1), ("earL", 2), ("earR", 3), ("eyeballs", 4), ("tongue", 5))}}
-    out["skinOpenEdges"] = rv.open_edges(quads[np.isin(pieces, (0, 1))])
-    out["skinInvertedEdges"] = rv.inverted_edges(quads[np.isin(pieces, (0, 1))])
+    shown = (0, 1, 2, 3) if socket else (0, 1)         # socket breed: the ears are welded to the head's sockets, watertight only with them
+    out["skinOpenEdges"] = rv.open_edges(quads[np.isin(pieces, shown)])
+    out["skinInvertedEdges"] = rv.inverted_edges(quads[np.isin(pieces, shown)])
     for p, name in ((4, "eyeballs"), (5, "tongue")):
         out[f"{name}OpenEdges"] = rv.open_edges(quads[pieces == p])
-    out["crossings"] = rh.crossings(pts, tris, piece, {"skin": (0, 1), "earL": (2,), "earR": (3,), "eyeballs": (4,), "tongue": (5,)})
+    groups = {"skin": (0, 1), "earL": (2,), "earR": (3,), "eyeballs": (4,), "tongue": (5,)}
+    out["crossings"] = rh.crossings(pts, tris, piece, {**groups, "head": (1,), "headEars": (1, 2, 3)} if socket else groups)
+    if socket:
+        c = out["crossings"]
+        c["earVsHead"] = c.pop("headEars") - c["head"] - c["earL"] - c["earR"]
     # the shells against the skin: an eyeball through a lid, the tongue through the floor or the chin
     skin_tree = rh.BVHTree.FromPolygons([tuple(p) for p in pts], tris[np.isin(piece[tris], (0, 1)).all(1)].tolist())
     for p, name in ((4, "eyeballSkin"), (5, "tongueSkin")):
@@ -500,7 +506,11 @@ def main():
         q = quads[pieces == p]
         ids, inv = np.unique(q, return_inverse=True)
         ears.append((pts[ids], inv.reshape(q.shape)))
-    tg = rh.head_target(target, ring_c, ring_n, rh.ear_cover(rh.coords(target.data), ears))
+    socket = r1.get("k9_r1_ears") == "socket"                  # D-HEAD-EARS: catalogue ears welded to the head's sockets
+    if socket:
+        tg, _plain = rh.socket_target(target, ring_c, ring_n, r1["k9_r1_ear_y_cut"])      # the same skin R1 fitted the head to
+    else:
+        tg = rh.head_target(target, ring_c, ring_n, rh.ear_cover(rh.coords(target.data), ears))
 
     cg = cage_v2.Cage()
     cg.co, cg.faces, cg.piece = [np.array(p) for p in pts], [tuple(q) for q in quads.tolist()], pieces.tolist()
@@ -527,23 +537,33 @@ def main():
     co = np.array(cg.co)
     mirror = rh.mirror_by_tree(co, 0.05)
     co = rv.symmetrize(co, mirror)
-    faces = oriented(faces, fpiece, co)
+    faces = oriented(faces, fpiece, co, socket)
     obj = rh.make_object(f"{args.name}_r2", co, faces, fpiece, r1)
     paint_eyes(obj, fpiece)
     for name, group in cg.groups.items():
         vg = obj.vertex_groups.new(name=name)
         for v, w in group.items():
             vg.add([int(v)], float(w), "REPLACE")
+    if socket:                                                # the sockets' rings keep their ids (R2 only appends): carried from R1
+        slot = obj.data.attributes.new("k9_socket_slot", "INT", "POINT")
+        src = np.zeros(len(co), np.int32)
+        src[:len(pts)] = [d.value for d in r1.data.attributes["k9_socket_slot"].data]
+        slot.data.foreach_set("value", src)
+        for side in ("L", "R"):
+            ring = [v.index for v in r1.data.vertices if any(r1.vertex_groups[g.group].name == f"socket.ear.{side}" for g in v.groups)]
+            obj.vertex_groups.new(name=f"socket.ear.{side}").add(ring, 1.0, "REPLACE")
+        for key in ("k9_r1_ears", "k9_r1_ear_part", "k9_r1_ear_y_cut"):
+            obj[key] = r1[key]
     # what the cut made or moved: every new vertex, and the moved R1 rings (in the lid and mouth groups)
     cut = np.array(sorted((set(range(len(pts), len(co))) - set(muzzle["new"])) | set(muzzle["keep"]) |
                           {int(v) for g, m in cg.groups.items() if g.startswith(("lid.", "eye.", "mouth.")) for v in m}))
     report = {"k9": "retopo-face", "breed": args.name, "mouth": mouth, "muzzle": muzzle["report"]}
-    report.update(gates(obj, faces, fpiece, mirror, tg, eyes))
+    report.update(gates(obj, faces, fpiece, mirror, tg, eyes, socket))
     if not args.no_detail:
         ears_all = np.vstack([e[0] for e in ears])
         inside = cut_surface(obj, faces, fpiece, cut)
         report["detail"] = rh.add_detail(obj, tg, ring_c, ring_n, [(ears_all, *rh.DETAIL_EAR), (inside, *DETAIL_KEEP_OUT)])
-        d = gates(obj, faces, fpiece, mirror, tg, eyes)
+        d = gates(obj, faces, fpiece, mirror, tg, eyes, socket)
         report["detail"].update({k: d[k] for k in ("crossings", "eyeballSkin", "tongueSkin", "eyeballClearMm", "tongueOffCavity")})
     r1.hide_render = True
     if loop:

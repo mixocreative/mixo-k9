@@ -79,7 +79,7 @@ def find(points, tree, c, n):
                                        grow=int(GROW / STEP), rise=RISE)
         if not mask.any():
             raise SystemExit(f"retopo_drop_ear: no hanging ear found on side {side} (no flap off the cheek)")
-        maps[side] = {"mask": mask, "skull": skull, "outer": np.nan_to_num(layers[..., 0]), "ys": ys, "zs": zs}
+        maps[side] = {"mask": mask, "skull": skull, "outer": np.nan_to_num(layers[..., 0]), "ys": ys, "zs": zs, "free": free}
         i = np.clip(np.round((points[:, 2] - zs[0]) / STEP).astype(int), 0, len(zs) - 1)
         j = np.clip(np.round((points[:, 1] - ys[0]) / STEP).astype(int), 0, len(ys) - 1)
         off = sign * points[:, 0]
