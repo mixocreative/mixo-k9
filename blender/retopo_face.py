@@ -1,11 +1,12 @@
 """RETOPO FACE - plan step R2 (DECISIONS D-FACE-R2): the eyes and the mouth cut into a retopologised head (R1,
-retopo_head.py). Open round eyes at the photo's place and size with lid loops, a socket and a separate eyeball;
-a mouth line under the flews with the cavity (lip roll, palate and floor, throat) and a tongue shell; lips closed
+retopo_head.py). Open round eyes at the photo's place and size with lid loops, a socket and a separate eyeball.
+The mouth stays closed by default (owner, 2026-12-15: a person cuts the mouth); --mouth adds the automatic cut:
+a mouth line under the flews with the cavity (lip roll, palate and floor, throat) and a tongue shell, lips closed
 at rest. No rig (R3).
 
   B = "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup
   B <r1.blend> --python blender/reference/photo_sheet.py -- "<Breed>" <id> <prefix> --show "<Breed>_r1"   (the cameras)
-  B <r1.blend> --python blender/retopo_face.py -- "<Breed>" --out <r2.blend> --cams <prefix>.json [--breed-id id]
+  B <r1.blend> --python blender/retopo_face.py -- "<Breed>" --out <r2.blend> --cams <prefix>.json [--breed-id id] [--mouth]
       Prints one JSON line (the gates); saves <r2.blend> with `<Breed>_r2` (cage + Subdivision, then the
       target's detail as a Multires away from the cut), for reference/photo_sheet.py --show "<Breed>_r2".
 
@@ -463,6 +464,9 @@ def main():
     ap.add_argument("--breed-id", default=None)
     ap.add_argument("--cams", required=True, help="photo_sheet.py's <prefix>.json of the R1 build (its solved cameras)")
     ap.add_argument("--no-detail", action="store_true")
+    # owner's decision (2026-12-15, D-FACE-R2): every dog is modelled mouth closed and a person cuts the mouth;
+    # the automatic cut (R2b/R2c: lip line, sealed lips, cavity, tongue) stays behind this switch, not deleted
+    ap.add_argument("--mouth", action="store_true", help="also cut the mouth (off by default: eyes only)")
     args = ap.parse_args(argv)
     breed_id = args.breed_id or args.name.lower().replace(" ", "-")
     r1 = bpy.data.objects[f"{args.name}_r1"]
@@ -494,8 +498,10 @@ def main():
     for side, rim in ((1, rims[0]), (-1, rims[1])):
         cut_eye(cg, rim, frame if side > 0 else tuple(v * (-1, 1, 1) for v in frame), side)
     head_ids = np.unique(quads[pieces == 1]).tolist()
-    loop, lower, mouth = mouth_loop(cg, head_ids, tg["skin"], eyes["centre"][1])
-    cut_mouth(cg, loop, lower, tg["skin"], mouth["lipZ"], head_ids)
+    loop, mouth = [], None
+    if args.mouth:
+        loop, lower, mouth = mouth_loop(cg, head_ids, tg["skin"], eyes["centre"][1])
+        cut_mouth(cg, loop, lower, tg["skin"], mouth["lipZ"], head_ids)
 
     keep = [i for i, f in enumerate(cg.faces) if f is not None]
     faces = [cg.faces[i] for i in keep]
@@ -522,7 +528,8 @@ def main():
         d = gates(obj, faces, fpiece, mirror, tg, eyes)
         report["detail"].update({k: d[k] for k in ("crossings", "eyeballSkin", "tongueSkin", "eyeballClearMm", "tongueOffCavity")})
     r1.hide_render = True
-    obj["k9_r2_mouth_loop"] = json.dumps([int(x) for x in loop])
+    if loop:
+        obj["k9_r2_mouth_loop"] = json.dumps([int(x) for x in loop])
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=args.out, compress=True)
     print(json.dumps(report))
