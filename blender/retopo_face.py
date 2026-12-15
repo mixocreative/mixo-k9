@@ -19,7 +19,7 @@ What it does (one function each):
      quad sphere (iris group). Groups as the base names them (lid.upper.L, lid.margin.upper.L, eye.socket.L, ...).
   3. mouth_loop / lay_lip_line / cut_mouth: the lip line is the TARGET's, the lower edge of the hanging flews
      (face_cut.overhang_edge on ray profiles); the lowest front edge loop above it that reaches the mouth corners
-     (MOUTH_CORNER: under the eye) is laid on that edge, rising back to the corners (LIP_CORNER), the rows round
+     (MOUTH_CORNER: under the eye) is laid on that edge and just under and behind it (LIP_UNDER), the rows round
      it following (face_cut.follow_z); the band under it deleted (face_cut.band_below); the lower lip sealed in
      behind and just over the upper's edge, inside the target's jaw (LIP_TUCK, LIP_IN); the cavity grown
      (face_cut.cavity_rings, kept off the skin by clear_of_skin) and closed; a tongue shell
@@ -79,20 +79,25 @@ LIP_NOSE = 5.0                    # mm under the nose tip the lip probe stops
 LIP_PROBE = 30.0                  # mm outside the cage a lip probe ray starts
 LIP_WINDOW = (-8.0, 10.0, 0.5)    # lay_lip_line: mm under / over the midline's lip line each slot's edge is looked for, and the step
 LIP_ON = 0.75                     # lay_lip_line: mm over the edge the lip vertex sits (on the flews' front, not their underside)
-LIP_CORNER = (0.6, 0.35, 0.15)     # lay_lip_line: share of its cage height each corner slot keeps, corner first
+LIP_UNDER = (1.5, 3.0)            # lay_lip_line: mm the lip vertex goes in from the flews' front, and down past their edge
+LIP_UNDER_EASE = 20.0             # lay_lip_line: mm before the corners over which LIP_UNDER fades out
 LIP_BACK = 10.0                   # lay_lip_line: mm behind the mouth corners the rows' following fades out
 LIP_FOLLOW = (10.0, 20.0)         # face_cut.follow_z: mm under / over the old lip row the rows follow it
-LIP_TUCK = (3.0, -0.5)            # mm the lower lip sits in behind the upper's edge, and under it (negative: ABOVE it, so the
-                                  # flews' rounded edge hides the seam from the front; at (1.5, 1.0) a slit and a duck-bill lip showed)
+LIP_TUCK = (0.5, 0.6)             # mm the lower lip sits in behind the upper's edge, and under it. R2c: with the upper lip now
+                                  # under the flews' bottom (LIP_UNDER) the lower meets it as a crease; R2b's (3.0, -0.5) put it
+                                  # ABOVE a lip left on the flews' front; (1.0, 0.8) put the tongue through the skin (88)
 # face_cut.cavity_rings steps (t, palate up, floor, narrow). The floor stays ABOVE the lip line: under a French
 # Bulldog's flews the jaw's underside is 0-6 mm below the line (R2's floor at -1.5 mm would cut it); the lower
-# lip turns up into the flews' hollow, as a closed short mouth does.
-CAVITY = ((0.12, 3.0, 1.0, 0.93), (0.45, 6.5, 2.5, 0.8), (0.85, 7.5, 2.5, 0.6))
+# lip turns up into the flews' hollow, as a closed short mouth does. R2c: palate 2 mm higher and floor 2 mm lower
+# behind the lips, or the tongue met the skin once the lips were lowered (50-125 crossings).
+CAVITY = ((0.12, 3.0, -0.5, 0.93), (0.45, 8.5, 0.5, 0.8), (0.85, 9.5, 0.5, 0.6))
 LIP_IN = 0.75                     # cut_mouth: mm the lower lip keeps inside the target's jaw
+LIP_IN_MAX = 3.0                  # cut_mouth: mm at most the lower lip is sent back to the jaw
 CAVITY_CLEAR = 2.5                 # clear_of_skin: mm a cavity point keeps off the skin under and over it
 TONGUE_LIFT = 0.6                 # mm between the floor's midline and the tongue's underside
-TONGUE_SHARE = (0.25, 0.7)
-TONGUE_HALF = 1.4                 # mm, the tongue's half thickness        # the tongue from-to, shares of the way from the lips' front to the throat point
+TONGUE_SHARE = (0.4, 0.8)         # the tongue from-to, shares of the way from the lips' front to the throat point (R2c: from
+                                  # 0.25, the tongue's tip touched the lowered lips)
+TONGUE_HALF = 1.0                 # mm, the tongue's half thickness
 TONGUE_WIDTH = 0.35                # the tongue's half width, share of the floor's half width
 COAT_RGBA = (0.8, 0.7, 0.58, 1.0)   # paint_eyes: photo_sheet's body colour
 EYE_RGBA = (0.06, 0.04, 0.035, 1.0)
@@ -250,12 +255,10 @@ def lay_lip_line(cg, loop, skin, lip_z, head_ids):
     for _ in range(2):
         z[1:-1] = 0.25 * z[:-2] + 0.5 * z[1:-1] + 0.25 * z[2:]
     z = 0.5 * (z + z[::-1])
-    # the line rises back to the corners (the commissure sits up under the eye, head-34 photo): the last slots
-    # keep LIP_CORNER of their cage height. Brought all the way down, the corner landed on the cheek rows that
-    # follow_z had moved under it (62 skin crossings round both corners)
-    for i, share in enumerate(LIP_CORNER):
-        for k in (i, len(loop) - 1 - i):
-            z[k] += share * (pts[loop[k]][2] - z[k])
+    # the corners come all the way down too (R2c): R2b kept 0.6 / 0.35 / 0.15 of their cage height to clear
+    # the rows under them, and the rise stood as a nub and a flap at each corner; following by the new place
+    # (below) clears those rows instead
+    corner_y = pts[loop][:, 1].max()
     new = pts[loop].copy()
     for k, out in enumerate(outs):
         new[k, 2] = z[k]
@@ -264,19 +267,26 @@ def lay_lip_line(cg, loop, skin, lip_z, head_ids):
         _, hit = lip_profile(skin, new[k], out, [max(z[k], own[k]) + LIP_ON])
         if hit[0] is not None:
             new[k, :2] = hit[0][:2]
+        # then down and in onto the flews' rounded bottom (R2c): left on the front just over the edge, the
+        # subdivided lip came out 2-4 mm up the flews' front with the target's bulb hanging out below it, so
+        # the front read a thin lip ledge over a dark gap
+        # eased out over the last LIP_UNDER_EASE mm before the corners: there the bottom rows lie just under
+        # the line (taken in full, 45-89 skin crossings round both corners)
+        new[k] -= np.append(out[:2] * LIP_UNDER[0], LIP_UNDER[1]) * np.clip((corner_y - new[k, 1]) / LIP_UNDER_EASE, 0, 1)
     # mirrored slot by slot (the loop runs corner R -> corner L): the target is not symmetric, and a lip vertex
     # 2.7 mm off its mirror's place had no mirror for the symmetrize step
     new = 0.5 * (new + new[::-1] * (-1, 1, 1))
     # the rows round it follow in z only. Trap: sliding them back onto the target as well (nearest point, own
     # offset kept) packed the cheek rows under the corners onto the lip slots (180 skin crossings); the cost of
-    # not sliding is a small flap under each corner, 2 mm under the target, which the detail does not reach
-    corner_y = pts[loop][:, 1].max()
+    # not sliding is a small flap under each corner, 2 mm under the target, which the detail does not reach.
+    # Each row vertex follows the lip slot nearest its NEW place: by the old one, the bottom rows under the
+    # side slots followed the corner slot (lowered less, LIP_UNDER_EASE) and the side lip came down through them (78-89)
     on = set(loop)
     for v in head_ids:
         p = pts[v]
         w = np.clip((corner_y + LIP_BACK - p[1]) / LIP_BACK, 0, 1)
         if v not in on and w > 0:
-            k = int(np.argmin(np.linalg.norm(pts[loop][:, :2] - p[:2], axis=1)))
+            k = int(np.argmin(np.linalg.norm(new[:, :2] - p[:2], axis=1)))
             cg.co[v][2] = p[2] + w * (fc.follow_z(p[2], pts[loop[k]][2], new[k][2], LIP_FOLLOW) - p[2])
     for k, v in enumerate(loop):
         cg.co[v] = new[k]
@@ -313,7 +323,9 @@ def cut_mouth(cg, loop, lower, skin, lip_z, head_ids):
         # 3 mm past the receding jaw at the front corners as a ledge, with a dark slit over it)
         q = pts[u] - out * LIP_TUCK[0] - np.array((0.0, 0.0, LIP_TUCK[1]))
         _, hit = lip_profile(skin, q, out, [q[2]])
-        if hit[0] is not None and (hit[0] - q) @ out < LIP_IN:
+        # at most LIP_IN_MAX back: with the upper lip under the flews' bottom (LIP_UNDER) the jaw at that
+        # height lies 15-20 mm back, and a lower lip sent there opened the mouth under the flews
+        if hit[0] is not None and -LIP_IN_MAX < (hit[0] - q) @ out < LIP_IN:
             q = hit[0] - out * LIP_IN
         low.append(q)
     low = np.array(low)
