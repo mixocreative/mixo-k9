@@ -118,9 +118,12 @@ def render(name, breed_id, prefix, show=None):
                 if md_.type in ("MULTIRES", "SUBSURF"):
                     md_.show_render = not wired
             wire.hide_render = not wired
+            # a shown mesh with materials (retopo_face's dark eyeballs) in their colours; the wire one colour
+            sh.color_type = "MATERIAL" if len(body.data.materials) > 1 and not wired else "OBJECT"
             scene.render.filepath = f"{prefix}_{view}{tag}.png"
             bpy.ops.render.render(write_still=True)
         wire.hide_render = True                               # left on after a head view's wire shot, it drew into the target cell
+        sh.color_type = "OBJECT"
         for md_ in body.modifiers:
             if md_.type in ("MULTIRES", "SUBSURF"):
                 md_.show_render = True

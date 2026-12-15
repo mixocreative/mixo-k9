@@ -5,7 +5,7 @@ at rest. No rig (R3).
 
   B = "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup
   B <r1.blend> --python blender/reference/photo_sheet.py -- "<Breed>" <id> <prefix> --show "<Breed>_r1"   (the cameras)
-  B <r1.blend> --python blender/retopo_face.py -- "<Breed>" --out <r2.blend> --cams <prefix>.json [--breed-id id] [--lip 0.5]
+  B <r1.blend> --python blender/retopo_face.py -- "<Breed>" --out <r2.blend> --cams <prefix>.json [--breed-id id]
       Prints one JSON line (the gates); saves <r2.blend> with `<Breed>_r2` (cage + Subdivision, then the
       target's detail as a Multires away from the cut), for reference/photo_sheet.py --show "<Breed>_r2".
 
@@ -17,17 +17,23 @@ What it does (one function each):
      become the outer lid and the supporting loop on face_v2's lens rings (the v2 base's lid rule, D-FACE-1),
      then the margin, the inner lid, the socket wall and its 3 x 2 back cap are grown; the eyeball is face_v2's
      quad sphere (iris group). Groups as the base names them (lid.upper.L, lid.margin.upper.L, eye.socket.L, ...).
-  3. cut_mouth: the edge loop at the lip line (`--lip`, share of the nose-to-chin drop) round the front to the
-     mouth corners (MOUTH_CORNER: under the eye), the band under it deleted (face_cut.band_below), the lower lip
-     drawn in under the upper (LIP_TUCK), the cavity grown (face_cut.cavity_rings) and closed; a tongue shell
+  3. mouth_loop / lay_lip_line / cut_mouth: the lip line is the TARGET's, the lower edge of the hanging flews
+     (face_cut.overhang_edge on ray profiles); the lowest front edge loop above it that reaches the mouth corners
+     (MOUTH_CORNER: under the eye) is laid on that edge, rising back to the corners (LIP_CORNER), the rows round
+     it following (face_cut.follow_z); the band under it deleted (face_cut.band_below); the lower lip sealed in
+     behind and just over the upper's edge, inside the target's jaw (LIP_TUCK, LIP_IN); the cavity grown
+     (face_cut.cavity_rings, kept off the skin by clear_of_skin) and closed; a tongue shell
      (face_cut.tongue_rings) on its floor. Groups mouth.upper / mouth.lower / tongue.ring.k.
-  4. gates: all quads, watertight skin, symmetry, crossings (skin, each eyeball and the tongue against the skin
+  4. paint_eyes: a dark eyeball material (photo_sheet draws a shown mesh with its materials).
+  5. gates: all quads, watertight skin, symmetry, crossings (skin, each eyeball and the tongue against the skin
      and themselves), eyeball clearance to the lids at rest, the tongue in its cavity.
 Traps:
   - face_v2 reads its eye size from module globals (EYE_R, EYE_THETA); this file loads its OWN copy of face_v2
     and sets them there, so the v2 base's builds never see this dog's eye.
-  - The target's eyes are half shut: the detail (retopo_head.add_detail) is kept off the eyes and the mouth
-    (DETAIL_KEEP_OUT), or the Multires lays Hunyuan's closed lids back over the opened eye.
+  - The target's eyes are half shut: the detail (retopo_head.add_detail) is kept off the cut's own faces (lids,
+    socket, lip roll, cavity: cut_surface) and a DETAIL_KEEP_OUT band round them, or the Multires lays Hunyuan's
+    closed lids back over the opened eye. Only that band: R2 kept it 10 mm off every cut vertex (eyeballs and
+    cavity included) and the face lost its wrinkles, brow folds and nose roll (R2b, D-FACE-R2).
 """
 import argparse
 import importlib.util
@@ -63,15 +69,34 @@ EYE_GAZE = (0.25, -1.0, 0.0)      # the left eye's gaze before the skin's normal
 EYE_SKIN = 0.35
 SOCKET_DOME = 1.2                 # cut_eye: the socket's back cap domed this share of the ball's radius behind its wall
 EYE_ROOM = 2.0                    # cut_eye: mm past the socket wall's sphere the rest of the head is kept
-EYE_PROUD = 1.0                   # mm the ball's front stands BEHIND the target's skin point (the closed lid's bulge)
+EYE_ROOM_EASE = 0.25              # cut_eye: gaze cosine over which the room eases from the full (behind) to the lid's (in front)
+EYE_ROOM_FRONT = 1.5              # cut_eye: mm past the outer lid's radius the skin in front of the ball is kept
+EYE_PROUD = -0.5                  # mm the ball's front stands behind the target's skin point (negative: in front of it; at
+                                  # +1.0, the closed lid's bulge, the photo's proud eye read as a hole)
 MOUTH_CORNER = 1.0                # the mouth corner's depth behind the nose, share of the eye's (side photo: under the eye)
-LIP_TUCK = (0.0, 1.5)             # mm the lower lip is drawn in and down from the upper one (closed: never touching)
-CAVITY = ((0.12, 2.0, -1.5, 0.93), (0.45, 7.0, -1.5, 0.8), (0.85, 8.0, -1.5, 0.6))   # face_cut.cavity_rings steps (face_v2's)
-TONGUE_LIFT = 1.0                 # mm between the floor's midline and the tongue's underside
+LIP_SHARE = 0.5                   # mouth_loop: the lip line's share of the nose-to-chin drop when the target shows no overhang
+LIP_NOSE = 5.0                    # mm under the nose tip the lip probe stops
+LIP_PROBE = 30.0                  # mm outside the cage a lip probe ray starts
+LIP_WINDOW = (-8.0, 10.0, 0.5)    # lay_lip_line: mm under / over the midline's lip line each slot's edge is looked for, and the step
+LIP_ON = 0.75                     # lay_lip_line: mm over the edge the lip vertex sits (on the flews' front, not their underside)
+LIP_CORNER = (0.6, 0.35, 0.15)     # lay_lip_line: share of its cage height each corner slot keeps, corner first
+LIP_BACK = 10.0                   # lay_lip_line: mm behind the mouth corners the rows' following fades out
+LIP_FOLLOW = (10.0, 20.0)         # face_cut.follow_z: mm under / over the old lip row the rows follow it
+LIP_TUCK = (3.0, -0.5)            # mm the lower lip sits in behind the upper's edge, and under it (negative: ABOVE it, so the
+                                  # flews' rounded edge hides the seam from the front; at (1.5, 1.0) a slit and a duck-bill lip showed)
+# face_cut.cavity_rings steps (t, palate up, floor, narrow). The floor stays ABOVE the lip line: under a French
+# Bulldog's flews the jaw's underside is 0-6 mm below the line (R2's floor at -1.5 mm would cut it); the lower
+# lip turns up into the flews' hollow, as a closed short mouth does.
+CAVITY = ((0.12, 3.0, 1.0, 0.93), (0.45, 6.5, 2.5, 0.8), (0.85, 7.5, 2.5, 0.6))
+LIP_IN = 0.75                     # cut_mouth: mm the lower lip keeps inside the target's jaw
+CAVITY_CLEAR = 2.5                 # clear_of_skin: mm a cavity point keeps off the skin under and over it
+TONGUE_LIFT = 0.6                 # mm between the floor's midline and the tongue's underside
 TONGUE_SHARE = (0.25, 0.7)
-TONGUE_HALF = 1.6                 # mm, the tongue's half thickness        # the tongue from-to, shares of the way from the lips' front to the throat point
+TONGUE_HALF = 1.4                 # mm, the tongue's half thickness        # the tongue from-to, shares of the way from the lips' front to the throat point
 TONGUE_WIDTH = 0.35                # the tongue's half width, share of the floor's half width
-DETAIL_KEEP_OUT = (4.0, 10.0)     # add_detail: mm from a cut vertex: no detail nearer, full past the second
+COAT_RGBA = (0.8, 0.7, 0.58, 1.0)   # paint_eyes: photo_sheet's body colour
+EYE_RGBA = (0.06, 0.04, 0.035, 1.0)
+DETAIL_KEEP_OUT = (0.5, 3.5)     # add_detail: mm from the cut's subdivided skin (cut_surface): none nearer, full past the second
 
 
 def photo_marks(breed_id, cams_path):
@@ -137,35 +162,62 @@ def cut_eye(cg, rim, frame, side):
     # Room for the socket: the R1 skin round the eye is the target's, laid over half-shut lids further out; the
     # photo's eye sits deeper in the face's turn, and its ball and socket wall stood out through the temple
     # (201 skin crossings, 295 ball-skin). Every other head vertex nearer the ball's centre than the socket
-    # wall plus EYE_ROOM is pushed straight out to that distance.
+    # wall plus EYE_ROOM is pushed straight out to that distance. In FRONT of the ball's equator only to the
+    # outer lid's radius (eased in over EYE_ROOM_EASE of the gaze cosine): pushed to the full room there, the
+    # skin round the opening stood 5 mm off the ball as a raised crater rim (R2's "heavy rim").
     lids = {x for r in rings for x in r} | set(wall) | {x for row in grid for x in row if x is not None}
-    room = fv.EYE_R + fv.SOCKET_OVER + EYE_ROOM
+    full = fv.EYE_R + fv.SOCKET_OVER + EYE_ROOM
+    front = fv.EYE_R + fv.LID_RINGS[0][0] + EYE_ROOM_FRONT
     head = {v for f, p in zip(cg.faces, cg.piece) if f is not None and p in (1, "face") for v in f} - lids
     for v in head:
         d = cg.co[v] - frame[0]
-        if np.linalg.norm(d) < room:
-            cg.co[v] = frame[0] + d * room / np.linalg.norm(d)
+        r = np.linalg.norm(d)
+        w = np.clip(d @ frame[1] / r / EYE_ROOM_EASE, 0, 1)
+        room = full + (front - full) * w * w * (3 - 2 * w)
+        if r < room:
+            cg.co[v] = frame[0] + d * room / r
     return rings
 
 
-def mouth_loop(cg, head_ids, lip_share, eye_y):
-    """(loop corner R -> corner L, lower row) of the mouth: the head's front midline vertex nearest the lip
-    line (lip_share of the way from the nose tip down to the chin), walked along its edge loop both ways
-    until a vertex lies MOUTH_CORNER of the eye's depth behind the nose."""
+def lip_profile(skin, p, out, zs):
+    """(index, z) of the flews' lower edge (face_cut.overhang_edge) on the target's skin straight in along the
+    horizontal direction `out` (unit, outward) at x, y of `p`, at heights `zs` (ascending); with the points hit."""
+    hits, depth = [], []
+    for z in zs:
+        o = np.array((p[0], p[1], z)) + out * LIP_PROBE
+        h = skin.ray_cast(Vector(o), Vector(-out), 4 * LIP_PROBE)
+        hits.append(np.array(h[0]) if h[0] is not None else None)
+        depth.append(h[3] if h[0] is not None else np.nan)
+    return (fc.overhang_edge(zs, depth) if len(zs) > 1 else None), hits
+
+
+def mouth_loop(cg, head_ids, skin, eye_y):
+    """(loop corner R -> corner L, lower row) of the mouth. The lip line is the target's: the lower edge of
+    the hanging flews on the front midline (lip_profile); the loop is the lowest front edge loop at or above it
+    that runs round the muzzle to the corners (MOUTH_CORNER of the eye's depth behind the nose); the box's
+    bottom edge row stops at its corner poles. No overhang (a flush lip): LIP_SHARE of the nose-to-chin drop."""
     pts = np.array(cg.co)
     quads = np.array([f for f in cg.faces if f is not None])
     mid = [i for i in head_ids if abs(pts[i][0]) < 1e-3]
     nose = min(mid, key=lambda i: pts[i][1])
     front = [i for i in mid if pts[i][1] < pts[nose][1] + 0.5 * (eye_y - pts[nose][1]) and pts[i][2] < pts[nose][2]]
     chin = min(front, key=lambda i: pts[i][2])
-    lip_z = pts[nose][2] - lip_share * (pts[nose][2] - pts[chin][2])
-    start = min(front, key=lambda i: abs(pts[i][2] - lip_z))
+    drop = pts[nose][2] - pts[chin][2]
+    # the window stops LIP_NOSE under the nose tip: the leather overhangs the philtrum like a lip (overhang_edge's trap)
+    edge, _ = lip_profile(skin, pts[nose], np.array((0.0, -1.0, 0.0)),
+                          np.arange(pts[nose][2] - 2 * drop, pts[nose][2] - LIP_NOSE, LIP_WINDOW[2]))
+    lip_z = edge[1] if edge else pts[nose][2] - LIP_SHARE * drop
     corner_y = pts[nose][1] + MOUTH_CORNER * (eye_y - pts[nose][1])
     nb = rv.neighbours(quads, len(pts))
-    walks = []
-    for side in (1, -1):
-        nxt = max(nb[start], key=lambda j: side * pts[j][0] - 2 * abs(pts[j][2] - pts[start][2]))
-        walks.append(fc.edge_loop(quads, start, nxt, lambda v: pts[v][1] < corner_y))
+    for start in sorted((i for i in front if pts[i][2] > lip_z - 1.0), key=lambda i: pts[i][2]):
+        walks = []
+        for side in (1, -1):
+            nxt = max(nb[start], key=lambda j: side * pts[j][0] - 2 * abs(pts[j][2] - pts[start][2]))
+            walks.append(fc.edge_loop(quads, start, nxt, lambda v: pts[v][1] < corner_y))
+        if all(pts[w[-1]][1] >= corner_y for w in walks):
+            break
+    else:
+        raise SystemExit("mouth_loop: no front edge loop above the lip line reaches the mouth corners")
     loop = walks[1][::-1] + walks[0][1:]
     below = lambda q: pts[q][:, 2].mean() < np.mean([pts[v][2] for v in q if v in set(loop)])
     band, lower = fc.band_below(quads, loop, below)
@@ -176,27 +228,104 @@ def mouth_loop(cg, head_ids, lip_share, eye_y):
                                "loopVertices": len(loop)}
 
 
-def cut_mouth(cg, loop, lower):
-    """Lower lip drawn in under the upper, the cavity rings grown and closed, the tongue laid on its floor."""
+def lay_lip_line(cg, loop, skin, lip_z, head_ids):
+    """The upper-lip loop laid on the target's flews' lower edge: each slot's edge found straight in along its
+    horizontal outward direction (lip_profile, heights lip_z + LIP_WINDOW), the heights evened along the loop
+    (1-2-1, twice; a slot with no edge takes its neighbours'), mirrored, and each vertex put on the flews'
+    front LIP_ON above that edge. The muzzle's rows round it follow in z (face_cut.follow_z), fading out
+    LIP_BACK behind the corners. Returns each slot's outward direction.
+    Why: R2's first lip line was a cage row cut where it lay, 7-14 mm up the flews' front: a smile slit across
+    the muzzle (a muppet). The French Bulldog's line is the flews' lower edge, all round; the R1 box has no row
+    there (its rows rise from the front to the corners), so the row is moved, and its neighbours with it."""
     pts = np.array(cg.co)
-    # the lip line evened: the R1 row zigzags over the target's flews (+-1.5 mm, slot to slot), and the lips cut
-    # along it read as a row of teeth; its height becomes a parabola in x through the same points
-    xs, zs = pts[loop][:, 0], pts[loop][:, 2]
-    coef = np.polyfit(xs ** 2, zs, 2)
-    for v, x in zip(loop, xs):
-        cg.co[v][2] = np.polyval(coef, x * x)
+    centre_y = pts[loop][:, 1].max() + 20.0                   # behind the corners: "out" at the front is forward
+    outs = [fv.unit(np.array((p[0], p[1] - centre_y, 0.0))) for p in pts[loop]]
+    zs = np.arange(lip_z + LIP_WINDOW[0], lip_z + LIP_WINDOW[1], LIP_WINDOW[2])
+    z = np.array([(lip_profile(skin, pts[v], out, zs)[0] or (0, np.nan))[1] for v, out in zip(loop, outs)])
+    found = ~np.isnan(z)
+    if found.sum() < 3:
+        return outs                                           # no flews to lay it on: the cage row as it is
+    z = np.interp(np.arange(len(loop)), np.nonzero(found)[0], z[found])
+    own = z.copy()                                            # each slot's own edge: its xy is read there
+    for _ in range(2):
+        z[1:-1] = 0.25 * z[:-2] + 0.5 * z[1:-1] + 0.25 * z[2:]
+    z = 0.5 * (z + z[::-1])
+    # the line rises back to the corners (the commissure sits up under the eye, head-34 photo): the last slots
+    # keep LIP_CORNER of their cage height. Brought all the way down, the corner landed on the cheek rows that
+    # follow_z had moved under it (62 skin crossings round both corners)
+    for i, share in enumerate(LIP_CORNER):
+        for k in (i, len(loop) - 1 - i):
+            z[k] += share * (pts[loop[k]][2] - z[k])
+    new = pts[loop].copy()
+    for k, out in enumerate(outs):
+        new[k, 2] = z[k]
+        # xy on the flews' front over the slot's OWN edge: read at the evened height, a side slot's ray went in
+        # under the overhang (7 mm inside) onto the jaw rows already there
+        _, hit = lip_profile(skin, new[k], out, [max(z[k], own[k]) + LIP_ON])
+        if hit[0] is not None:
+            new[k, :2] = hit[0][:2]
+    # mirrored slot by slot (the loop runs corner R -> corner L): the target is not symmetric, and a lip vertex
+    # 2.7 mm off its mirror's place had no mirror for the symmetrize step
+    new = 0.5 * (new + new[::-1] * (-1, 1, 1))
+    # the rows round it follow in z only. Trap: sliding them back onto the target as well (nearest point, own
+    # offset kept) packed the cheek rows under the corners onto the lip slots (180 skin crossings); the cost of
+    # not sliding is a small flap under each corner, 2 mm under the target, which the detail does not reach
+    corner_y = pts[loop][:, 1].max()
+    on = set(loop)
+    for v in head_ids:
+        p = pts[v]
+        w = np.clip((corner_y + LIP_BACK - p[1]) / LIP_BACK, 0, 1)
+        if v not in on and w > 0:
+            k = int(np.argmin(np.linalg.norm(pts[loop][:, :2] - p[:2], axis=1)))
+            cg.co[v][2] = p[2] + w * (fc.follow_z(p[2], pts[loop[k]][2], new[k][2], LIP_FOLLOW) - p[2])
+    for k, v in enumerate(loop):
+        cg.co[v] = new[k]
+    return outs
+
+
+def clear_of_skin(points, skin):
+    """Cavity points kept CAVITY_CLEAR mm off the target's skin straight under and over them (between the
+    two when there is not room for both). Why: under the French Bulldog's flews the jaw's underside runs flat
+    1-3 mm under the lip line out to the corners, and the cavity's sides, grown by one rule for the whole
+    mouth, lay on it (190-210 skin crossings)."""
+    def lift(p):
+        down = skin.ray_cast(Vector(p), Vector((0, 0, -1)), 50.0)[3]
+        up = skin.ray_cast(Vector(p), Vector((0, 0, 1)), 50.0)[3]
+        down, up = (50.0 if d is None else d for d in (down, up))
+        if down + up < 2 * CAVITY_CLEAR:
+            return 0.5 * (down - up)
+        return max(CAVITY_CLEAR - down, 0.0) - max(CAVITY_CLEAR - up, 0.0)
+    out = np.array(points, float)
+    # each point's lift averaged with its mirror's: the target is not symmetric, the head must be
+    out[:, 2] += [0.5 * (lift(p) + lift(p * (-1, 1, 1))) for p in out]
+    return out
+
+
+def cut_mouth(cg, loop, lower, skin, lip_z, head_ids):
+    """The lip line laid on the flews' edge, the lower lip tucked in under it (sealed), the cavity rings grown
+    and closed, the tongue laid on its floor."""
+    outs = lay_lip_line(cg, loop, skin, lip_z, head_ids)
     pts = np.array(cg.co)
-    centre_y = pts[loop][:, 1].max() + 20.0                   # behind the corners: "inward" at the front is back
-    for k, (u, l) in enumerate(zip(loop, lower)):
-        p = pts[u]
-        inward = fv.unit(np.array((-p[0], centre_y - p[1], 0.0)))
-        cg.co[l] = p + inward * LIP_TUCK[0] - np.array((0.0, 0.0, LIP_TUCK[1]))
+    low = []
+    for u, out in zip(loop, outs):
+        # sealed at rest: the lower lip just behind and under the upper's edge, hidden by it from the front;
+        # and never in front of the target's jaw at its height (+LIP_TUCK[0] behind the upper alone stuck out
+        # 3 mm past the receding jaw at the front corners as a ledge, with a dark slit over it)
+        q = pts[u] - out * LIP_TUCK[0] - np.array((0.0, 0.0, LIP_TUCK[1]))
+        _, hit = lip_profile(skin, q, out, [q[2]])
+        if hit[0] is not None and (hit[0] - q) @ out < LIP_IN:
+            q = hit[0] - out * LIP_IN
+        low.append(q)
+    low = np.array(low)
+    low = 0.5 * (low + low[::-1] * (-1, 1, 1))                # mirrored slot by slot, as the upper lip
+    for l, q in zip(lower, low):
+        cg.co[l] = q
     ring = ring_lips = list(loop) + list(lower)[::-1]
     corner_y = pts[loop[0]][1]
     lip_z = float(np.mean([pts[v][2] for v in loop]))
     rings = []
     for r_pts in fc.cavity_rings(np.array([cg.at(x) for x in ring]), len(loop), corner_y, lip_z, CAVITY):
-        ring, _ = cg.grow(ring, r_pts, "face")
+        ring, _ = cg.grow(ring, clear_of_skin(r_pts, skin), "face")
         rings.append(ring)
     cg.cap_grid(ring, len(loop) - 1, 1, "face", corner=0, bulge=(0, 3.0, 0))
     half = len(loop)
@@ -228,6 +357,37 @@ def cut_mouth(cg, loop, lower):
     cg.cap_grid(tongue[0], 2, 2, "tongue", corner=1, bulge=(0, 3, 0))
     cg.cap_grid(tongue[-1], 2, 2, "tongue", corner=1, bulge=(0, -3, 0))
     return rings
+
+
+def paint_eyes(obj, pieces):
+    """Two viewport materials, coat and a dark eyeball (photo_sheet draws a shown mesh with materials in their
+    colours): a coat-grey ball in its socket read as an empty hole next to the photo's dark eye."""
+    for name, colour in (("k9_r2_coat", COAT_RGBA), ("k9_r2_eye", EYE_RGBA)):
+        mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+        mat.diffuse_color = colour
+        obj.data.materials.append(mat)
+    obj.data.polygons.foreach_set("material_index", (np.asarray(pieces) == PIECE["eyeballs"]).astype(np.int32))
+
+
+def cut_surface(obj, faces, pieces, cut):
+    """Points of the SUBDIVIDED skin made by the cut (lids, socket, lip roll, cavity: every skin face whose
+    corners are all cut vertices), for add_detail's keep-out. Read off the subdivided mesh through a face
+    flag (Subdivision carries face attributes to the child faces), since the limit surface lies mm off the cage.
+    Why not the cut's cage vertices with a wide radius (R2): a 10 mm reach round every new vertex (eyeballs and
+    cavity too) faded the wrinkles over the whole face; only these faces must stay smooth (the target holds
+    closed lids and lips there), the band round them a few mm."""
+    cut = set(cut.tolist())
+    flag = np.array([p in (0, 1) and all(v in cut for v in f) for f, p in zip(faces.tolist(), pieces)], np.int32)
+    attr = obj.data.attributes.new("k9_r2_cut", "INT", "FACE")
+    attr.data.foreach_set("value", flag)
+    ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    on = np.array([d.value for d in me.attributes["k9_r2_cut"].data], bool)
+    ids = np.unique([v for p, o in zip(me.polygons, on) if o for v in p.vertices])
+    out = np.array([me.vertices[int(i)].co[:] for i in ids])
+    ev.to_mesh_clear()
+    obj.data.attributes.remove(obj.data.attributes["k9_r2_cut"])
+    return out
 
 
 def oriented(faces, pieces, co):
@@ -289,7 +449,6 @@ def main():
     ap.add_argument("name")
     ap.add_argument("--out", required=True)
     ap.add_argument("--breed-id", default=None)
-    ap.add_argument("--lip", type=float, default=0.5, help="lip line: share of the nose-tip-to-chin drop")
     ap.add_argument("--cams", required=True, help="photo_sheet.py's <prefix>.json of the R1 build (its solved cameras)")
     ap.add_argument("--no-detail", action="store_true")
     args = ap.parse_args(argv)
@@ -323,8 +482,8 @@ def main():
     for side, rim in ((1, rims[0]), (-1, rims[1])):
         cut_eye(cg, rim, frame if side > 0 else tuple(v * (-1, 1, 1) for v in frame), side)
     head_ids = np.unique(quads[pieces == 1]).tolist()
-    loop, lower, mouth = mouth_loop(cg, head_ids, args.lip, eyes["centre"][1])
-    cut_mouth(cg, loop, lower)
+    loop, lower, mouth = mouth_loop(cg, head_ids, tg["skin"], eyes["centre"][1])
+    cut_mouth(cg, loop, lower, tg["skin"], mouth["lipZ"], head_ids)
 
     keep = [i for i, f in enumerate(cg.faces) if f is not None]
     faces = [cg.faces[i] for i in keep]
@@ -334,6 +493,7 @@ def main():
     co = rv.symmetrize(co, mirror)
     faces = oriented(faces, fpiece, co)
     obj = rh.make_object(f"{args.name}_r2", co, faces, fpiece, r1)
+    paint_eyes(obj, fpiece)
     for name, group in cg.groups.items():
         vg = obj.vertex_groups.new(name=name)
         for v, w in group.items():
@@ -345,7 +505,8 @@ def main():
     report.update(gates(obj, faces, fpiece, mirror, tg, eyes))
     if not args.no_detail:
         ears_all = np.vstack([e[0] for e in ears])
-        report["detail"] = rh.add_detail(obj, tg, ring_c, ring_n, [(ears_all, *rh.DETAIL_EAR), (co[cut], *DETAIL_KEEP_OUT)])
+        inside = cut_surface(obj, faces, fpiece, cut)
+        report["detail"] = rh.add_detail(obj, tg, ring_c, ring_n, [(ears_all, *rh.DETAIL_EAR), (inside, *DETAIL_KEEP_OUT)])
         d = gates(obj, faces, fpiece, mirror, tg, eyes)
         report["detail"].update({k: d[k] for k in ("crossings", "eyeballSkin", "tongueSkin", "eyeballClearMm", "tongueOffCavity")})
     r1.hide_render = True
