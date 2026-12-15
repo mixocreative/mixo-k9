@@ -364,16 +364,18 @@ def add_blaze(dog, eyeballs, exact_idx):
 
 
 def add_coat(dog):
-    """make_base_v2.add_coat's rule: `Col` (linear coat, dark eyeballs) + one matte non-metallic material."""
-    rgb = np.tile(linear(COAT), (len(dog.data.vertices), 1))
-    for side in "LR":
-        group = dog.vertex_groups.get(f"eyeball.{side}")
-        for v in dog.data.vertices:
-            for g in v.groups:
-                if group and g.group == group.index:
-                    rgb[v.index] += (linear(DARK) - rgb[v.index]) * g.weight
-    attr = dog.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
-    attr.data.foreach_set("color", np.hstack([rgb, np.ones((len(rgb), 1))]).astype(np.float32).ravel())
+    """make_base_v2.add_coat's rule: `Col` (linear coat, dark eyeballs) + one matte non-metallic material. A dog that already
+    has a `Col` (mouth_from_cut.py paints the lips, cavity and eyeballs) keeps it."""
+    if "Col" not in dog.data.color_attributes:
+        rgb = np.tile(linear(COAT), (len(dog.data.vertices), 1))
+        for side in "LR":
+            group = dog.vertex_groups.get(f"eyeball.{side}")
+            for v in dog.data.vertices:
+                for g in v.groups:
+                    if group and g.group == group.index:
+                        rgb[v.index] += (linear(DARK) - rgb[v.index]) * g.weight
+        attr = dog.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
+        attr.data.foreach_set("color", np.hstack([rgb, np.ones((len(rgb), 1))]).astype(np.float32).ravel())
     dog.data.materials.clear()
     mat = bpy.data.materials.new("K9_coat")
     shader = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")

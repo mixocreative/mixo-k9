@@ -12,6 +12,17 @@ edges. Change nothing else. The scripts then build everything below from that lo
 the closed cavity and the tongue (`face_cut.py` rings), the groups, the jaw rig and the colour. The full delivery
 below is only needed if the scripted inside does not satisfy.
 
+**The command to run after the cut** (script `blender/mouth_from_cut.py`, 2026-12-16; Blender 5.2). Save the cut as a .blend that still
+holds `<Breed>_r2` (the head with the hole) and `<Breed>_rig`, then:
+
+    "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup <cut>.blend --python blender/mouth_from_cut.py -- "<Breed>" --out <mouth>.blend --shots <dir>
+
+It stops with a clear message if the head has 0 or 2+ holes or the hole is not mirror-symmetric. It writes `<mouth>.blend` (the mouth, a
+separate `tongue` object, the four `mouth.*` groups, the jaw and tongue bones, the `Col` colours) and prints one `MOUTH {...}` line of
+gates; exit code 1 when one fails (the file is still saved). `blender/sim_mouth_cut.py` makes a stand-in cut to try it on, and
+`blender/mouth_sheet.py` tiles the `--shots` pictures. Rules: `blender/mouth_geometry.py`. Known limit: a ragged border (a cut through
+the French Bulldog's dense front, 70+ border vertices) folds the lip rolls; cut along whole face rows.
+
 ## What the person delivers in full (one file, the French Bulldog first)
 
 - A `.blend` with the French Bulldog head from `.tmp/dogbuild/r2/french-bulldog_r2e.blend` (eyes cut, mouth closed),
