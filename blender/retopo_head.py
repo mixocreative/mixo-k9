@@ -71,6 +71,7 @@ NECK_N = 24                        # the v2 tube's ring count (cage_v2.N): the h
 HOLE = 6                           # the neck hole: HOLE x HOLE quads, rim 4 * HOLE = NECK_N
 BUNCH = (1.35, 1.0, 1.25)          # box_grid spacing power per axis: x and z packed to the face's middle
 EYE_PATCH = (3, 2)                 # quads across x up of an eye's patch on the box's front face: a 10-vertex rim
+EYE_SEED_REACH = 40.0              # seed: mm from the eye over which the front face's cells are laid as seen along its gaze
 EYE_INSETS = (0.3, 0.35)           # each inset's share of the way to the patch middle (orbit ring, then lid ring)
 RELAX_ROUNDS = 30
 RELAX = 0.5
@@ -292,7 +293,29 @@ def socket_target(target, ring_c, ring_n, y_cut):
     return fit, plain
 
 
-def box_layout(counts, lo, hi, ring_c, eye, ear_at=None):
+def eye_on_skin(skin, eye, toward_cam):
+    """(point, normal) where the photo's triangulated eye landmark lies on the target's skin: found along the head-front
+    camera's own view ray (`toward_cam`, unit, from the dog to the camera), so the eye keeps the place it has in that photo.
+    Straight along +Y put the Labrador's eye 8 mm too high: the camera looks down 33 deg and the skin lies 27 mm behind the
+    triangulated point. Shared by R1 (where the eye patch goes) and R2 (retopo_face.eye_frame: the lids), so they agree."""
+    start = np.array(eye) + 60.0 * np.array(toward_cam)
+    hit = skin.ray_cast(Vector(start), Vector(-np.array(toward_cam)), 200.0)
+    if hit[0] is None:
+        raise SystemExit("eye_on_skin: the eye's view ray misses the skin")
+    return np.array(hit[0]), np.array(hit[1])
+
+
+def photo_eye(skin, breed_id, cams_path):
+    """(point, normal) of the photo's left eye on the skin (eye_on_skin), triangulated through the cameras photo_sheet.py solved on this dog
+    (`cams_path`, its <prefix>.json); the same eye R2 cuts (retopo_face.photo_marks)."""
+    views = pf.load_views(breed_id)
+    got = json.load(open(cams_path))["views"]
+    seen = {v: {"cam": (np.array(c["cam"][0]), c["cam"][1], np.array(c["cam"][2]))} for v, c in got.items() if v in views and "cam" in c}
+    marks = pf.triangulate({v: views[v] for v in seen}, seen, ["eye.L"])
+    return eye_on_skin(skin, marks["eye.L"], np.array(seen["head-front"]["cam"][0][2]))
+
+
+def box_layout(counts, lo, hi, ring_c, eye, ear_at=None, eye_side=False):
     """Box topology for the head over its bounding box lo..hi: (seed points (V,3) on the box, quads, mirror,
     hole rim (ordered ids), eye inner rims, face of each vertex, ear sockets). The neck hole is HOLE x HOLE quads
     on the back face (+Y) at the ring's height; each eye a patch on the front face (-Y) at its x, z, inset twice.
@@ -310,10 +333,19 @@ def box_layout(counts, lo, hi, ring_c, eye, ear_at=None):
     e = to_box(eye)
     w, h = EYE_PATCH
     lines = lambda k: (lambda t: np.sign(t) * np.abs(t) ** BUNCH[k])(np.linspace(-1, 1, counts[k] + 1))
-    ci, cj = (np.interp(e[k], lines(k), np.arange(counts[k] + 1)) for k in (0, 2))   # the eye's place in front-face cells
-    i0 = int(np.clip(round(ci - w / 2), nx // 2, nx - w))               # the left eye's patch stays off the midline
-    j0e = int(np.clip(round(cj - h / 2), 0, nz - h))
-    left = rv.block(cells, 3, i0, j0e, w, h)                           # face 3 is -Y: (u, v) = (x, z)
+    if eye_side:
+        # `eye_side`: the eye looks more out than forward (a beagle's), so its patch goes on the side face (0, +X: (u, v) = (y, z)),
+        # where the cells' rays run along the eye's own gaze; on the front face they pile onto the muzzle's side wall into
+        # slivers and the lid rings fold them (509 crossings; D-HEAD-EARS)
+        ci, cj = (np.interp(e[k], lines(k), np.arange(counts[k] + 1)) for k in (1, 2))
+        i0 = int(np.clip(round(ci - w / 2), 1, ny - w - 1))
+        j0e = int(np.clip(round(cj - h / 2), 1, nz - h - 1))
+        left = rv.block(cells, 0, i0, j0e, w, h)
+    else:
+        ci, cj = (np.interp(e[k], lines(k), np.arange(counts[k] + 1)) for k in (0, 2))   # the eye's place in front-face cells
+        i0 = int(np.clip(round(ci - w / 2), nx // 2, nx - w))               # the left eye's patch stays off the midline
+        j0e = int(np.clip(round(cj - h / 2), 0, nz - h))
+        left = rv.block(cells, 3, i0, j0e, w, h)                           # face 3 is -Y: (u, v) = (x, z)
     right = rv.mirror_quads(q, left, mirror)
     ears, drop_ears = None, np.zeros(0, int)
     if ear_at is not None:
@@ -348,11 +380,31 @@ def nearest(tree, pts):
     return np.array([tree.find_nearest(Vector(p))[0] for p in pts])
 
 
-def seed(box_pts, unit, tree, seed_tree, lo, hi):
+def eye_view(eye, p):
+    """(origin, ray direction) of the box front vertex `p` cast along the eye's gaze: p's offset from the eye seen across
+    the gaze (an orthographic view along the skin's normal at the eye, `eye` = (point, outward normal)), blended back
+    to the box's straight-in ray over EYE_SEED_REACH mm. (None, None) beyond it."""
+    point, normal = eye
+    d = np.linalg.norm(p - point)
+    t = 1.0 - d / EYE_SEED_REACH
+    if t <= 0:
+        return None, None
+    t = t * t * (3 - 2 * t)
+    a = np.array((1.0, 0.0, 0.0)) - normal * normal[0]
+    a /= np.linalg.norm(a)
+    b = np.cross(normal, a)
+    b = b if b[2] > 0 else -b
+    flat = point + a * ((p - point) @ a) + b * ((p - point) @ b)
+    return p + t * (flat - p), (1 - t) * np.array((0.0, 1.0, 0.0)) - t * normal
+
+
+def seed(box_pts, unit, tree, seed_tree, lo, hi, eye=None):
     """Each box vertex cast straight in along its box face's normal from outside the box (the front face an
     orthographic front view of the face); a vertex on an edge, on the back face or whose ray misses takes the
     nearest point. `seed_tree` holds the ears too: a ray down through an ear's root would else fall through the
-    hole and land on the throat's inside."""
+    hole and land on the throat's inside. `eye` ((point, normal) of the left eye on the skin) lays the front face's cells
+    near each eye as seen along its gaze (eye_view): cast straight in, an eye on the steep side of a beagle's skull came
+    out as a 3 x 6 mm rim for a 10 mm ball (D-HEAD-EARS)."""
     out = nearest(tree, box_pts)
     reach = float(np.max(hi - lo))
     for k, (p, u) in enumerate(zip(box_pts, unit)):
@@ -362,7 +414,13 @@ def seed(box_pts, unit, tree, seed_tree, lo, hi):
         ax = int(np.nonzero(on)[0][0])
         d = np.zeros(3)
         d[ax] = -np.sign(u[ax])
-        hit = seed_tree.ray_cast(Vector(p - d * reach), Vector(d))
+        origin = p - d * reach
+        if eye is not None and on[1]:
+            mine = eye if p[0] > 0 else (eye[0] * (-1, 1, 1), eye[1] * (-1, 1, 1))
+            near, aim = eye_view(mine, p)
+            if near is not None:
+                origin, d = near - aim * reach, aim / np.linalg.norm(aim)
+        hit = seed_tree.ray_cast(Vector(origin), Vector(d))
         # a hit from inside (the face looks along the ray) keeps the nearest point. Trap: the target is open at
         # the neck plane, and on a long, tilted neck (Labrador, ring 372) the box's bottom face cast up through
         # the opening onto the INSIDE of the crown: a sheet folded through the head, its edge a ledge round the
@@ -372,7 +430,17 @@ def seed(box_pts, unit, tree, seed_tree, lo, hi):
     return out
 
 
-def lay_head(seeds, box_pts, quads, mirror, rim, ring_pts, tree):
+def centre_rims(seeds, rims, eye, skin):
+    """`seeds` with each eye's rim carried (whole, then back onto the skin) so its middle lies on the photo's eye `eye`
+    (left, then its mirror for the right). Why: the rim sits on a box cell line, up to half a cell (30 mm on a beagle's
+    head) from the eye, and the lid rings, placed at the eye, then dragged the cells between them 16 mm across."""
+    out = seeds.copy()
+    for rim, target in zip(rims, (eye, eye * (-1, 1, 1))):
+        out[rim] = nearest(skin, out[rim] + (target - out[rim].mean(0)))
+    return out
+
+
+def lay_head(seeds, box_pts, quads, mirror, rim, ring_pts, tree, hold=()):
     """Head cage points on the target: the seeds, then relax-and-project rounds with the rim on the body ring.
     The rim pairs with the ring by their x, z seen from behind (the back face's rim against the ring)."""
     pts = seeds.copy()
@@ -381,6 +449,7 @@ def lay_head(seeds, box_pts, quads, mirror, rim, ring_pts, tree):
     nb = rv.neighbours(quads, len(pts))
     free = np.ones(len(pts), bool)
     free[rim] = False
+    free[list(hold)] = False                                            # `hold`: seeded, not relaxed (the eye rims)
     for _ in range(RELAX_ROUNDS):
         pts[rim] = ring_pts
         mean = np.array([pts[list(s)].mean(0) for s in nb])
@@ -915,6 +984,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--n", type=int, default=10)
     ap.add_argument("--breed-id", default=None, help="photo folder id (default: the name, lower case, dashed)")
+    ap.add_argument("--cams", default=None, help="photo_sheet.py's .json for this dog: the eye patch goes on the photo's eye, "
+                    "not the base dog's (a beagle's base eye is 17 mm off; D-HEAD-EARS)")
     ap.add_argument("--neck", type=int, default=396)
     ap.add_argument("--no-detail", action="store_true", help="leave the cage under a plain Subdivision (no Multires)")
     ap.add_argument("--ear-part", default="ear-drop", help="a socket breed's catalogue ear (D-HEAD-EARS): ear-drop, ear-pendant, ...")
@@ -941,6 +1012,10 @@ def main():
     eyeball = pts0[np.unique([v for p in body.data.polygons if body.data.attributes["k9_piece"].data[p.index].value == 5 for v in p.vertices])]
     eye_l = eyeball[eyeball[:, 0] > 0].mean(0)
     eye_l = nearest(tg["skin"], [eye_l])[0]
+    eye_gaze = None                    # (point, normal) of the photo's eye on the skin, with --cams
+    if args.cams:
+        eye_gaze = photo_eye(tg["skin"], breed_id, args.cams)
+        eye_l = eye_gaze[0]
     body_pts, body_quads, ring_new = cut_body(body, ring)
     # The fitted body is only symmetric to ~0.013 mm on a breed (Beagle: make_dog_v2's key passes): made exact here, once, so
     # every later mirror pairing (and the symmetry gate) holds at its tight tolerance; the tolerance is not loosened instead.
@@ -993,11 +1068,19 @@ def main():
         lo[0], hi[0] = clear[:, 0].min(), clear[:, 0].max()
     lo[0], hi[0] = -max(-lo[0], hi[0]), max(-lo[0], hi[0])             # symmetric about x = 0
     counts = (args.n, max(2, round(args.n * (hi[1] - lo[1]) / (hi[0] - lo[0]))), args.n)
-    box_pts, hq, hmirror, rim, eye_rims, unit, sockets = box_layout(counts, lo, hi, ring_c, eye_l, root["at"] if kind == "socket" else None)
+    box_pts, hq, hmirror, rim, eye_rims, unit, sockets = box_layout(counts, lo, hi, ring_c, eye_l, root["at"] if kind == "socket" else None,
+                                                                          eye_gaze is not None and abs(eye_gaze[1][0]) > abs(eye_gaze[1][1]))
     # two heads from the same box: on the target as it is (the face) and on the skull under the ears
-    face_pts, _ = lay_head(seed(box_pts, unit, tg["skin"], tg["seed"], lo, hi), box_pts, hq, hmirror, rim, ring_pts, tg["skin"])
-    head_pts, rim = lay_head(seed(box_pts, unit, fit_tg["skin"], fit_tg["seed"], lo, hi), box_pts, hq, hmirror, rim,
-                             ring_pts, fit_tg["skin"])
+    hold = np.concatenate(eye_rims) if eye_gaze is not None else ()    # the photo's eye is placed: its rims keep their seeds
+    face_seeds = seed(box_pts, unit, tg["skin"], tg["seed"], lo, hi, eye_gaze)
+    if eye_gaze is not None:
+        face_seeds = centre_rims(face_seeds, eye_rims, eye_gaze[0], tg["skin"])
+    face_pts, _ = lay_head(face_seeds, box_pts, hq, hmirror, rim, ring_pts, tg["skin"], hold)
+    fit_seeds = seed(box_pts, unit, fit_tg["skin"], fit_tg["seed"], lo, hi, eye_gaze)
+    if eye_gaze is not None:
+        fit_seeds = centre_rims(fit_seeds, eye_rims, eye_gaze[0], fit_tg["skin"])
+    head_pts, rim = lay_head(fit_seeds, box_pts, hq, hmirror, rim,
+                             ring_pts, fit_tg["skin"], hold)
 
     # one object: body, head (its rim welded onto the body's ring ids), ears
     nb = len(body_pts)

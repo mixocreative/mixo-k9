@@ -123,13 +123,7 @@ def eye_frame(tg, marks, seen, views, breed_id):
     """(frame (centre, gaze, corner axis, up), radius, (theta along, up), report) of the left eye: the photo's eye
     landmark (triangulated) carried straight back onto the target's skin, the gaze forward and a little out
     (EYE_GAZE plus EYE_SKIN of the skin's normal), the opening's size from the head-front photo's camera."""
-    # carried onto the skin along the head-front camera's own view ray, so the eye keeps the place it has in that photo
-    # (the opening is measured there). Straight along +Y put the Labrador's eye 8 mm too high: the camera looks down
-    # 33 deg and the skin lies 27 mm behind the triangulated point (the French Bulldog's, 3 mm, hid it).
-    toward_cam = np.array(seen["head-front"]["cam"][0][2])
-    start = np.array(marks["eye.L"]) + 60.0 * toward_cam
-    hit = tg["skin"].ray_cast(Vector(start), Vector(-toward_cam), 200.0)
-    point, normal = np.array(hit[0]), np.array(hit[1])
+    point, normal = rh.eye_on_skin(tg["skin"], marks["eye.L"], seen["head-front"]["cam"][0][2])
     n = fv.unit(EYE_SKIN * normal + np.array((EYE_GAZE_OUT.get(breed_id, EYE_GAZE[0]),) + EYE_GAZE[1:]))
     a = fv.unit(np.array((1.0, 0.0, 0.0)) - n * n[0])
     b = np.cross(n, a)
