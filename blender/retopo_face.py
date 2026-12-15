@@ -67,6 +67,8 @@ pf = rh.pf
 PIECE = {"face": 1, "eyeballs": 4, "tongue": 5}   # k9_r1_piece codes past R1's 0 body, 1 head, 2/3 ears
 EYE_R_SHARE = 1.25                # eyeball radius over the opening's half width (the opening ~53 deg of the ball)
 EYE_GAZE = (0.25, -1.0, 0.0)      # the left eye's gaze before the skin's normal is added (EYE_SKIN of it): forward, a little out
+EYE_GAZE_OUT = {"labrador": 0.6}  # per breed, the gaze's outward part over EYE_GAZE's: a Labrador's eyes sit more to the side
+                                  # (0.25: 69 skin crossings at the eye, 0.6: none)
 EYE_SKIN = 0.35
 SOCKET_DOME = 1.2                 # cut_eye: the socket's back cap domed this share of the ball's radius behind its wall
 EYE_ROOM = 2.0                    # cut_eye: mm past the socket wall's sphere the rest of the head is kept
@@ -118,10 +120,14 @@ def eye_frame(tg, marks, seen, views, breed_id):
     """(frame (centre, gaze, corner axis, up), radius, (theta along, up), report) of the left eye: the photo's eye
     landmark (triangulated) carried straight back onto the target's skin, the gaze forward and a little out
     (EYE_GAZE plus EYE_SKIN of the skin's normal), the opening's size from the head-front photo's camera."""
-    x, _, z = marks["eye.L"]
-    hit = tg["skin"].ray_cast(Vector((x, marks["eye.L"][1] - 60.0, z)), Vector((0.0, 1.0, 0.0)), 200.0)
+    # carried onto the skin along the head-front camera's own view ray, so the eye keeps the place it has in that photo
+    # (the opening is measured there). Straight along +Y put the Labrador's eye 8 mm too high: the camera looks down
+    # 33 deg and the skin lies 27 mm behind the triangulated point (the French Bulldog's, 3 mm, hid it).
+    toward_cam = np.array(seen["head-front"]["cam"][0][2])
+    start = np.array(marks["eye.L"]) + 60.0 * toward_cam
+    hit = tg["skin"].ray_cast(Vector(start), Vector(-toward_cam), 200.0)
     point, normal = np.array(hit[0]), np.array(hit[1])
-    n = fv.unit(EYE_SKIN * normal + np.array(EYE_GAZE))
+    n = fv.unit(EYE_SKIN * normal + np.array((EYE_GAZE_OUT.get(breed_id, EYE_GAZE[0]),) + EYE_GAZE[1:]))
     a = fv.unit(np.array((1.0, 0.0, 0.0)) - n * n[0])
     b = np.cross(n, a)
     b = b if b[2] > 0 else -b
