@@ -54,6 +54,12 @@ def lid_direction(margin, pivot, axis):
     return unit(d - axis * (d @ axis))
 
 
+def rotate_about(points, origin, axis, angle):
+    """`points` turned by `angle` radians (right-hand) about the line through `origin` along `axis` (Rodrigues)."""
+    k, p = unit(axis), np.asarray(points, float) - origin
+    return origin + p * np.cos(angle) + np.cross(k, p) * np.sin(angle) + np.outer(p @ k, k) * (1 - np.cos(angle))
+
+
 def selftest():
     import importlib.util
     import math
@@ -74,6 +80,8 @@ def selftest():
         assert np.allclose(pivot, want, atol=1e-8), (pivot, want)
         assert abs(abs(axis @ a) - 1) < 1e-9 and axis[0] >= 0
         assert abs(lid_direction(ring[1:5], pivot, axis) @ axis) < 1e-12
+    q = rotate_about([(1.0, 0, 0)], (0, 0, 0), (0, 0, 1), np.pi / 2)
+    assert np.allclose(q, [(0, 1.0, 0)])
     pts = np.array([p for p in np.ndindex(3, 3, 3) if p != (1, 1, 1)], float) - 1
     c, g = ball_frame(pts * 4 + (5, 6, 7), pts[pts[:, 1] == -1][4:5] * 4 + (5, 6, 7))
     assert np.allclose(c, (5, 6, 7)) and np.isclose(np.linalg.norm(g), 1)

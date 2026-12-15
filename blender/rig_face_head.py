@@ -57,6 +57,7 @@ INNER_EASE = 1.0          # the same for the rings next to the margin (rings 1 a
 CORNER_EASE = 1.0         # a lid ring's (not the margin's) weight eases to 1 - this at the corners, smoothstep over the line's half length
 # base v2's list stops at 0.3 mm; R2 corners need more (R3d: 0 crossings from 1.5 mm, gap then 1.8 mm), tried only after it
 EXTRA_CLEAR_MM = (0.6, 1.0, 1.5, 2.5)
+KEY_CLEAR_MM = (0.05, 0.1, 0.025)   # clearances the close key's margin target is tried at, in turn
 GATES = {"blinkGapMm": 0.1, "blinkCrossings": 0, "eyeTurnHits": 0, "restMoveMm": 1e-3}
 
 
@@ -147,6 +148,37 @@ def weight_by_group(obj, geoms):
             obj.vertex_groups["head"].add([v], max(0.0, 1 - sum(d.values())), "REPLACE")
 
 
+def set_keys(obj, value):
+    """Every blink-close key to `value` (0 when the obj has none)."""
+    if obj.data.shape_keys:
+        for kb in obj.data.shape_keys.key_blocks[1:]:
+            if kb.name.startswith("expr.blink-close"):
+                kb.value = value
+
+
+def add_close_keys(obj, rig, bones_deg, margin_deg):
+    """expr.blink-close.L / .R (base v2's expr.<name>, head-only and sparse: only the margin vertices move): each lid's margin
+    turned about its corner line by the angle the bones lack to close it (margin_deg - bones_deg), in REST space, so
+    bones at bones_deg plus the key at 1 put the margin where margin_deg would. Why: the bones' clearance is 1.5 mm
+    (the smallest at which the R2 corner wedge does not cross); the key closes the last slit on the margin only.
+    Returns the keys' names."""
+    co = fr.coords(obj.data)
+    if not obj.data.shape_keys:
+        obj.shape_key_add(name="Basis")
+    names = []
+    for side in ("L", "R"):
+        pts = co.copy()
+        for lid, i in (("upper", 0), ("lower", 1)):
+            m = np.array(rig.data.bones[f"eyelid.{lid}.{side}"].matrix_local)
+            ids = sorted(cage_group(obj, f"lid.margin.{lid}.{side}"))
+            pts[ids] = lg.rotate_about(co[ids], m[:3, 3], m[:3, 0], math.radians(margin_deg[i] - bones_deg[i]))
+        key = obj.shape_key_add(name=f"expr.blink-close.{side}")
+        key.data.foreach_set("co", pts.astype(np.float32).ravel())
+        key.value = 0.0
+        names.append(key.name)
+    return names
+
+
 def eye_crossings(obj, centres):
     """Skin triangle pairs (head and body, not the eyeballs) that cross, share no corner and lie within
     NEAR_EYE_MM of an eye: the blink's gate. One diagonal per quad (Blender's own, as retopo_face's gates):
@@ -205,8 +237,9 @@ def gaze_axes(rig):
     return h, 1 if out[h] > 0 else -1
 
 
-def render_state(obj, rig, geom, label, turns, outdir, tag):
+def render_state(obj, rig, geom, label, turns, outdir, tag, key=0.0):
     """One workbench shot: a close-up along the left eye's rest gaze, in viewport colours."""
+    set_keys(obj, key)
     fr.pose(rig, turns)
     cam = bpy.data.objects.get("k9_lid_cam") or bpy.data.objects.new("k9_lid_cam", bpy.data.cameras.new("k9_lid_cam"))
     if cam.name not in bpy.context.scene.collection.objects:
@@ -220,6 +253,7 @@ def render_state(obj, rig, geom, label, turns, outdir, tag):
     bpy.context.scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
     fr.pose(rig, {})
+    set_keys(obj, 0.0)
     return path
 
 
@@ -284,17 +318,40 @@ def main():
         fr.pose(rig, {})
         if hits <= rest_hits:
             break
+    bones_deg, keyed = tuple(float(d) for d in fr.BLINK_DEG), None
     gap = blink_gap(obj, rig, both(1.0))
+    if gap > GATES["blinkGapMm"]:                 # the slit the clearance leaves: close it with the key
+        for tight in KEY_CLEAR_MM:
+            fr.set_blink(rig, obj, fr.BLINK_BELOW, tight)
+            margin_deg = tuple(float(d) for d in fr.BLINK_DEG)
+            fr.BLINK_DEG = bones_deg
+            add_close_keys(obj, rig, bones_deg, margin_deg)
+            set_keys(obj, 1.0)
+            fr.pose(rig, both(1.0))
+            hits_k = eye_crossings(obj, centres)
+            fr.pose(rig, {})
+            gap_k = blink_gap(obj, rig, both(1.0))
+            keyed = {"keyClearMm": tight, "marginDeg": [round(d, 2) for d in margin_deg], "gapMm": round(gap_k, 3), "crossings": hits_k - rest_hits}
+            if hits_k <= rest_hits and gap_k <= GATES["blinkGapMm"]:
+                gap, hits = gap_k, hits_k
+                break
+            set_keys(obj, 0.0)
+            for kb in [k for k in obj.data.shape_keys.key_blocks if k.name.startswith("expr.blink-close")]:
+                obj.shape_key_remove(kb)
+        else:
+            set_keys(obj, 0.0)
     half_hits = []
     for k in (0.25, 0.5, 0.75):
+        set_keys(obj, k)
         fr.pose(rig, both(k))
         half_hits.append(eye_crossings(obj, centres))
     fr.pose(rig, {})
+    set_keys(obj, 0.0)
     turn_hits = fr.eye_turn_hits(obj, rig, PIECE_NAMES)
     report = {"k9": "rig-face-head", "breed": args.name, "restMoveMm": round(rest_move, 6), "restCrossingsNearEyes": rest_hits,
               "blinkGapMm": round(gap, 3), "blinkCrossings": hits - rest_hits, "blinkClearMm": clear,
               "partialBlinkCrossings": half_hits, "eyeTurnHits": turn_hits, "eyeTurnDeg": fr.EYE_TURN_DEG,
-              "blinkDeg": [round(float(d), 2) for d in fr.BLINK_DEG], "lidMarginSpreadDeg": round(spread, 2),
+              "blinkDeg": [round(d, 2) for d in bones_deg], "closeKey": keyed, "lidMarginSpreadDeg": round(spread, 2),
               "eyeRadiusMm": round(geom["radius"], 2), "pivotAheadMm": round(float((geom["pivot"] - geom["centre"]) @ geom["gaze"]), 2)}
     report["pass"] = bool(report["blinkGapMm"] <= GATES["blinkGapMm"] and report["blinkCrossings"] <= GATES["blinkCrossings"]
                           and turn_hits <= GATES["eyeTurnHits"] and rest_move <= GATES["restMoveMm"])
@@ -306,9 +363,9 @@ def main():
             o.hide_render = o not in (obj,)
         axis, sign = gaze_axes(rig)
         tag = args.tag or args.name.lower().replace(" ", "-")
-        states = {"open": {}, "half": both(0.5), "closed": both(1.0),
-                  "out": {"eye.L": (axis, sign * fr.EYE_TURN_DEG)}, "in": {"eye.L": (axis, -sign * fr.EYE_TURN_DEG)}}
-        report["shots"] = [render_state(obj, rig, geom, k, v, args.shots, tag) for k, v in states.items()]
+        states = {"open": ({}, 0.0), "half": (both(0.5), 0.5), "closed": (both(1.0), 1.0),
+                  "out": ({"eye.L": (axis, sign * fr.EYE_TURN_DEG)}, 0.0), "in": ({"eye.L": (axis, -sign * fr.EYE_TURN_DEG)}, 0.0)}
+        report["shots"] = [render_state(obj, rig, geom, k, v[0], args.shots, tag, v[1]) for k, v in states.items()]
     obj.data.attributes.remove(obj.data.attributes["k9_piece"])
     fr.pose(rig, {})
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
