@@ -73,6 +73,8 @@ EYE_SKIN = 0.35
 SOCKET_DOME = 1.2                 # cut_eye: the socket's back cap domed this share of the ball's radius behind its wall
 EYE_ROOM = 2.0                    # cut_eye: mm past the socket wall's sphere the rest of the head is kept
 EYE_ROOM_EASE = 0.25              # cut_eye: gaze cosine over which the room eases from the full (behind) to the lid's (in front)
+CORNER_SETBACK = 1.5              # cut_eye: mm past the lids' swept outline the skin beside each corner is kept (face_cut.set_back)
+SETBACK_BEHIND = 0.9              # cut_eye: share of the margin's corner distance past which the set-back also holds behind the corner line
 EYE_ROOM_FRONT = 1.5              # cut_eye: mm past the outer lid's radius the skin in front of the ball is kept
 EYE_PROUD = -0.5                  # mm the ball's front stands behind the target's skin point (negative: in front of it; at
                                   # +1.0, the closed lid's bulge, the photo's proud eye read as a hole)
@@ -188,6 +190,12 @@ def cut_eye(cg, rim, frame, side):
         room = full + (front - full) * w * w * (3 - 2 * w)
         if r < room:
             cg.co[v] = frame[0] + d * room / r
+    # the first skin row beside each corner out of the wedge the lids sweep (face_cut.set_back; D-FACE-R3)
+    ids = sorted(head)
+    env = [cg.co[v] for r in (rings[0], rings[3], wall) for v in r]      # every ring the blink turns or stretches to the wall
+    moved = fc.set_back([cg.co[v] for v in ids], env, frame[0], frame[1], frame[2], fv.lid_pivot()[0], CORNER_SETBACK, SETBACK_BEHIND * np.sqrt((fv.EYE_R + fv.LID_RINGS[2][0]) ** 2 - fv.lid_pivot()[0] ** 2))
+    for v, p in zip(ids, moved):
+        cg.co[v] = p
     return rings
 
 

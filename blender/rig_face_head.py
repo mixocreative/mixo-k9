@@ -52,7 +52,7 @@ BONE_LEN = 25.0                      # mm, as base v2's fit_rig
 NEAR_EYE_MM = 45.0                   # a crossing counts when its triangle lies this near an eye's centre
 # Tuned on the Labrador (crossings at half blink, both dogs 0): a few rings of skin turning with the lid and the
 # rings eased to 0 at the corners. Without them the half-weight outer ring swept into the fixed R1 skin (700-800).
-SKIN_REACH_MM = 14.0      # skin this near the outer ring turns with it, eased out
+SKIN_REACH_MM = 0.0       # skin this near the outer ring turns with it, eased out (R3a needed 14; the R3c cut's set-back makes it 0)
 CORNER_EASE = 1.0         # a lid ring's (not the margin's) weight eases to 1 - this at the corners, smoothstep over the line's half length
 GATES = {"blinkGapMm": 0.1, "blinkCrossings": 0, "eyeTurnHits": 0, "restMoveMm": 1e-3}
 
@@ -237,10 +237,12 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--shots", default=None, help="folder for the close-up pngs (lid_sheet.py makes the sheet)")
     ap.add_argument("--tag", default=None)
+    ap.add_argument("--ease", type=float, default=None, help="CORNER_EASE for a trial")
     ap.add_argument("--reach", type=float, default=None, help="SKIN_REACH_MM for a trial")
     args = ap.parse_args(argv)
-    global SKIN_REACH_MM
-    SKIN_REACH_MM = args.reach or SKIN_REACH_MM
+    global SKIN_REACH_MM, CORNER_EASE
+    SKIN_REACH_MM = SKIN_REACH_MM if args.reach is None else args.reach
+    CORNER_EASE = CORNER_EASE if args.ease is None else args.ease
     obj, rig = bpy.data.objects[f"{args.name}_r2"], bpy.data.objects[f"{args.name}_rig"]
     geom = eye_geometry(obj, "L")
     place_bones(rig, geom)

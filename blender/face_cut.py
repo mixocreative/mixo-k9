@@ -193,6 +193,36 @@ def tongue_rings(stations, slots=8, power=2.6):
     return [np.column_stack([w * shape(np.sin(phi)), np.full(slots, y), z + t * shape(np.cos(phi))]) for y, z, w, t in stations]
 
 
+def set_back(points, outer, centre, gaze, axis, ahead, gap, behind_from=None):
+    """`points` moved out of the wedge the lids sweep when they blink, so no fixed skin face spans the opening at a
+    corner. The lids turn about the corner line (through centre + gaze * ahead, direction `axis`); each lid's
+    outermost ring `outer` (points) sweeps, in front of the line, every place nearer the line than its own
+    outline: radius r(|u|) at distance u along the line (interpolated, 0 past the corner). A point in front of the
+    line (on the gaze's side) closer than r(|u|) + gap is pushed straight out from the line to that radius.
+    Why: R2's first skin row beside each corner lay 1-3 mm inside that wedge; the margin swept through it (R3a: 133
+    / 396 corner crossings at a full blink, a 3 mm clearance did not clear them). Returns the new points."""
+    pivot = np.asarray(centre, float) + np.asarray(gaze, float) * ahead
+    axis = np.asarray(axis, float) / np.linalg.norm(axis)
+    rel = lambda p: np.asarray(p, float) - pivot
+    u = lambda p: rel(p) @ axis
+    perp = lambda p: rel(p) - np.outer(u(p), axis)
+    ou = np.abs(u(outer))
+    orad = np.linalg.norm(perp(outer), axis=1)
+    order = np.argsort(ou)
+    xs, ys = ou[order], np.maximum.accumulate(orad[order][::-1])[::-1]     # the outline's radius, falling to the corner
+    out = np.array(points, float)
+    q = perp(out)
+    r = np.linalg.norm(q, axis=1)
+    want = np.interp(np.abs(u(out)), xs, ys, right=0.0) + gap
+    front = q @ np.asarray(gaze, float) > 0
+    if behind_from is not None:           # also behind the line, but only beside the corners (|u| past this)
+        front |= np.abs(u(out)) > behind_from
+    # only beside this eye: the line runs on past it, and the other eye's lids lie near its extension
+    move = front & (r < want) & (r > 1e-9) & (np.abs(u(out)) < xs[-1] + 2 * gap)
+    out[move] += q[move] / r[move, None] * (want[move] - r[move])[:, None]
+    return out
+
+
 def selftest():
     # a 6 x 4 grid of quads in x-z: the loop along its middle row, cut, gives two lips over one hole
     nx, nz = 6, 4
@@ -226,6 +256,11 @@ def selftest():
     assert np.allclose(rings[0][:, 2], (2, 2, -3.5, -3.5)) and (np.abs(rings[0][:, 0]) < 5).all() and (rings[0][:, 1] > -10).all()
     t = tongue_rings([(0.0, 0.0, 4.0, 2.0)])[0]
     assert t.shape == (8, 3) and np.isclose(np.abs(t[:, 0]).max(), 4.0) and np.isclose(np.abs(t[:, 2]).max(), 2.0)
+    # a lid outline 6 mm out at the middle, 0 at the corner (u 10): a point in front, 2 mm from the line at u 8, is
+    # pushed to the outline there + gap; one behind the line and one outside the outline stay
+    ring = np.array([(0, 0, 6.0), (5, 0, 4.0), (10, 0, 0.0), (-5, 0, 4.0), (-10, 0, 0.0)])
+    got = set_back([(8, 0, 2.0), (8, 0, -2.0), (8, 0, 9.0)], ring, (0, 0, 0), (0, 0, 1.0), (1, 0, 0), 0.0, 1.0)
+    assert np.allclose(got[0], (8, 0, 1.6 + 1.0)) and np.allclose(got[1], (8, 0, -2.0)) and np.allclose(got[2], (8, 0, 9.0)), got
     print("face_cut selftest ok")
 
 
