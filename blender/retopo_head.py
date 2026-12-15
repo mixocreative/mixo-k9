@@ -64,8 +64,8 @@ import socket_ear as so  # noqa: E402  (pure numpy: the head's ear socket and th
 # (D-EAR-3/4, build_ear); "drop" hanging, found on the target from the side (D-EAR-5, retopo_drop_ear); "socket"
 # (D-HEAD-EARS): NO ear is built, the head carries the base's ear sockets and wears the catalogue ear (socket_ear.py).
 # A breed not listed is refused: the ear builders need different things from the target and the photos.
-EAR_TYPE = {"french-bulldog": "bat", "labrador": "drop", "beagle": "socket", "boxer": "drop",
-            "border-collie": "bat"}   # D-HEAD-BREEDS: the boxer's folded-forward flaps read as drop; the collie's semi-erect, tipped ears as the nearest bat
+EAR_TYPE = {"french-bulldog": "bat", "labrador": "drop", "beagle": "socket", "boxer": "socket",
+            "border-collie": "socket"}   # D-HEAD-BREEDS: boxer, collie wear a catalogue ear on the base socket (D-HEAD-EARS)
 HEAD_PIECES = (2, 4, 5, 6, 7)      # k9_piece of make_dog_v2's body: head, face, eyeballs, tongue, ear parts
 NECK_N = 24                        # the v2 tube's ring count (cage_v2.N): the hole's rim must match it
 HOLE = 6                           # the neck hole: HOLE x HOLE quads, rim 4 * HOLE = NECK_N
@@ -497,7 +497,7 @@ def photo_ear_root(breed_id, skin_points, eye):
     landmarks fix a 2-D similarity to the target's nose (its front-most point on the middle) and eye
     (socket_ear.photo_similarity); the ear's root-front, root-back and tip landmarks go through it.
     Returns {"at": (y, z) of the root's front-top corner, "back": (y, z), "tip": (y, z), "length": mm from the root's
-    top to the tip (down z), "scaleMmPx", "turnDeg"}. Raises without the side photo's landmarks."""
+    top to the tip: the drop (down z) for a hanging ear; for one that stands or sticks out (tip no further down than across) the straight root-to-tip distance, "scaleMmPx", "turnDeg"}. Raises without the side photo's landmarks."""
     view = pf.load_views(breed_id).get("side")
     names = ("nose", "eye.L", "ear_root_front.L", "ear_root_back.L", "ear_tip.L")
     if view is None or not all(n in view["marks"] for n in names):
@@ -506,7 +506,7 @@ def photo_ear_root(breed_id, skin_points, eye):
     nose = mid[np.argmin(mid[:, 1])]
     to_model, scale, turn = so.photo_similarity(view["marks"]["nose"], view["marks"]["eye.L"], nose[[1, 2]], eye[[1, 2]])
     front, back, tip = (to_model(view["marks"][n]) for n in names[2:])
-    return {"at": (float(front[0]), float(front[1])), "back": back.tolist(), "tip": tip.tolist(), "length": float(front[1] - tip[1]),
+    return {"at": (float(front[0]), float(front[1])), "back": back.tolist(), "tip": tip.tolist(), "length": float(front[1] - tip[1]) if front[1] - tip[1] > abs(front[0] - tip[0]) else float(np.hypot(*(front - tip))),
             "scaleMmPx": round(scale, 4), "turnDeg": round(turn, 2)}
 
 

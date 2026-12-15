@@ -73,7 +73,9 @@ def seat_ear(part_id, ring, skin, length_mm, hug=None, fit=None):
     the scale used). The caller resolves the slots to its ring's ids."""
     ring = np.asarray(ring, float)
     own = pv.build_part(part_id, BASE_RING)                          # the catalogue's own length, base ring to tip
-    scale = length_mm / float(BASE_RING[:, 2].max() - own["verts"][:, 2].min())
+    top = float(BASE_RING[:, 2].max())
+    # reach from the ring's top, either way: a hanging ear's tip is below it, an upright ear's above (a signed length gave the erect ear scale < 0)
+    scale = length_mm / float(np.abs(own["verts"][:, 2] - top).max())
     c = ring.mean(axis=0)
     shrunk = lambda p: c + (np.asarray(p, float) - c) / scale
     part = pv.build_part(part_id, shrunk(ring), skin=None if skin is None else (shrunk(skin[0]), skin[1]), hug=hug, fit=fit)
@@ -97,7 +99,7 @@ def selftest():
     f, s, t = photo_similarity((0, 0), (100, 0), (10, 5), (60, 5))
     assert abs(s - 0.5) < 1e-9 and abs(t) < 1e-9 and np.allclose(f((0, 100)), (10, -45))
     # seat_ear at the base's own size on the base's own ring is parts_v2's part, unscaled
-    v, q, sc = seat_ear("ear-drop", ring, None, float(ring[:, 2].max() - pv.build_part("ear-drop", ring)["verts"][:, 2].min()))
+    v, q, sc = seat_ear("ear-drop", ring, None, float(np.abs(pv.build_part("ear-drop", ring)["verts"][:, 2] - ring[:, 2].max()).max()))
     assert abs(sc - 1) < 1e-9 and len(q) == 56
     # mirrored: slot ids kept, turn reversed
     mv, mq = mirror_ear(v, q)
