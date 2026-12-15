@@ -9,6 +9,8 @@ is the selftest.
   pair_rim      turns a hole's rim to pair slot by slot with the body's neck ring (welded by index, no seam).
   ear_grid      an ear piece's quads: rows of a flat tube (front then back), both ends closed by a strip.
   bat_ear_grid  a bat ear's grid from the front photo's outline: slanted root line, arched top (photo shares).
+  drop_ear_mask a drop ear in a side depth map: where the skin stands off the skull filled in under it.
+  drop_ear_frame a drop ear's root line and tip in that map (its grid is bat_ear_grid's, hanging down).
   turn_2d, fit_scale_shift   lay the photo's outline into the front view (its lean kept, sized on the target).
   fill_grid, smooth_grid     a grid's missing cells filled from neighbours; noise evened out.
   fit_grid      a grid's values as one low-degree polynomial surface (the ear's bowl and thickness, unnoised).
@@ -16,6 +18,9 @@ is the selftest.
   sheet_normals the through-direction of a grid taken as one sheet (where an ear's back is laid).
   near_weight   1 near, 0 far, smooth between: where the head takes its fit on the skull under the ears.
   ear_least, ear_shell       the print rule's thickness per ear point; front and back grids in ear_grid order.
+  mirror_similarity  scale, pitch and move (no roll, no yaw, no sideways move) laying a head on another:
+                the mv head onto the fitted body's head (mv_head_target.py); the mirror plane stays x = 0.
+  neck_ease     moves that carry a head's neck out (or in) to the body's ring it is welded to, fading forward.
   symmetrize    every vertex the mean of itself and its mirror's reflection; the midline at x = 0.
   open_edges    edges not used by exactly two quads (0 = watertight); inverted_edges (0 = one winding).
 Traps:
@@ -210,6 +215,84 @@ def bat_ear_grid(rows, cols, heights, centres, halves, root_in, root_out, top, a
     return np.stack([lo + (u + 1) / 2 * (hi - lo), s], -1), np.broadcast_to(t, s.shape).copy()
 
 
+def grow_mask(mask, steps):
+    """`mask` (rows, cols) grown by `steps` cells (4-neighbour dilation)."""
+    m = np.asarray(mask, bool).copy()
+    for _ in range(steps):
+        p = np.pad(m, 1)
+        m = m | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    return m
+
+
+def component(mask, seed):
+    """The cells of `mask` 4-connected to any `seed` cell (flood fill)."""
+    mask, out = np.asarray(mask, bool), np.zeros(np.shape(mask), bool)
+    todo = [tuple(c) for c in np.argwhere(mask & seed)]
+    for c in todo:
+        out[c] = True
+    while todo:
+        r, k = todo.pop()
+        for rr, kk in ((r + 1, k), (r - 1, k), (r, k + 1), (r, k - 1)):
+            if 0 <= rr < mask.shape[0] and 0 <= kk < mask.shape[1] and mask[rr, kk] and not out[rr, kk]:
+                out[rr, kk] = True
+                todo.append((rr, kk))
+    return out
+
+
+def drop_ear_mask(outer, under, valid, free, grow=25, rise=3.0, rounds=6):
+    """A drop ear in a side depth map (rows z, cols y, values: how far out the skin is): (mask, skull).
+    `outer` the first skin a ray from the side meets; `under` the skin it meets past the ear where the flap hangs
+    free (`free` cells: ray in, out, in again); `valid` the head's cells. The skull under the ear is unknown where
+    the ear is fused to the cheek (Hunyuan fills it): it is a membrane (fill_grid) over the cells round the ear,
+    the free cells' cheek held. The ear is the cells standing `rise` mm off that skull, 4-connected to the free
+    flap (the largest such piece); rounds of membrane and mask, starting from the free flap grown by `grow` cells.
+    Trap: started from the free flap alone, the fused top half of the ear was held as skull, the membrane rose
+    to meet it, and the ear came out a third short; started wide, each round only gives back skull."""
+    outer, valid, free = np.asarray(outer, float), np.asarray(valid, bool), np.asarray(free, bool) & valid
+    known = np.where(free, under, outer)
+    mask = grow_mask(free, grow) & valid
+    skull = outer
+    for _ in range(rounds):
+        hold = (valid & ~mask) | free
+        skull = fill_grid(np.where(hold, known, 0.0), hold, rounds=3000)
+        mask = largest(component(valid & (outer - skull > rise), free))
+    return mask, np.where(valid, skull, 0.0)
+
+
+def largest(mask):
+    """The largest 4-connected piece of `mask`. Why: the lips hang free too (Labrador flews: in, out, in again),
+    and the ear's tip was read at the flews' corner."""
+    out, left = np.zeros(np.shape(mask), bool), np.asarray(mask, bool).copy()
+    while left.any():
+        piece = component(left, np.arange(left.size).reshape(left.shape) == np.flatnonzero(left)[0])
+        if piece.sum() > out.sum():
+            out = piece
+        left &= ~piece
+    return out
+
+
+def drop_ear_frame(mask, root_share=0.08):
+    """A hanging ear's (tip, root_front, root_back) as (col, row) cells of its side mask (rows up): the tip the
+    mean of the mask's cells (within 2) farthest from the middle of its top tenth; the root line square to that axis `root_share` of
+    the axis's length below the mask's top, its ends the mask's ends there (front = smaller col: the nose is
+    toward the smaller col). Why a chord below the top and not the top itself: the cap above it is the fold over
+    the root, which lies on the skull; the ear piece's root is sunk into the head there."""
+    rows, cols = np.nonzero(mask)
+    q = np.stack([cols, rows], 1).astype(float) + 0.5
+    top = q[rows >= rows.max() - 0.1 * np.ptp(rows)].mean(0)
+    far = np.linalg.norm(q - top, axis=1)
+    tip = q[far > far.max() - 2.0].mean(0)                 # a round tip has no one farthest cell
+    axis = (tip - top) / np.linalg.norm(tip - top)
+    along = (q - tip) @ -axis
+    level = along.max() - root_share * np.ptp(along)
+    band = q[np.abs(along - level) < 1.0]
+    across = np.array([-axis[1], axis[0]])
+    w = band @ across
+    ends = band[[np.argmin(w), np.argmax(w)]]
+    front, back = sorted(ends, key=lambda p: p[0])
+    return tip, front, back
+
+
 def turn_2d(points, angle):
     """(..., 2) points turned by `angle` (radians, counter-clockwise)."""
     c, s = np.cos(angle), np.sin(angle)
@@ -318,6 +401,43 @@ def ear_shell(front, back):
     return np.concatenate([front, back[:, ::-1]], 1).reshape(-1, 3)
 
 
+def mirror_similarity(src, dst):
+    """(scale, turn (3, 3), move (3,)) with dst ~ scale * turn @ src + move in least squares, the turn a pitch
+    about X only and the move in Y, Z only: both heads stay mirrored about x = 0 (a free Umeyama on sampled
+    pairs rolls or yaws a little, and symmetrize then pinches the head). Pairs are given; the caller pairs
+    both ways (nearest from src and from dst), since one-way nearest pairs shrink a free scale."""
+    src, dst = np.asarray(src, float), np.asarray(dst, float)
+    a, b = src[:, 1:] - src[:, 1:].mean(0), dst[:, 1:] - dst[:, 1:].mean(0)
+    angle = np.arctan2((a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum(), (a * b).sum())
+    c, s_ = np.cos(angle), np.sin(angle)
+    r2 = np.array([[c, -s_], [s_, c]])
+    turned = a @ r2.T
+    scale = ((turned * b).sum() + src[:, 0] @ dst[:, 0]) / ((a * a).sum() + src[:, 0] @ src[:, 0])
+    turn = np.eye(3)
+    turn[1:, 1:] = r2
+    move = np.zeros(3)
+    move[1:] = dst[:, 1:].mean(0) - scale * r2 @ src[:, 1:].mean(0)
+    return float(scale), turn, move
+
+
+def neck_ease(points, ring, gap, c, n, reach, k=4):
+    """(len(points), 3) moves for head points near a neck ring: each ring point's `gap` (ring point minus the
+    head's own surface there) spread to the points round the neck at its angle (inverse-square mean over the k
+    nearest ring points, compared across the neck: the along-neck part dropped), times a weight 1 at the ring's
+    plane (centre c, unit normal n toward the head), 0 at `reach` ahead and beyond (smoothstep). Behind the
+    plane: no move. Why: when the head and the body come from two runs the head's neck is narrower than the
+    body's ring, and welded as is the seam stood round the throat as a collar; a membrane over the zone instead
+    flattened the back of the skull."""
+    p, ring, gap, c, n = (np.asarray(a, float) for a in (points, ring, gap, c, n))
+    flat = lambda q: q - np.outer((q - c) @ n, n)
+    d = np.linalg.norm(flat(p)[:, None] - flat(ring)[None], axis=2)
+    near = np.argsort(d, axis=1)[:, :k]
+    w = 1.0 / np.maximum(np.take_along_axis(d, near, 1), 1e-9) ** 2
+    spread = (w[:, :, None] * gap[near]).sum(1) / w.sum(1)[:, None]
+    ahead = (p - c) @ n
+    return spread * (near_weight(ahead, 0.0, reach) * (ahead >= 0))[:, None]
+
+
 def symmetrize(points, mirror):
     """Each point the mean of itself and its mirror's reflection: exact X symmetry, midline at x = 0."""
     return 0.5 * (points + points[mirror] * (-1, 1, 1))
@@ -398,6 +518,29 @@ def selftest():
     assert len(g) == 4 * 8 + 2 * 3 and open_edges(g) == 0 and inverted_edges(g) == 0
     s = symmetrize(p * (1.01, 1, 1) + (0.001, 0, 0), m)
     assert np.allclose(s[m] * (-1, 1, 1), s)
+    # a drop ear: a blob standing 10 mm off a flat skull, its lower half hanging free over the cheek
+    zz, yy = np.mgrid[0:60, 0:50]
+    blob = ((yy - 25) / 12.0) ** 2 + ((zz - 30) / 20.0) ** 2 < 1
+    outer = 50.0 + 10.0 * blob
+    free = blob & (zz < 30)
+    mask, skull = drop_ear_mask(outer, np.full(outer.shape, 50.0), np.ones(outer.shape, bool), free, grow=25)
+    assert (mask == blob).mean() > 0.98 and np.abs(skull[~blob] - 50).max() < 1e-6
+    lips = outer.copy()
+    lips[50:55, 2:8] += 10                                          # a second, smaller free flap (the flews)
+    m2, _ = drop_ear_mask(lips, np.full(outer.shape, 50.0), np.ones(outer.shape, bool), free | (lips > 55) & (zz > 49), grow=25)
+    assert not m2[50:55, 2:8].any() and m2.sum() > 0.9 * blob.sum()
+    tip, front, back = drop_ear_frame(blob[::-1])                   # rows up: the blob's bottom is the tip
+    assert front[0] < back[0] and tip[1] < min(front[1], back[1]) and abs(tip[0] - 25.5) < 3
+    ring = np.array([[np.cos(a), np.sin(a), 0.0] for a in np.linspace(0, 2 * np.pi, 12, endpoint=False)]) * 10
+    tube = ring * 0.8 + (0, 0, 3)                                     # a narrower neck 3 ahead of the ring
+    mv = neck_ease(np.vstack([tube, tube + (0, 0, 20), tube - (0, 0, 6)]), ring, ring * 0.2, (0, 0, 0), (0, 0, 1), 10, k=1)
+    assert np.allclose(mv[:12], ring * 0.2 * near_weight(3, 0, 10)) and np.allclose(mv[12:], 0)
+    rng = np.random.default_rng(1)
+    head = rng.normal(size=(200, 3)) * (30, 50, 40)
+    head = np.vstack([head, head * (-1, 1, 1)])                    # a mirrored cloud
+    pitch = np.array([[1, 0, 0], [0, np.cos(0.2), -np.sin(0.2)], [0, np.sin(0.2), np.cos(0.2)]])
+    sc, tn, mv = mirror_similarity(head, 1.08 * head @ pitch.T + (0, -12, 30))
+    assert abs(sc - 1.08) < 1e-9 and np.allclose(tn, pitch) and np.allclose(mv, (0, -12, 30))
     print("retopo_v2 selftest ok")
 
 
