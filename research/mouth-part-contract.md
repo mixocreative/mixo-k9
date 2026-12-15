@@ -4,7 +4,15 @@ Owner, 2026-12-15: "model all dogs mouth closed and human do the mouth. But make
 and knows how to rig." DECISIONS D-MOUTH-1. Each dog's head is scripted with its mouth CLOSED (R1 + R2 eyes only);
 one mouth is modelled by a person and then fitted, coloured and rigged on every dog by script.
 
-## What the person delivers (one file, the French Bulldog first)
+## The short path (owner, 2026-12-15: "If I only model the mouth opening like cut the mouth where it open borders can u do the rest")
+
+The person only cuts the opening. Open the closed head the scripts give, turn on X-mirror, select the faces inside
+where the lips part (corner to corner), and delete them. That hole's border is the lip line, one closed loop of
+edges. Change nothing else. The scripts then build everything below from that loop: two inward lip loops (the roll),
+the closed cavity and the tongue (`face_cut.py` rings), the groups, the jaw rig and the colour. The full delivery
+below is only needed if the scripted inside does not satisfy.
+
+## What the person delivers in full (one file, the French Bulldog first)
 
 - A `.blend` with the French Bulldog head from `.tmp/dogbuild/r2/french-bulldog_r2e.blend` (eyes cut, mouth closed),
   edited in place: the muzzle opened along the lip line, the mouth modelled inside it. mm, +Y up, facing +Z
