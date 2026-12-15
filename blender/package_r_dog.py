@@ -42,6 +42,7 @@ EXACT_MM = 0.05            # a dog vertex this close to an old body vertex IS th
 KEY_NEIGHBOURS = 4         # nearest old vertices a moved head vertex averages the key's move over
 REGION_REACH_MM = 6.0      # a head vertex takes an old region tag only from an old vertex this near
 TO_HEAD = ("jaw", "snout", "ear.", "eye.", "eyelid.", "tongue.")   # old bones a retopo head vertex hands to `head`
+TAIL_PAD_MM = 25.0         # shell_crossings: the tail's allowed part-against-body overlap reaches this far past its socket patch
 COAT, DARK = "#d2b27c", "#17120f"   # make_placeholder_labrador's colours, like every shipped breed
 
 
@@ -85,7 +86,64 @@ def mirror_map(points):
     return np.array([tree.find((-p[0], p[1], p[2]))[1] for p in points])
 
 
-def transfer_keys(dog, old, near_k, exact_idx, eyeballs, keep_expr):
+def ear_vertices(dog):
+    """Vertex ids of the own ear shells (faces of k9_r1_piece 2 and 3)."""
+    piece = dog.data.attributes["k9_r1_piece"].data
+    return sorted({v for poly in dog.data.polygons if piece[poly.index].value in (2, 3) for v in poly.vertices})
+
+
+def old_head_vertices(old):
+    """Vertex ids of the old body's head and face pieces (k9_piece 2 and 4)."""
+    piece = old.data.attributes["k9_piece"].data
+    return sorted({v for poly in old.data.polygons if piece[poly.index].value in (2, 4) for v in poly.vertices})
+
+
+def head_field(dog, old, basis, move, delta, exact_idx, eyeballs, ears, old_head, seam_only=False):
+    """Re-derive the retopo head's part of one key (D-PKG-R round 3). Nearest-vertex moves from a head of another
+    topology fold the new head where the key is large (head-size.min, skull-width.min: 6-30 crossings on the Labrador's
+    skull behind the eyes). So the head takes ONE affine map fitted to the old head's moves (what these keys do to a
+    head: scale, widen, lengthen) plus a residual that is the exact body vertices' mismatch at the neck seam, relaxed
+    into the head over the cage's edges (harmonic, 300 sweeps; `seam_only` keeps only that residual). Own ears and eyeballs follow the affine alone (rigid
+    for a ball). Changes `delta` in place."""
+    ids = np.array(old_head)
+    A = np.linalg.lstsq(np.hstack([old_basis_of(old)[ids], np.ones((len(ids), 1))]), move[ids], rcond=None)[0]
+    affine = lambda p: np.hstack([p, np.ones((len(p), 1))]) @ A
+    skip = set(ears) | {i for ball in eyeballs for i in ball}
+    head = np.array([i for i in range(len(basis)) if exact_idx[i] < 0 and i not in skip])
+    resid = np.zeros_like(basis)
+    fixed = np.array([exact_idx[i] >= 0 for i in range(len(basis))])
+    resid[fixed] = delta[fixed] - affine(basis[fixed])
+    nbrs = [[] for _ in basis]
+    for e in dog.data.edges:
+        a, b = e.vertices
+        nbrs[a].append(b)
+        nbrs[b].append(a)
+    is_head = np.zeros(len(basis), bool)
+    is_head[head] = True
+    resid[is_head] = 0.0
+    for _ in range(300):
+        new = resid.copy()
+        for i in head:
+            near = [j for j in nbrs[i] if is_head[j] or fixed[j]]
+            if near:
+                new[i] = resid[near].mean(0)
+        resid = new
+    delta[head] = affine(basis[head]) + resid[head]
+    delta[list(ears)] = affine(basis[list(ears)])
+    for ball in eyeballs:
+        delta[ball] = affine(basis[ball].mean(0, keepdims=True))[0]
+    if seam_only:   # last resort: the head keeps its own shape, only the neck seam follows the body
+        delta[head] = resid[head]
+        delta[list(ears)] = 0.0
+        for ball in eyeballs:
+            delta[ball] = 0.0
+
+
+def old_basis_of(old):
+    return np.array([d.co for d in old.data.shape_keys.key_blocks[0].data])
+
+
+def transfer_keys(dog, old, near_k, exact_idx, eyeballs, keep_expr, base=None):
     """The old body's fit keys onto the dog; returns the names written. Each move is averaged with its mirror's
     (x flipped): the nearest-vertex lookup is not symmetric on the midline, and the panel's check refuses a key that is."""
     if not dog.data.shape_keys:
@@ -93,29 +151,43 @@ def transfer_keys(dog, old, near_k, exact_idx, eyeballs, keep_expr):
     basis = np.array([v.co for v in dog.data.vertices])
     old_keys = old.data.shape_keys.key_blocks
     old_basis = np.array([d.co for d in old_keys[0].data])
-    written = []
+    written, how_used = [], {}
     mirror = mirror_map(basis)
+    ears, old_head = ear_vertices(dog), old_head_vertices(old)
     flip = np.array([-1.0, 1.0, 1.0])
     for key in old_keys[1:]:
         if not (key.name.startswith("fit.") or (keep_expr and key.name.startswith("expr."))):
             continue
         move = np.array([d.co for d in key.data]) - old_basis
-        delta = np.zeros_like(basis)
+        near = np.zeros_like(basis)
         for i in range(len(basis)):
             if exact_idx[i] >= 0:
-                delta[i] = move[exact_idx[i]]
+                near[i] = move[exact_idx[i]]
             else:
                 ids, dist = near_k[i]
                 w = 1.0 / np.maximum(dist, 1e-3)
-                delta[i] = (move[ids] * w[:, None]).sum(0) / w.sum()
-        for ball in eyeballs:                      # a ball turns in its socket, it does not stretch
-            delta[ball] = delta[ball].mean(0)
-        delta = (delta + delta[mirror] * flip) / 2
+                near[i] = (move[ids] * w[:, None]).sum(0) / w.sum()
         new = dog.shape_key_add(name=key.name, from_mix=False)
         new.slider_min, new.slider_max = key.slider_min, key.slider_max
-        new.data.foreach_set("co", (basis + delta).ravel())
+        # Candidates in order of faithfulness; the first with no new crossings at the key's end wins (the gate).
+        used = None
+        for how in ("nearest", "field", "seam"):
+            delta = near.copy()
+            if how != "nearest":
+                head_field(dog, old, basis, move, delta, exact_idx, eyeballs, ears, old_head, seam_only=(how == "seam"))
+            else:
+                for ball in eyeballs:              # a ball turns in its socket, it does not stretch
+                    delta[ball] = delta[ball].mean(0)
+            delta = (delta + delta[mirror] * flip) / 2
+            new.data.foreach_set("co", (basis + delta).ravel())
+            if base is None or crossings_at(dog, key.name, base) == 0:
+                used = how
+                break
+        else:
+            used = "seam(still crossing)"
+        how_used[key.name] = used
         written.append(key.name)
-    return written
+    return written, how_used
 
 
 def copy_region(dog, old, name, tree, exact_idx):
@@ -182,6 +254,82 @@ def weight_ears(dog, rig):
     return counts
 
 
+def shell_crossings(mesh, dog=None):
+    """Pairs of evaluated triangles that cut each other and share no vertex, WITHIN one connected shell (the body+head,
+    each ear, each eyeball): a shell against another shell is the allowed overlap (D-EAR-1, D-FACE-1). Returns the set of
+    (i, j) vertex-sorted pairs so two states of the dog can be compared pair for pair (Multires keeps vertex order).
+    With `dog`, a pair inside the tail socket's zone is left out: the tail part sinks into the rump (D-PARTS-3, the
+    allowed part-against-body overlap; the rest Labrador has 136 such pairs) and make_dog's own gate leaves it out too."""
+    from mathutils.bvhtree import BVHTree
+    mesh.calc_loop_triangles()
+    tris = np.array([t.vertices[:] for t in mesh.loop_triangles])
+    parent = list(range(len(mesh.vertices)))
+
+    def root(v):
+        while parent[v] != v:
+            parent[v] = parent[parent[v]]
+            v = parent[v]
+        return v
+    for a, b, c in tris:
+        parent[root(b)] = root(a)
+        parent[root(c)] = root(a)
+    shell = np.array([root(v) for v in range(len(parent))])
+    pts = [tuple(v.co) for v in mesh.vertices]
+    tree = BVHTree.FromPolygons(pts, tris.tolist())
+    sets = [set(t) for t in tris.tolist()]
+    tail = np.zeros(len(pts), bool)
+    if dog is not None:   # the zone of the tail socket patch, padded: shape keys move the rump a little
+        group = dog.vertex_groups.get("region.tail-own")
+        patch = np.array([v.co for v in dog.data.vertices if any(g.group == group.index for g in v.groups)])
+        lo, hi = patch.min(0) - TAIL_PAD_MM, patch.max(0) + TAIL_PAD_MM
+        tail = np.array([bool(((np.array(p) > lo) & (np.array(p) < hi)).all()) for p in pts])
+    return {(tuple(sorted(tris[i])), tuple(sorted(tris[j]))) for i, j in tree.overlap(tree)
+            if i < j and not sets[i] & sets[j] and shell[tris[i][0]] == shell[tris[j][0]]
+            and not (tail[tris[i]].any() or tail[tris[j]].any())}
+
+
+def evaluated_rest(dog, values):
+    """The dog's evaluated mesh (Multires, armature off) with each shape key at values[name] (others 0)."""
+    keys = dog.data.shape_keys.key_blocks
+    for k in keys[1:]:
+        k.value = values.get(k.name, 0.0)
+    for m in dog.modifiers:
+        if m.type == "ARMATURE":
+            m.show_viewport = False
+    dg = bpy.context.evaluated_depsgraph_get()
+    return bpy.data.meshes.new_from_object(dog.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+
+
+def crossings_at(dog, name, base):
+    """New crossing pairs (against `base`, the rest dog's) with only key `name` at 1."""
+    m = evaluated_rest(dog, {name: 1.0})
+    n = len(shell_crossings(m, dog) - base)
+    bpy.data.meshes.remove(m)
+    return n
+
+
+def key_report(dog, names):
+    """Per key at its end (value 1), and all `.min` / all `.max` together: crossing pairs that the rest dog does not
+    have. Returns {label: new pair count}; frees what it makes. The rest dog's own pairs (the fitted body's tail root)
+    are the baseline, reported as 'rest'."""
+    base_mesh = evaluated_rest(dog, {})
+    base = shell_crossings(base_mesh, dog)
+    bpy.data.meshes.remove(base_mesh)
+    out = {"rest": len(base)}
+    runs = [(n, {n: 1.0}) for n in names]
+    runs += [("ALL.min", {n: 1.0 for n in names if n.endswith(".min")}), ("ALL.max", {n: 1.0 for n in names if n.endswith(".max")})]
+    for label, values in runs:
+        m = evaluated_rest(dog, values)
+        new = shell_crossings(m, dog) - base
+        out[label] = len(new)
+        if new:   # where: the new pairs' centres along the dog (y; the head is toward -y) and across it
+            c = np.array([np.mean([m.vertices[v].co for v in a + b], axis=0) for a, b in new])
+            out[label] = [len(new), [round(float(x)) for x in c.min(0)], [round(float(x)) for x in c.max(0)]]
+        bpy.data.meshes.remove(m)
+    evaluated_rest(dog, {})
+    return out
+
+
 def ramp(v, a, b):
     """0 at a, 1 at b, smooth between (cage_v2.ramp); a may be the larger."""
     t = np.clip((np.asarray(v, float) - a) / (b - a), 0, 1)
@@ -240,6 +388,7 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("breed")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--check-keys", action="store_true", help="count new self-crossings at every key end (slow)")
     ap.add_argument("--keep-expr", action="store_true")
     args = ap.parse_args(argv)
     name = args.breed
@@ -263,12 +412,19 @@ def main(argv):
     for side in "LR":
         group = dog.vertex_groups[f"eyeball.{side}"]
         eyeballs.append([v.index for v in dog.data.vertices if any(g.group == group.index for g in v.groups)])
-    keys = transfer_keys(dog, old, near_k, exact_idx, eyeballs, args.keep_expr)
+    # the gate needs the dog's regions (the tail zone) and the rest crossings: regions first, keys after
+    regions = {"region.tail-own": copy_region(dog, old, "region.tail-own", tree, exact_idx)}
+    if not dog.data.shape_keys:
+        dog.shape_key_add(name="Basis")
+    rest = evaluated_rest(dog, {})
+    base = shell_crossings(rest, dog)
+    bpy.data.meshes.remove(rest)
+    keys, how_used = transfer_keys(dog, old, near_k, exact_idx, eyeballs, args.keep_expr, base)
     ears = weight_ears(dog, rig)
-    regions = {"region.tail-own": copy_region(dog, old, "region.tail-own", tree, exact_idx),
-               "region.mark.blaze": add_blaze(dog, eyeballs, exact_idx),
-               "region.ear-own": ears}
+    regions.update({"region.mark.blaze": add_blaze(dog, eyeballs, exact_idx),
+               "region.ear-own": ears})
     add_coat(dog)
+    crossing_report = key_report(dog, keys) if args.check_keys else None
 
     # the dog is what the panel exports: one collection, `<Breed>_body` and `<Breed>_rig`
     for gone in (old, bpy.data.objects.get(f"{name}_r1")):
@@ -278,7 +434,7 @@ def main(argv):
     coll = bpy.data.collections[name]
     report = k9.export_dogs([coll], args.out)
     out = {"k9": "package-r-dog", "breed": name, "exactBodyVertices": sum(exact), "dogVertices": len(exact), "keys": len(keys),
-           "regions": regions, "ok": report["ok"],
+           "regions": regions, "ok": report["ok"], "keyCrossings": crossing_report, "keyHead": {k: v for k, v in how_used.items() if v != "nearest"},
            "problems": [(p["level"], p["code"], p["text"][:200]) for d in report["dogs"] for p in d["problems"]],
            "files": [d["file"] for d in report["dogs"]]}
     print("PKGR", json.dumps(out))
