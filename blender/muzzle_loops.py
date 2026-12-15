@@ -249,14 +249,14 @@ def watertight_report(faces):
 # The nose pad read off each breed's head-front photo (photo px, 4x zoom by eye, 2026-12-15): offsets from the nose
 # landmark (right half, top to bottom: the pad's outline where it meets the muzzle's coat), the nostril's centre and half
 # size. The French Bulldog's pad is grey on a grey muzzle: its outline is the ridged dome, not the nose roll above it.
-PAD = {
-    "labrador": {"outline": [(0, -62), (33, -58), (63, -47), (87, -30), (98, -7), (95, 23), (83, 47), (63, 70), (40, 85), (17, 93), (0, 98)],
-                 "nostril": (50, 25, 22, 14),
+PAD = {   # python reference/measure_pad.py: thresholded on the head-front photo (D-MUZZLE-2), px offsets from the nose landmark
+    "labrador": {"outline": [(0, -20), (96, -10), (98, 0), (97, 11), (96, 21), (94, 32), (93, 42), (89, 52), (79, 63), (69, 73), (0, 84)],
+                 "nostril": (44, 27, 25, 22),
                  # the target's flews edge (overhang_edge) is the muzzle's underside, 27 mm under the mouth line the photo shows
                  # (the lower jaw is tucked 56 mm back): the lip line is the photo's, 177 px under the nose landmark
                  "mouth": 177},
-    "french-bulldog": {"outline": [(0, -17), (23, -16), (40, -7), (48, 8), (45, 24), (33, 36), (17, 43), (0, 44)],
-                       "nostril": (17, 16, 9, 6)},
+    "french-bulldog": {"outline": [(0, -3), (41, 1), (42, 5), (42, 10), (41, 14), (41, 19), (40, 23), (38, 28), (34, 33), (30, 37), (0, 42)],
+                       "nostril": (19, 17, 12, 15)},
 }
 
 
@@ -451,18 +451,75 @@ def build_nose(cg, skin, allowed, feat):
         j = (k + 1) % n
         quad(r0[k], r0[j], r1[j], r1[k])
         quad(r1[j], r1[k], r2[k], r2[j])
-    centre_cells = []
-    for k in range(1, n, 2):                       # the cells run along the diagonals; the spokes (even slots) are their middles
-        pass
     for k in range(0, n, 2):
         quad(c, r2[(k + 1) % n], r2[k], r2[(k - 1) % n])
-        centre_cells.append(len(cg.faces) - 1)
-    cell_x = [np.mean([cg.co[v][0] for v in cg.faces[i]]) for i in centre_cells]
-    nostrils = [i for i, x in zip(centre_cells, cell_x) if abs(x) > 0.3 * max(abs(np.array(cell_x)))]
-    for i in nostrils:
-        ring, kids = inset(cg.co, cg.faces, cg.piece, [i], NOSTRIL_INSET)
-        allowed.update(kids)
     return list(range(n0, len(cg.co)))
+
+
+def inside(poly, p):
+    """Point-in-polygon (even-odd) for 2D `poly`."""
+    x, z = p
+    hit = False
+    for (x1, z1), (x2, z2) in zip(poly, np.roll(poly, -1, 0)):
+        if (z1 > z) != (z2 > z) and x < x1 + (z - z1) * (x2 - x1) / (z2 - z1):
+            hit = not hit
+    return hit
+
+
+def refine_pad(cg, allowed, feat):
+    """Every edge of the pad's faces cut once (2 x 2 per face; the parity closure carries it through the ring between the
+    block's boundary and the pad outline). Pad faces = those whose centre lies in the outline, seen from the front."""
+    def pad_faces():
+        out = set()
+        for i in allowed:
+            f = cg.faces[i]
+            if f is not None and inside(feat["outline"], np.mean([(cg.co[v][0], cg.co[v][2]) for v in f], axis=0)):
+                out.add(i)
+        return out
+    marked = {}
+    for i in pad_faces():
+        f = cg.faces[i]
+        for a, b in zip(f, f[1:] + f[:1]):
+            marked[frozenset((a, b))] = 0.5
+    if marked:
+        marked.update({e: 0.5 for e in close_parity(cg.co, cg.faces, marked, allowed)})
+        _, _, kids = refine(cg.co, cg.faces, cg.piece, marked)
+        allowed.update(kids)
+    return pad_faces()
+
+
+NOSTRIL_TAIL = 0.9               # how far past its ring a comma's tail vertex is pulled, in ring radii
+NOSTRIL_DENT = 0.25              # the nostril's dent, share of its half width
+
+
+def nostril_commas(cg, allowed, pad, feat):
+    """The two nostrils: the pad cell nearest each nostril's centre inset (a ring of 4 round a smaller cell), the ring's
+    outer-lower vertex drawn out into a comma's tail. Returns [(ring vertices, cell face)] for the right and left."""
+    nx, nz, hx, hz = feat["nostril"]
+    made = []
+    for sign in (1, -1):
+        cells = [i for i in pad if cg.faces[i] is not None]
+        cell = min(cells, key=lambda i: np.linalg.norm(np.mean([(cg.co[v][0] * sign, cg.co[v][2]) for v in cg.faces[i]], axis=0) - (nx, nz)))
+        mid = np.mean([cg.co[v] for v in cg.faces[cell]], axis=0)
+        ring, kids = inset(cg.co, cg.faces, cg.piece, [cell], NOSTRIL_INSET)
+        allowed.update(kids)
+        tail = max(ring, key=lambda v: sign * (cg.co[v][0] - mid[0]) - 0.5 * (cg.co[v][2] - mid[2]))
+        cg.co[tail] = cg.co[tail] + NOSTRIL_TAIL * (cg.co[tail] - mid) * np.array((1.0, 0.0, 1.0))
+        made.append((ring, cell))
+    return made
+
+
+def dent_nostrils(cg, tg, made, feat):
+    """Each nostril's ring and cell pushed NOSTRIL_DENT of its half width into the target's skin, along its normal."""
+    from mathutils import Vector
+    depth = NOSTRIL_DENT * feat["nostril"][2]
+    keep = []
+    for ring, cell in made:
+        for v in set(ring) | set(cg.faces[cell]):
+            p, n, _i, _d = tg["skin"].find_nearest(Vector(cg.co[v]))
+            cg.co[v] = np.array(p) - depth * np.array(n)
+            keep.append(v)
+    return keep
 
 
 FIT_ROUNDS = 20
@@ -506,6 +563,29 @@ def fit_new(rf, cg, tg, new, src):
     return free
 
 
+def symmetrize_new(cg, new, tol=2.0):
+    """Exact X mirror of the new vertices: each pairs with the new vertex nearest its reflection (within `tol` mm) and both
+    take the mean; a midline vertex goes to x = 0. The target is not symmetric, so every fit and dent leaves 0.1-0.5 mm of
+    it, and retopo_face's mirror_by_tree accepts only 0.05."""
+    P = np.array([cg.co[v] for v in new])
+    done = set()
+    for k, v in enumerate(new):
+        if v in done:
+            continue
+        d = np.linalg.norm(P - cg.co[v] * (-1, 1, 1), axis=1)
+        j = int(d.argmin())
+        if d[j] > tol:
+            raise ValueError(f"symmetrize_new: vertex {v} has no mirror within {tol} mm")
+        u = new[j]
+        m = 0.5 * (cg.co[v] + cg.co[u] * (-1, 1, 1))
+        if u == v:
+            m[0] = 0.0
+            cg.co[v] = m
+        else:
+            cg.co[v], cg.co[u] = m, m * (-1, 1, 1)
+        done |= {v, u}
+
+
 def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
     """Cut the nose and mouth loops into `cg` (retopo_face's Cage, after the eyes). Returns {"new": [vertex ids], ...}."""
     f = nose_features(tg["skin"], seen, views, breed_id)
@@ -518,13 +598,17 @@ def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
     report = {"pad": {k: np.round(f[k], 1).tolist() for k in ("x", "top", "bottom", "nostril")}, "passes": []}
     proj, curves, lip = lip_curves(rf, cg, tg, head_ids.tolist(), eye_y, f["mouth_z"])     # read before the nose rebuilds the rows it walks
     build_nose(cg, tg["skin"], allowed, f)
+    pad = refine_pad(cg, allowed, f)
+    commas = nostril_commas(cg, allowed, pad, f)
     report["lip"] = lip
     for c in curves:
         made, kids, extra = cut_curve(cg, [c], proj, allowed)
         report["passes"].append(("lip", len(made), extra))
     new = list(range(n0, len(cg.co)))
     report["fitted"] = len(fit_new(rf, cg, tg, new, src))
-    return {"new": new, "report": report}
+    keep = dent_nostrils(cg, tg, commas, f)
+    symmetrize_new(cg, new)
+    return {"new": new, "keep": keep, "report": report}
 
 
 def selftest():

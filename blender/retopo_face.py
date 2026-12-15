@@ -535,7 +535,7 @@ def main():
         for v, w in group.items():
             vg.add([int(v)], float(w), "REPLACE")
     # what the cut made or moved: every new vertex, and the moved R1 rings (in the lid and mouth groups)
-    cut = np.array(sorted((set(range(len(pts), len(co))) - set(muzzle["new"])) |
+    cut = np.array(sorted((set(range(len(pts), len(co))) - set(muzzle["new"])) | set(muzzle["keep"]) |
                           {int(v) for g, m in cg.groups.items() if g.startswith(("lid.", "eye.", "mouth.")) for v in m}))
     report = {"k9": "retopo-face", "breed": args.name, "mouth": mouth, "muzzle": muzzle["report"]}
     report.update(gates(obj, faces, fpiece, mirror, tg, eyes))
