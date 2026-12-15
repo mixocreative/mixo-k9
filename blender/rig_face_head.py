@@ -53,7 +53,10 @@ NEAR_EYE_MM = 45.0                   # a crossing counts when its triangle lies 
 # Tuned on the Labrador (crossings at half blink, both dogs 0): a few rings of skin turning with the lid and the
 # rings eased to 0 at the corners. Without them the half-weight outer ring swept into the fixed R1 skin (700-800).
 SKIN_REACH_MM = 0.0       # skin this near the outer ring turns with it, eased out (R3a needed 14; the R3c cut's set-back makes it 0)
+INNER_EASE = 1.0          # the same for the rings next to the margin (rings 1 and 3, weight 1)
 CORNER_EASE = 1.0         # a lid ring's (not the margin's) weight eases to 1 - this at the corners, smoothstep over the line's half length
+# base v2's list stops at 0.3 mm; R2 corners need more (R3d: 0 crossings from 1.5 mm, gap then 1.8 mm), tried only after it
+EXTRA_CLEAR_MM = (0.6, 1.0, 1.5, 2.5)
 GATES = {"blinkGapMm": 0.1, "blinkCrossings": 0, "eyeTurnHits": 0, "restMoveMm": 1e-3}
 
 
@@ -126,7 +129,7 @@ def weight_by_group(obj, geoms):
                     outer.append(v)
                 if v not in margin_ids:
                     t = np.clip(abs((co[v] - g["pivot"]) @ g["axis"]) / g["reach"], 0, 1)
-                    w *= 1 - CORNER_EASE * t * t * (3 - 2 * t)
+                    w *= 1 - (CORNER_EASE if w < 1 else INNER_EASE) * t * t * (3 - 2 * t)
                 got.setdefault(v, {})[f"eyelid.{lid}.{side}"] = w
         near = np.linalg.norm(co[:, None, :] - co[outer][None], axis=2)
         dist, which = near.min(axis=1), near.argmin(axis=1)
@@ -274,7 +277,7 @@ def main():
     rest_hits = eye_crossings(obj, centres)
 
     both = lambda k: {**fr.blink_turns("L", k), **fr.blink_turns("R", k)}
-    for clear in fr.BLINK_CLEAR_MM:                          # the smallest clearance at which the closed lids do not cross
+    for clear in fr.BLINK_CLEAR_MM + EXTRA_CLEAR_MM:                          # the smallest clearance at which the closed lids do not cross
         spread = fr.set_blink(rig, obj, fr.BLINK_BELOW, clear)
         fr.pose(rig, both(1.0))
         hits = eye_crossings(obj, centres)
