@@ -2,7 +2,8 @@
 (retopo_head.py's R1 cage). numpy only; retopo_face.py does the Blender side. `python face_cut.py` runs the selftest.
 
 Job: how big the photo's eye is (opening_mm; where it is comes from photo_fit.triangulate); which cage vertices the cut walks (ring_inside,
-edge_loop, band_below); the shapes grown into the head (cavity_rings, tongue_rings).
+edge_loop, band_below); where the lip line lies on the target (overhang_edge) and how the rows round a moved
+row follow it (follow_z); the shapes grown into the head (cavity_rings, tongue_rings).
 Traps:
   - The eye is placed and sized from the PHOTO, not the target: Hunyuan's eyes are half shut, the photo's are
     round and open. Its place is the eye landmark triangulated through the photo sheet's cameras; a front view's
@@ -16,7 +17,7 @@ import numpy as np
 
 # The eye's opening in the photo, photo pixels (across, up), measured by eye on the head-front photo at 4x
 # (2026-12-15): the lid aperture, not the iris. Per breed: the landmarks hold no eye size.
-EYE_OPEN_PX = {"french-bulldog": (59.0, 39.0)}
+EYE_OPEN_PX = {"french-bulldog": (61.0, 46.0)}
 
 
 def opening_mm(open_px, k, scale):
@@ -132,6 +133,33 @@ def band_below(quads, loop, below):
     return np.array(band), np.array(lower)
 
 
+def overhang_edge(zs, depth, min_step=3.0):
+    """(index, z) of a hanging lip's lower edge on one vertical depth profile: zs ascending, depth[i] how far a
+    ray from outside travelled to the surface at zs[i] (NaN: no hit). The edge is the largest step where, going
+    UP, the surface comes OUT (the jaw under the flews, then the flews' front): the upper sample of that step.
+    None when no step reaches `min_step` mm (no overhang: a long muzzle's lips meet flush).
+    Trap: the window must stop below the nose, whose leather overhangs the philtrum the same way."""
+    d = np.asarray(depth, float)
+    step = d[:-1] - d[1:]
+    step[np.isnan(step)] = -np.inf
+    i = int(np.argmax(step))
+    return None if step[i] < min_step else (i + 1, float(zs[i + 1]))
+
+
+def follow_z(z, old, new, span):
+    """Height z of a vertex near a row moved from height `old` to `new`: the column between
+    floor = min(old, new) - span[0] and top = max(old, new) + span[1] is stretched piecewise linearly so that
+    old goes to new; outside it nothing moves. Monotone, so rows keep their order (no fold).
+    Trap: a floor of old - span[0] alone lies ABOVE new when the row drops further than span[0] (the French
+    Bulldog's mouth corners drop 14 mm): the rows under it would be flipped over it."""
+    floor, top = min(old, new) - span[0], max(old, new) + span[1]
+    if floor < z <= old:
+        return floor + (z - floor) * (new - floor) / (old - floor)
+    if old < z < top:
+        return new + (z - old) * (top - new) / (top - old)
+    return z
+
+
 def cavity_rings(ring, n_upper, corner_y, lip_z, steps):
     """The mouth's inside, grown from the lips' hole `ring` (points (m, 3): upper lip corner to corner, then
     the lower lip back; the first n_upper are the upper's). Each step (t, up, down, narrow) is one ring: every
@@ -187,6 +215,13 @@ def selftest():
     assert np.allclose(opening_mm((60.0, 40.0), 0.5, 2.0), (7.5, 5.0))
     ta, tb = eye_angles(9.0, 5.0, 5.0)
     assert abs(ta - np.arcsin(0.5)) < 1e-12 and ta == tb
+    # a flew hanging 17 mm over the jaw at z 225 (the French Bulldog's front profile), and a flush one
+    zs = np.arange(200.0, 240.0, 2.0)
+    assert overhang_edge(zs, np.where(zs < 225, 40.0, 23.0)) == (13, 226.0)
+    assert overhang_edge(zs, np.where(zs < 225, 24.0, 23.0)) is None
+    assert follow_z(241.0, 241.0, 227.0, (10, 20)) == 227.0 and follow_z(216.0, 241.0, 227.0, (10, 20)) == 216.0
+    col = [follow_z(z, 241.0, 227.0, (10, 20)) for z in np.arange(210.0, 270.0, 1.0)]
+    assert (np.diff(col) > 0).all() and col[-1] == 269.0
     rings = cavity_rings(np.array([[-5, -10, 0], [5, -10, 0], [5, -10, -1], [-5, -10, -1]], float), 2, 0.0, 0.0, [(0.5, 2, -3, 0.8)])
     assert np.allclose(rings[0][:, 2], (2, 2, -3.5, -3.5)) and (np.abs(rings[0][:, 0]) < 5).all() and (rings[0][:, 1] > -10).all()
     t = tongue_rings([(0.0, 0.0, 4.0, 2.0)])[0]
