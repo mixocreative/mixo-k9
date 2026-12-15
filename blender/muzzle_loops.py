@@ -320,6 +320,7 @@ def cut_curve(cg, curves, project, allowed, closed=False):
     return made, kids, len(extra)
 
 
+SLIVER_SHARE = 1.25   # fit_new: a vertex on an edge thinner than this share of LIP_SPACE is not moved
 LIP_SPACE = 4.0                 # mm between the lip line and the loops above and below it
 LIP_SMOOTH = 2                  # 1-2-1 passes over the lip edge's heights along the loop
 
@@ -548,7 +549,11 @@ def fit_new(rf, cg, tg, new, src):
     fpiece = np.array([rf.PIECE.get(cg.piece[i], cg.piece[i]) if isinstance(cg.piece[i], str) else cg.piece[i] for i in keep])
     co = np.array(cg.co)
     nb = rv.neighbours(faces, len(co))
-    free = sorted(set(new) | {w for v in new for w in nb[v]})
+    # Not an old vertex of a sliver (an edge under SLIVER_SHARE of the loop spacing): the fit pulls its neighbours toward the skin
+    # by different amounts and folds a cell thinner than the pull (the beagle's muzzle side wall, 1-5 mm cells: 190 crossings).
+    # Held where it is, the loop through it stays on its cage edge and the surface keeps its R1 shape.
+    thin = {v for q in faces for a, b in zip(q, np.roll(q, -1)) if np.linalg.norm(co[a] - co[b]) < SLIVER_SHARE * LIP_SPACE for v in (a, b) if v not in new}
+    free = sorted((set(new) | {w for v in new for w in nb[v]}) - thin)
     mirror = rh.mirror_by_tree(co, 0.05)
     obj = rh.make_object("k9_muzzle_fit", co, faces, fpiece, src)
     for _ in range(FIT_ROUNDS):
