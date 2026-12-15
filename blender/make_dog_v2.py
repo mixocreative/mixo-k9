@@ -92,6 +92,13 @@ BREEDS = {
     "french-bulldog": dict(name="French Bulldog", ear="ear-erect", tail="tail-bob",  # bat ears, screw/bob tail
                            target=("prep-mv.blend", "French Bulldog_target"),       # the Hunyuan3D-2mv target (D-HEAD-1)
                            lay=("part.L", "part.R", "part"), first_out=0.012),   # bat ears straight off the skull, no collar
+    # Breeds run (D-HEAD-BREEDS): the head and its ears are retopologised from the raw target afterwards (retopo_head.py), so the
+    # parts here only carry the body and the photo-fit landmarks: a hanging ear part for all three, the tail laid on the target's.
+    "beagle": dict(name="Beagle", ear="ear-drop", tail="tail-saber", target=("prep-mm.blend", "Beagle_target"), lay=("part",)),
+    "boxer": dict(name="Boxer", ear="ear-drop", tail="tail-saber", target=("prep-mm.blend", "Boxer_target"), lay=("part",)),
+    # the collie's semi-erect ears: the upright part, so the model's ear tip is where the photos' is (photo_ear and the camera solve read it)
+    "border-collie": dict(name="Border Collie", ear="ear-erect", tail="tail-plume", target=("prep-mm.blend", "Border Collie_target"),
+                          lay=("part.L", "part.R", "part"), first_out=0.012),
 }
 SKIN = ("trunk", "legs", "head")          # pieces the conform draws onto the target
 SHELLS = ("eyeballs", "tongue")

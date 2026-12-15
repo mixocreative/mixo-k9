@@ -1,0 +1,207 @@
+{
+ "_about": "Photo landmarks, pixels [x, y] from the photo's top left, placed by eye on a 100 px grid (2026-12-15, breeds run: beagle, border-collie, boxer; same convention as labrador). L/R are the DOG's sides (the dog's left is the image's right in a front view).",
+ "side": {
+  "nose": [
+   160,
+   262
+  ],
+  "eye.L": [
+   288,
+   205
+  ],
+  "ear_root_front.L": [
+   350,
+   120
+  ],
+  "ear_root_back.L": [
+   415,
+   180
+  ],
+  "ear_tip.L": [
+   430,
+   105
+  ],
+  "stop": [
+   250,
+   170
+  ],
+  "chin": [
+   240,
+   300
+  ],
+  "withers": [
+   600,
+   320
+  ],
+  "tail_root": [
+   1200,
+   500
+  ],
+  "tail_tip": [
+   1310,
+   760
+  ],
+  "paw.front.L": [
+   480,
+   915
+  ],
+  "paw.front.R": [
+   460,
+   890
+  ],
+  "paw.hind.L": [
+   1200,
+   925
+  ],
+  "paw.hind.R": [
+   1150,
+   905
+  ]
+ },
+ "front": {
+  "nose": [
+   510,
+   340
+  ],
+  "eye.L": [
+   575,
+   247
+  ],
+  "eye.R": [
+   447,
+   247
+  ],
+  "ear_root_front.L": [
+   555,
+   140
+  ],
+  "ear_root_front.R": [
+   470,
+   140
+  ],
+  "ear_root_outer.L": [
+   700,
+   215
+  ],
+  "ear_root_outer.R": [
+   325,
+   215
+  ],
+  "ear_tip.L": [
+   610,
+   78
+  ],
+  "ear_tip.R": [
+   415,
+   78
+  ],
+  "stop": [
+   510,
+   265
+  ],
+  "chin": [
+   510,
+   410
+  ],
+  "paw.front.L": [
+   610,
+   1350
+  ],
+  "paw.front.R": [
+   410,
+   1350
+  ],
+  "paw.hind.L": [
+   710,
+   1290
+  ],
+  "paw.hind.R": [
+   310,
+   1290
+  ]
+ },
+ "head-front": {
+  "nose": [
+   515,
+   350
+  ],
+  "eye.L": [
+   590,
+   238
+  ],
+  "eye.R": [
+   437,
+   238
+  ],
+  "ear_root_front.L": [
+   560,
+   105
+  ],
+  "ear_root_front.R": [
+   464,
+   105
+  ],
+  "ear_root_outer.L": [
+   705,
+   230
+  ],
+  "ear_root_outer.R": [
+   319,
+   230
+  ],
+  "ear_tip.L": [
+   640,
+   40
+  ],
+  "ear_tip.R": [
+   384,
+   40
+  ],
+  "stop": [
+   515,
+   255
+  ],
+  "chin": [
+   515,
+   415
+  ],
+  "paw.front.L": [
+   630,
+   1440
+  ],
+  "paw.front.R": [
+   385,
+   1440
+  ],
+  "paw.hind.L": [
+   745,
+   1340
+  ],
+  "paw.hind.R": [
+   275,
+   1340
+  ]
+ },
+ "head-34": {
+  "nose": [
+   290,
+   660
+  ],
+  "eye.L": [
+   700,
+   468
+  ],
+  "eye.R": [
+   465,
+   450
+  ],
+  "ear_root_front.L": [
+   880,
+   110
+  ],
+  "ear_tip.L": [
+   1230,
+   185
+  ]
+ }
+}

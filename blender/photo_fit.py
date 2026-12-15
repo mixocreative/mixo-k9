@@ -49,7 +49,7 @@ def load_views(breed_id):
     marks = json.load(open(os.path.join(PHOTOS, breed_id, "landmarks.json")))
     views = {}
     for view in LOOK_FROM:
-        if view not in data:
+        if view not in data or not marks.get(view):    # a view whose landmarks are not placed has no camera (D-HEAD-BREEDS)
             continue
         rows, cols, _, pcol = (int(v) for v in data[view + ".shape"])
         k = cols / pcol

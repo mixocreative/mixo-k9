@@ -62,7 +62,8 @@ import retopo_drop_ear as drop  # noqa: E402  (a hanging ear found from the side
 # The ear each breed has (photo folder id): "bat" upright, built from the front photo's outline on the target
 # (D-EAR-3/4, build_ear); "drop" hanging, found on the target from the side (D-EAR-5, retopo_drop_ear). A breed
 # not listed is refused: the two ear builders need different things from the target and the photos.
-EAR_TYPE = {"french-bulldog": "bat", "labrador": "drop"}
+EAR_TYPE = {"french-bulldog": "bat", "labrador": "drop", "beagle": "drop", "boxer": "drop",
+            "border-collie": "bat"}   # D-HEAD-BREEDS: the boxer's folded-forward flaps read as drop; the collie's semi-erect, tipped ears as the nearest bat
 HEAD_PIECES = (2, 4, 5, 6, 7)      # k9_piece of make_dog_v2's body: head, face, eyeballs, tongue, ear parts
 NECK_N = 24                        # the v2 tube's ring count (cage_v2.N): the hole's rim must match it
 HOLE = 6                           # the neck hole: HOLE x HOLE quads, rim 4 * HOLE = NECK_N
@@ -687,7 +688,8 @@ def add_detail(obj, tg, ring_c, ring_n, keep_out=()):
     for a, b in edges.reshape(-1, 2):
         nb[a].append(b)
         nb[b].append(a)
-    mirror = mirror_by_tree(smooth, 0.01)
+    # the field is only evened left-right, so a breed whose subdivided cage is mirror-exact to 0.1 mm, not 0.01 (Beagle), still pairs
+    mirror = mirror_by_tree(smooth, 1.0)
     move = 0.5 * (move + move[mirror] * (-1, 1, 1))
     halvings = 0
     for _ in range(DETAIL_ROUNDS):
@@ -793,6 +795,9 @@ def main():
     eye_l = eyeball[eyeball[:, 0] > 0].mean(0)
     eye_l = nearest(tg["skin"], [eye_l])[0]
     body_pts, body_quads, ring_new = cut_body(body, ring)
+    # The fitted body is only symmetric to ~0.013 mm on a breed (Beagle: make_dog_v2's key passes): made exact here, once, so
+    # every later mirror pairing (and the symmetry gate) holds at its tight tolerance; the tolerance is not loosened instead.
+    body_pts = 0.5 * (body_pts + body_pts[mirror_by_tree(body_pts, 0.05)] * (-1, 1, 1))
 
     if kind == "bat":
         outline = photo_ear(breed_id)
@@ -850,7 +855,9 @@ def main():
         pieces.append(np.full(len(ears[s][1]), p))
         pts = np.vstack([pts, ears[s][0]])
     quads, pieces = np.vstack(quads), np.concatenate(pieces)
-    mirror_all = mirror_by_tree(pts)
+    # 0.05 mm, not 1 mm/1000: the fitted body's neck is only symmetric to ~0.013 mm after make_dog_v2's key passes (Beagle); the
+    # symmetrize rounds then make the pair exact, so nothing larger than that moves
+    mirror_all = mirror_by_tree(pts, 0.05)
     obj = make_object(f"{args.name}_r1", pts, quads, pieces, body)
 
     head_ids = nb + np.arange(len(free))

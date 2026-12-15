@@ -17,7 +17,9 @@ import numpy as np
 
 # The eye's opening in the photo, photo pixels (across, up), measured by eye on the head-front photo at 4x
 # (2026-12-15): the lid aperture, not the iris. Per breed: the landmarks hold no eye size.
-EYE_OPEN_PX = {"french-bulldog": (61.0, 46.0), "labrador": (76.0, 54.0)}
+EYE_OPEN_PX = {"french-bulldog": (61.0, 46.0), "labrador": (76.0, 54.0),
+               # D-HEAD-BREEDS: read by eye on 20 px grid crops of each head-front photo (the collie's and the boxer's are whole-dog photos)
+               "beagle": (84.0, 56.0), "border-collie": (34.0, 28.0), "boxer": (34.0, 30.0)}
 
 
 def opening_mm(open_px, k, scale):

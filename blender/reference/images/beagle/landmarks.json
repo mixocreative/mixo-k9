@@ -1,0 +1,179 @@
+{
+ "_about": "Photo landmarks, pixels [x, y] from the photo's top left, placed by eye on a 100 px grid (2026-12-15, breeds run: beagle, border-collie, boxer; same convention as labrador). L/R are the DOG's sides (the dog's left is the image's right in a front view).",
+ "side": {
+  "nose": [
+   165,
+   275
+  ],
+  "eye.L": [
+   287,
+   222
+  ],
+  "ear_root_front.L": [
+   370,
+   165
+  ],
+  "ear_root_back.L": [
+   450,
+   215
+  ],
+  "ear_tip.L": [
+   355,
+   435
+  ],
+  "stop": [
+   240,
+   215
+  ],
+  "chin": [
+   255,
+   350
+  ],
+  "withers": [
+   620,
+   345
+  ],
+  "tail_root": [
+   1110,
+   375
+  ],
+  "tail_tip": [
+   1215,
+   75
+  ],
+  "paw.front.L": [
+   540,
+   940
+  ],
+  "paw.front.R": [
+   470,
+   895
+  ],
+  "paw.hind.L": [
+   1250,
+   935
+  ],
+  "paw.hind.R": [
+   1060,
+   875
+  ]
+ },
+ "front": {
+  "nose": [
+   770,
+   322
+  ],
+  "eye.L": [
+   820,
+   250
+  ],
+  "eye.R": [
+   717,
+   250
+  ],
+  "ear_tip.L": [
+   880,
+   440
+  ],
+  "ear_tip.R": [
+   660,
+   440
+  ],
+  "ear_root_front.L": [
+   850,
+   215
+  ],
+  "ear_root_front.R": [
+   690,
+   215
+  ],
+  "tail_tip": [
+   768,
+   30
+  ],
+  "paw.front.L": [
+   860,
+   940
+  ],
+  "paw.front.R": [
+   675,
+   940
+  ],
+  "paw.hind.L": [
+   925,
+   880
+  ],
+  "paw.hind.R": [
+   610,
+   880
+  ]
+ },
+ "head-front": {
+  "nose": [
+   655,
+   590
+  ],
+  "eye.L": [
+   845,
+   345
+  ],
+  "eye.R": [
+   475,
+   345
+  ],
+  "ear_root_front.L": [
+   880,
+   110
+  ],
+  "ear_root_front.R": [
+   430,
+   110
+  ],
+  "ear_tip.L": [
+   1010,
+   960
+  ],
+  "ear_tip.R": [
+   300,
+   960
+  ],
+  "stop": [
+   655,
+   330
+  ],
+  "chin": [
+   655,
+   810
+  ]
+ },
+ "head-34": {
+  "nose": [
+   300,
+   520
+  ],
+  "eye.L": [
+   640,
+   330
+  ],
+  "eye.R": [
+   380,
+   320
+  ],
+  "ear_root_front.L": [
+   820,
+   160
+  ],
+  "ear_root_back.L": [
+   1040,
+   330
+  ],
+  "ear_tip.L": [
+   900,
+   990
+  ],
+  "chin": [
+   330,
+   740
+  ]
+ }
+}

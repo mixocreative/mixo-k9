@@ -255,6 +255,15 @@ PAD = {   # python reference/measure_pad.py: thresholded on the head-front photo
                  # the target's flews edge (overhang_edge) is the muzzle's underside, 27 mm under the mouth line the photo shows
                  # (the lower jaw is tucked 56 mm back): the lip line is the photo's, 177 px under the nose landmark
                  "mouth": 177},
+    # D-HEAD-BREEDS: measure_pad.py's threshold reads (beagle, border-collie: a dark nose on a pale muzzle, as the Labrador's)
+    "beagle": {"outline": [(0, -26), (65, -17), (79, -8), (86, 1), (88, 10), (87, 20), (83, 29), (77, 38), (70, 47), (66, 56), (0, 66)],
+               "nostril": (40, 18, 19, 20)},
+    "border-collie": {"outline": [(0, -14), (29, -10), (33, -5), (34, -1), (34, 4), (33, 8), (32, 13), (29, 17), (27, 22), (25, 26), (0, 31)],
+                      "nostril": (13, 9, 12, 11)},
+    # boxer: a black pad on a black muzzle, no threshold finds it (as the French Bulldog's grey one): outline and nostril read
+    # by eye on a 20 px crop of head-front (pad 460..572 across, 198..245 down; nostrils 28 x 22 px at x +-18, 8 under the landmark)
+    "boxer": {"outline": [(0, -17), (30, -14), (45, -8), (53, 0), (55, 8), (53, 16), (48, 24), (40, 30), (30, 34), (0, 38)],
+              "nostril": (18, 8, 14, 11)},
     "french-bulldog": {"outline": [(0, -3), (41, 1), (42, 5), (42, 10), (41, 14), (41, 19), (40, 23), (38, 28), (34, 33), (30, 37), (0, 42)],
                        "nostril": (19, 17, 12, 15)},
 }
