@@ -36,6 +36,8 @@ ROOT_SHARE = 0.08          # the root line this share of the ear's length below 
 ARCH = 0.3                 # the tip ring's ends this share higher than its middle: a round hanging tip
 TOP = 0.97                 # the tip ring's middle, share of the length (the pinched end rounds past it)
 CURL = 0.5                 # an edge lies at most this x its row's half width x u^2 inside the middle (no keel)
+LEN_X = 1.15               # the photo's ear hangs to the jaw line; Hunyuan's mask is a flap shorter than that
+WID_X = 1.5                # ...and broad (width ~ 0.35 x length, the mask's ~0.2); grows OUTWARD, root line unmoved
 FIT = (2, 3)               # degree across, down of the outer face's smoothing surface (retopo_v2.fit_grid)
 
 
@@ -97,8 +99,9 @@ def front_grid(found, tree, rows, cols, heights):
     tip, front, back = rv.drop_ear_frame(m, ROOT_SHARE)
     base, axis, across, length, centres, halves = es.ear_profile(m, tip, front, back, heights)
     share = lambda p: np.array([(p - base) @ across, (p - base) @ axis]) / length
-    grid, above = rv.bat_ear_grid(rows, cols, heights, centres / length, halves / length, share(front), share(back),
-                                  TOP, ARCH)
+    grid, above = rv.bat_ear_grid(rows, cols, heights, (centres + (WID_X - 1) * halves) / length,
+                                  halves * WID_X / length, share(front), share(back), TOP, ARCH)
+    grid[..., 1] *= LEN_X                                    # longer, same rows: the root line (share ~0) stays put
     cells = base + length * (grid[..., :1] * across + grid[..., 1:] * axis)          # (col, row) + 0.5
     y, z = ys[0] + (cells[..., 0] - 0.5) * STEP, zs[0] + (cells[..., 1] - 0.5) * STEP
     reach = float(found["outer"].max() + 20.0)
