@@ -1,0 +1,571 @@
+"""MUZZLE LOOPS - plan step R2f (DECISIONS D-MUZZLE-1): edge loops for the nose and the mouth of a retopologised head,
+cut after the eyes (retopo_face.cut_eye). The R1 cage is coarse over the muzzle (the Labrador's nose pad and upper lip
+are two 40 x 60 mm quads), so the owner could not find the nose and had nothing to cut the mouth along (D-MOUTH-1).
+Pure rules first (numpy only, `python muzzle_loops.py` runs the selftest), Blender and photo side after them.
+
+What it adds (everything quads, exactly mirrored, the mouth stays closed, no cut):
+  - NOSE: the pad's outline and nostrils read off the head-front photo (PAD, px about the nose landmark), carried
+    onto the target's skin along that photo's solved camera, as the eye is. A ring outlining the pad, loops inside it,
+    a loop through each nostril, the philtrum down the middle (the midline edge chain, given its own vertices).
+  - MOUTH: three loops along the flews' lower edge from corner to corner (the edge read off the target by ray
+    profiles, face_cut.overhang_edge): the lip line, one above it and one below it, and columns across the muzzle
+    so a band of faces between two of them can be selected and deleted along the lip line.
+Method (why not Blender's loop cut): a loop cut runs the whole way round the box, through the neck into the body (141
+quads for one). Here a loop is a set of MARKED EDGES (the edges a curve crosses) and every face is then cut by its marks:
+2 opposite = a loop cut, 4 = a cross, 2 adjacent = 3 quads round a valence-3 vertex, none = untouched.
+Odd marks (a loop that ends inside a face) are made even by `close_parity`: the shortest joins of the odd faces, a
+minimum T-join. A loop therefore ends in a 3/5 pole pair, never a triangle, and never leaves the window.
+Traps:
+  - A quad cannot have 1 or 3 marks (the boundary would have an odd number of vertices); that is the whole reason
+    for `close_parity`, and why a nose ring that ends T-shaped on another loop is refused rather than cut.
+  - The R1 cage's control points stand OUTSIDE the target (the nose tip 21 mm past it): the limit surface shrinks
+    onto the target. New vertices must be refitted (fit_new) or the Multires detail (6 mm reach) cannot pull the
+    denser surface back in.
+  - Symmetry: the closure is solved on the x > 0 half; a face next to the midline may pair across it (the sink), and
+    the answer is mirrored. Solving the whole mesh broke ties differently on the two sides.
+"""
+import numpy as np
+
+EPS = 1e-6
+T_MIN = 0.08                    # a cut keeps this share of an edge from each end: a loop through a vertex would collapse a face
+
+
+# ---------------------------------------------------------------- pure rules: curves, marks, closure, templates
+def seg_cross(p, q, a, b):
+    """(t along p->q, s along a->b) where the 2D segments cross strictly inside both, else None."""
+    d, e = q - p, b - a
+    den = d[0] * e[1] - d[1] * e[0]
+    if abs(den) < 1e-12:
+        return None
+    w = a - p
+    t, s = (w[0] * e[1] - w[1] * e[0]) / den, (w[0] * d[1] - w[1] * d[0]) / den
+    return (t, s) if 0.0 < t < 1.0 and 0.0 <= s <= 1.0 else None
+
+
+def edges_of(faces):
+    """{frozenset edge: [face ids]} of the live faces (None = dead)."""
+    out = {}
+    for i, f in enumerate(faces):
+        if f is not None:
+            for a, b in zip(f, f[1:] + f[:1]):
+                out.setdefault(frozenset((a, b)), []).append(i)
+    return out
+
+
+def mark_curve(co, faces, curve, project, allowed, closed=False):
+    """{edge: t} for every edge of an allowed face that the 2D polyline `curve` crosses, in the projection
+    `project(point) -> (u, v)`. t is the cut's place along the edge from its LOWER vertex id to its higher, held
+    T_MIN from the ends. An edge the curve crosses twice is left alone (the curve is not a loop cut there)."""
+    pts = np.asarray(curve, float)
+    segs = list(zip(pts, np.roll(pts, -1, 0)))[:len(pts) if closed else len(pts) - 1]
+    uv = {}
+    out = {}
+    for e, fs in edges_of(faces).items():
+        if not all(f in allowed for f in fs):
+            continue
+        a, b = sorted(e)
+        for v in (a, b):
+            if v not in uv:
+                uv[v] = np.asarray(project(co[v]), float)
+        hits = [seg_cross(uv[a], uv[b], s0, s1) for s0, s1 in segs]
+        hits = [h for h in hits if h]
+        if len(hits) == 1:
+            out[frozenset((a, b))] = float(np.clip(hits[0][0], T_MIN, 1 - T_MIN))
+    return out
+
+
+def odd_faces(faces, marked):
+    """Faces with an odd number of marked edges."""
+    return [i for i, f in enumerate(faces) if f is not None and sum(frozenset((a, b)) in marked for a, b in zip(f, f[1:] + f[:1])) % 2]
+
+
+def close_parity(co, faces, marked, allowed, mirror=True):
+    """The edges to mark besides `marked` so that every face has 0, 2 or 4 marks: the minimum T-join of the odd faces
+    over the faces' shared unmarked edges (only between allowed faces). Solved on the x > 0 half when `mirror`: a face
+    on the midline's side may end its path on a midline edge (marking it flips the face and its mirror together); the
+    half's edges are then mirrored. Returns the set of added edges (frozensets)."""
+    odd = odd_faces(faces, marked)
+    if not odd:
+        return set()
+    ed = edges_of(faces)
+    cx = {i: np.mean([co[v][0] for v in faces[i]]) for i in allowed if faces[i] is not None}
+    on_mid = lambda e: all(abs(co[v][0]) < EPS for v in e)
+    side = (lambda i: cx[i] > EPS) if mirror else (lambda i: True)
+    nbr = {i: [] for i in cx}                          # face -> [(other face or None for the sink, edge)]
+    for e, fs in ed.items():
+        if e in marked or not all(f in cx for f in fs) or len(fs) != 2:
+            continue
+        if mirror and on_mid(e):
+            for f in fs:
+                if side(f):
+                    nbr[f].append((None, e))
+        elif all(side(f) for f in fs):
+            nbr[fs[0]].append((fs[1], e))
+            nbr[fs[1]].append((fs[0], e))
+    nodes = [i for i in odd if i in cx and side(i)]
+    # BFS from each odd face: distance and the edge path to every other odd face and to the sink
+    paths = {}
+    for s in nodes:
+        seen, todo = {s: (0, [])}, [s]
+        while todo:
+            f = todo.pop(0)
+            for g, e in nbr[f]:
+                key = g if g is not None else "sink"
+                if key not in seen:
+                    seen[key] = (seen[f][0] + 1, seen[f][1] + [e])
+                    if g is not None:
+                        todo.append(g)
+        paths[s] = seen
+    best = {}
+
+    def solve(left):                                   # exact for the few odd faces a loop makes: cost, pairs
+        if not left:
+            return 0, []
+        if left in best:
+            return best[left]
+        a, rest = left[0], left[1:]
+        res = (1e9, None)
+        if "sink" in paths[a]:
+            c, p = solve(rest)
+            res = (c + paths[a]["sink"][0], p + [(a, "sink")])
+        for k, b in enumerate(rest):
+            if b in paths[a]:
+                c, p = solve(rest[:k] + rest[k + 1:])
+                if c + paths[a][b][0] < res[0]:
+                    res = (c + paths[a][b][0], p + [(a, b)])
+        best[left] = res
+        return res
+
+    if len(nodes) > 14:
+        raise ValueError(f"close_parity: {len(nodes)} odd faces, too many for the exact join")
+    cost, pairs = solve(tuple(nodes))
+    if pairs is None:
+        raise ValueError("close_parity: an odd face has no path to another")
+    added = set()
+    for a, b in pairs:
+        added |= set(paths[a][b][1])
+    if mirror:
+        ids = np.array(sorted(set(v for e in ed for v in e)))
+        P = np.array([co[v] for v in ids])
+
+        def flip(v):                                   # the cage is mirrored only to ~0.05 mm before the final symmetrize
+            d = np.linalg.norm(P - co[v] * (-1, 1, 1), axis=1)
+            return int(ids[d.argmin()]) if d.min() < 0.05 else None
+        for e in list(added):
+            m = [flip(v) for v in e]
+            if None in m:
+                raise ValueError("close_parity: an edge has no mirror")
+            added.add(frozenset(m))
+    return added
+
+
+def refine(co, faces, piece, marked, mid=None):
+    """Cut every face by its marked edges ({edge: t}, 0 / 2 / 4 per face; call close_parity first). New vertices are
+    appended to `co`; a cut face's children are appended to `faces` / `piece` and the parent set to None. Returns
+    ({edge: new vertex}, [new vertex ids], [new face ids])."""
+    new_v, made, kids = {}, [], []
+    for e, t in marked.items():
+        a, b = sorted(e)
+        co.append(co[a] + t * (co[b] - co[a]))
+        new_v[e] = len(co) - 1
+        made.append(new_v[e])
+    centre = lambda pts: (co.append(np.mean(pts, axis=0)), made.append(len(co) - 1))[0] or len(co) - 1
+    for i, f in enumerate(list(faces)):
+        if f is None:
+            continue
+        m = [frozenset((f[k], f[(k + 1) % 4])) in new_v for k in range(4)]
+        n = sum(m)
+        if n == 0:
+            continue
+        if n % 2:
+            raise ValueError(f"refine: face {i} has {n} marked edges")
+        v = [new_v.get(frozenset((f[k], f[(k + 1) % 4]))) for k in range(4)]      # v[k] on the edge f[k] - f[k+1]
+        if n == 4:
+            c = centre([co[x] for x in v])
+            out = [(f[0], v[0], c, v[3]), (v[0], f[1], v[1], c), (c, v[1], f[2], v[2]), (v[3], c, v[2], f[3])]
+        elif m[0] == m[2]:                              # opposite pair: a loop cut
+            out = [(f[0], v[0], v[2], f[3]), (v[0], f[1], f[2], v[2])] if m[0] else [(f[0], f[1], v[1], v[3]), (v[3], v[1], f[2], f[3])]
+        else:                                           # adjacent pair, round the corner between them
+            k = next(k for k in range(4) if m[k] and m[(k + 1) % 4])
+            A, B, C, D = f[k], f[(k + 1) % 4], f[(k + 2) % 4], f[(k + 3) % 4]
+            m1, m2 = v[k], v[(k + 1) % 4]
+            c = centre([co[A], co[B], co[C], co[D]])
+            out = [(A, m1, c, D), (m1, B, m2, c), (c, m2, C, D)]
+        faces[i] = None
+        for q in out:
+            faces.append(tuple(int(x) for x in q))
+            piece.append(piece[i])
+            kids.append(len(faces) - 1)
+    return new_v, made, kids
+
+
+def inset(co, faces, piece, block, share):
+    """Inset the connected face set `block`: a ring of new vertices `share` of the way from each boundary vertex to
+    the block's mean, the block's faces moved onto it and one quad band between the old boundary and the ring. A single
+    face gives a ring of 4 and 4 band quads. Returns ([ring vertex ids in boundary order], [new face ids])."""
+    block = list(block)
+    ed = edges_of([faces[i] if i in block else None for i in range(len(faces))])
+    edge_next = {}
+    for e, fs in ed.items():
+        if len(fs) == 1:
+            f = faces[fs[0]]
+            for a, b in zip(f, f[1:] + f[:1]):
+                if frozenset((a, b)) == e:
+                    edge_next[a] = b                    # the boundary walked with the block on its left
+    centre = np.mean([co[v] for i in block for v in faces[i]], axis=0)
+    ring = {}
+    for v in edge_next:
+        co.append(co[v] + share * (centre - co[v]))
+        ring[v] = len(co) - 1
+    kids = []
+    for i in block:
+        faces[i] = tuple(ring.get(v, v) for v in faces[i])
+    for a, b in edge_next.items():
+        faces.append((a, b, ring[b], ring[a]))
+        piece.append(piece[block[0]])
+        kids.append(len(faces) - 1)
+    order, v = [], next(iter(edge_next))
+    for _ in edge_next:
+        order.append(ring[v])
+        v = edge_next[v]
+    return order, kids
+
+
+def grid(nx, nz):
+    """A flat (nx x nz)-quad grid in x-z, y = 0, x from -nx/2 to nx/2: (co list, faces list, piece list)."""
+    at = lambda i, j: j * (nx + 1) + i
+    co = [np.array((i - nx / 2, 0.0, j)) for j in range(nz + 1) for i in range(nx + 1)]
+    faces = [(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)) for j in range(nz) for i in range(nx)]
+    return co, faces, [1] * len(faces)
+
+
+def watertight_report(faces):
+    """(edges used 3+ times, edges used once) of the live faces: a cut must add no 3+ and no new boundary."""
+    uses = [len(f) for f in edges_of(faces).values()]
+    return sum(u > 2 for u in uses), sum(u == 1 for u in uses)
+
+
+# ---------------------------------------------------------------- photo and target side (Blender)
+# The nose pad read off each breed's head-front photo (photo px, 4x zoom by eye, 2026-12-15): offsets from the nose
+# landmark (right half, top to bottom: the pad's outline where it meets the muzzle's coat), the nostril's centre and half
+# size. The French Bulldog's pad is grey on a grey muzzle: its outline is the ridged dome, not the nose roll above it.
+PAD = {
+    "labrador": {"outline": [(0, -62), (33, -58), (63, -47), (87, -30), (98, -7), (95, 23), (83, 47), (63, 70), (40, 85), (17, 93), (0, 98)],
+                 "nostril": (50, 25, 22, 14),
+                 # the target's flews edge (overhang_edge) is the muzzle's underside, 27 mm under the mouth line the photo shows
+                 # (the lower jaw is tucked 56 mm back): the lip line is the photo's, 177 px under the nose landmark
+                 "mouth": 177},
+    "french-bulldog": {"outline": [(0, -17), (23, -16), (40, -7), (48, 8), (45, 24), (33, 36), (17, 43), (0, 44)],
+                       "nostril": (17, 16, 9, 6)},
+}
+
+
+def px_hit(skin, cam, k, px):
+    """The target's skin point seen at photo pixel `px` through the solved orthographic camera (R rows right / up / back,
+    s mask px per mm, t): the ray runs from far in front along the view direction, as retopo_face.eye_frame's."""
+    R, s, t = cam
+    q = np.asarray(px, float) * k
+    origin = R[0] * (q[0] - t[0]) / s - R[1] * (q[1] - t[1]) / s + R[2] * 3000.0
+    from mathutils import Vector
+    h = skin.ray_cast(Vector(origin), Vector(-R[2]), 6000.0)
+    return None if h[0] is None else np.array(h[0])
+
+
+def nose_features(skin, seen, views, breed_id):
+    """The pad on the target in the front plane (x, z, mm): {"outline": closed polygon, mirrored exactly, "nostril": (x, z,
+    half x, half z) of the right one, "x": pad half width, "top", "bottom", "nose": the landmark's skin point}."""
+    spec, cam, k = PAD[breed_id], seen["head-front"]["cam"], views["head-front"]["k"]
+    lm = views["head-front"]["marks"]["nose"] / k
+    hit = lambda d: px_hit(skin, cam, k, lm + np.asarray(d, float))
+    right = [hit(d) for d in spec["outline"]]
+    if any(h is None for h in right):
+        raise SystemExit("nose_features: a pad outline pixel misses the target")
+    right = np.array([(0.0 if d[0] == 0 else abs(h[0]), h[2]) for h, d in zip(right, spec["outline"])])
+    outline = np.vstack([right, right[-2:0:-1] * (-1, 1)])
+    nx, nz, hx, hz = spec["nostril"]
+    c, a, b = (hit((nx, nz)), hit((nx + hx, nz)), hit((nx, nz - hz)))
+    return {"outline": outline, "nostril": (float(abs(c[0])), float(c[2]), float(abs(a[0] - c[0])), float(abs(b[2] - c[2]))),
+            "mouth_z": (float(hit((0, spec["mouth"]))[2]) if "mouth" in spec else None),
+            "x": float(right[:, 0].max()), "top": float(right[:, 1].max()), "bottom": float(right[:, 1].min()), "nose": hit((0, 0))}
+
+
+def head_window(cg, ylim, skip):
+    """Faces the loops may touch: head quads (piece 1) whose centre lies in front of `ylim` and that share no vertex with
+    `skip` (the eyes' and lids' vertices, so the rig's groups are never cut)."""
+    return {i for i, f in enumerate(cg.faces) if f is not None and cg.piece[i] == 1 and not skip.intersection(f)
+            and np.mean([cg.co[v][1] for v in f]) < ylim}
+
+
+def cut_curve(cg, curves, project, allowed, closed=False):
+    """One loop (a mirrored pair of curves, or one that is its own mirror): mark the edges the curves cross, close the
+    parity, cut. Returns the new vertices, new faces and the number of edges the closure added."""
+    marked = {}
+    for c in curves:
+        marked.update(mark_curve(cg.co, cg.faces, c, project, allowed, closed))
+    if not marked:
+        return [], [], 0
+    extra = close_parity(cg.co, cg.faces, marked, allowed)
+    marked.update({e: 0.5 for e in extra})
+    _, made, kids = refine(cg.co, cg.faces, cg.piece, marked)
+    allowed.update(kids)
+    return made, kids, len(extra)
+
+
+LIP_SPACE = 4.0                 # mm between the lip line and the loops above and below it
+LIP_SMOOTH = 2                  # 1-2-1 passes over the lip edge's heights along the loop
+
+
+def lip_curves(rf, cg, tg, head_ids, eye_y, mouth_z=None):
+    """(project, [three polylines in (u, z): above, on, below the flews' lower edge], info). u is the arc length along the
+    front edge loop that reaches the mouth corners (rf.mouth_loop, run on a copy so nothing is cut), 0 on the midline; the
+    heights are the target's flews' edge read straight in along each loop vertex's outward direction (rf.lip_profile),
+    evened 1-2-1 and mirrored, as rf.lay_lip_line reads them."""
+    import copy
+    trial = copy.deepcopy(cg)
+    loop, _lower, info = rf.mouth_loop(trial, head_ids, tg["skin"], eye_y)
+    pts = np.array(cg.co)
+    xy = pts[loop][:, :2]
+    s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))])
+    mid = int(np.argmin(np.abs(xy[:, 0])))
+    s -= s[mid]
+    outs = [np.array((p[0], p[1] - (pts[loop][:, 1].max() + 20.0), 0.0)) for p in pts[loop]]
+    outs = [o / np.linalg.norm(o) for o in outs]
+    z = np.full(len(loop), np.nan)
+    for i, (p, o) in enumerate(zip(pts[loop], outs)):
+        edge, _ = rf.lip_profile(tg["skin"], p, o, info["lipZ"] + np.arange(rf.LIP_WINDOW[0], rf.LIP_WINDOW[1], rf.LIP_WINDOW[2]))
+        if edge:
+            z[i] = edge[1]
+    z = np.where(np.isnan(z), np.nanmean(z) if np.isfinite(z).any() else info["lipZ"], z)
+    for _ in range(LIP_SMOOTH):
+        z = np.concatenate([[z[0]], 0.25 * z[:-2] + 0.5 * z[1:-1] + 0.25 * z[2:], [z[-1]]])
+    z = 0.5 * (z + z[::-1])                                # the loop runs corner to corner: reversed = mirrored
+    if mouth_z is not None:                                # the photo's mouth line on the midline, the target's shape along it
+        z = z + mouth_z - z[mid]
+    s = 0.5 * (s - s[::-1])
+
+    def project(p):
+        d = np.linalg.norm(xy - p[:2], axis=1)
+        k = int(np.clip(np.argmin(d), 0, len(xy) - 2))
+        if k > 0 and d[k - 1] < d[k + 1]:
+            k -= 1
+        a, b = xy[k], xy[k + 1]
+        t = np.clip((p[:2] - a) @ (b - a) / ((b - a) @ (b - a)), 0.0, 1.0)
+        return (s[k] + t * (s[k + 1] - s[k]), p[2])
+
+    curves = [[(s[i], z[i] + off) for i in range(len(s))] for off in (LIP_SPACE, 0.0, -LIP_SPACE)]
+    return project, curves, {**info, "lipEdgeZ": np.round(z, 1).tolist(), "loopU": np.round(s, 1).tolist()}
+
+
+NOSTRIL_INSET = 0.4             # share of the way to its centre a nostril cell's ring is drawn
+INNER_SHARE = 0.75              # the inner loop's size over the pad outline's
+
+
+def star_of(cg, allowed, zc):
+    """(centre vertex, ring of 8 boundary vertices in the faces' winding, the 4 faces) of the 4 quads round the valence-4
+    midline vertex nearest height zc: the block the pad is rebuilt in. Its boundary is the only thing kept, so no loop
+    leaves it."""
+    fs = {}
+    for i in allowed:
+        f = cg.faces[i]
+        if f is not None:
+            for v in f:
+                fs.setdefault(v, []).append(i)
+    cand = [v for v, l in fs.items() if len(l) == 4 and abs(cg.co[v][0]) < EPS]
+    if not cand:
+        raise SystemExit("star_of: no valence-4 midline vertex in the nose window")
+    c = min(cand, key=lambda v: abs(cg.co[v][2] - zc))
+    faces, ring = list(fs[c]), []
+    nxt = {}
+    for i in faces:
+        f = cg.faces[i]
+        k = f.index(c)
+        a, b, d = f[(k + 1) % 4], f[(k + 2) % 4], f[(k + 3) % 4]
+        nxt[a] = (b, d)
+    v = next(iter(nxt))
+    for _ in range(4):
+        b, d = nxt[v]
+        ring += [v, b]
+        v = d
+    return c, ring, faces
+
+
+def skin_at(skin, x, z):
+    """The target's skin point seen straight along y at (x, z), first hit from the front."""
+    from mathutils import Vector
+    h = skin.ray_cast(Vector((x, -3000.0, z)), Vector((0, 1, 0)), 6000.0)
+    return None if h[0] is None else np.array(h[0])
+
+
+def outline_radius(poly, centre, angle):
+    """Distance from `centre` along `angle` (radians, in x-z) to the closed polygon `poly` (x-z): the outermost crossing."""
+    d = np.array((np.cos(angle), np.sin(angle)))
+    best = 0.0
+    for p, q in zip(poly, np.roll(poly, -1, 0)):
+        h = seg_cross(centre, centre + 1e4 * d, p, q)
+        if h:
+            best = max(best, h[0] * 1e4)
+    return best
+
+
+def build_nose(cg, skin, allowed, feat):
+    """Rebuild the 4 quads round the midline vertex nearest the pad's middle as: ring 0 (their boundary, kept), ring 1 on
+    the pad's outline, ring 2 (INNER_SHARE of it), a centre vertex and 4 centre cells; the left and right cells (the
+    nostrils) are inset once more. The philtrum is the midline chain through all of it. All on the target's skin.
+    Returns the new vertices."""
+    zc = 0.5 * (feat["top"] + feat["bottom"])
+    c, r0, old = star_of(cg, allowed, zc)
+    n0 = len(cg.co)
+    for i in old:
+        cg.faces[i] = None
+    centre = np.array((0.0, zc))
+    ang = [np.arctan2(cg.co[v][2] - zc, cg.co[v][0]) for v in r0]
+    r1, r2 = [], []
+    for v, a in zip(r0, ang):
+        for ring, share in ((r1, 1.0), (r2, INNER_SHARE)):
+            rad = share * outline_radius(feat["outline"], centre, a)
+            x, z = (0.0 if abs(cg.co[v][0]) < EPS else rad * np.cos(a)), zc + rad * np.sin(a)
+            p = skin_at(skin, x, z)
+            if p is None:
+                raise SystemExit("build_nose: a ring point misses the skin")
+            p[0] = x
+            cg.co.append(p)
+            ring.append(len(cg.co) - 1)
+    p = skin_at(skin, 0.0, zc)
+    p[0] = 0.0
+    cg.co[c] = p
+    n = len(r0)
+    for k in range(n):                             # ring 0 is mirrored only to ~0.05 mm: exact mirror of the rings by slot
+        m = min(range(n), key=lambda j: np.linalg.norm(cg.co[r0[j]] * (-1, 1, 1) - cg.co[r0[k]]))
+        if cg.co[r0[k]][0] < -EPS:
+            for ring in (r1, r2):
+                cg.co[ring[k]] = cg.co[ring[m]] * (-1, 1, 1)
+    new = []
+
+    def quad(*q):
+        cg.faces.append(tuple(int(x) for x in q))
+        cg.piece.append(1)
+        allowed.add(len(cg.faces) - 1)
+        new.append(len(cg.faces) - 1)
+
+    for k in range(n):
+        j = (k + 1) % n
+        quad(r0[k], r0[j], r1[j], r1[k])
+        quad(r1[j], r1[k], r2[k], r2[j])
+    centre_cells = []
+    for k in range(1, n, 2):                       # the cells run along the diagonals; the spokes (even slots) are their middles
+        pass
+    for k in range(0, n, 2):
+        quad(c, r2[(k + 1) % n], r2[k], r2[(k - 1) % n])
+        centre_cells.append(len(cg.faces) - 1)
+    cell_x = [np.mean([cg.co[v][0] for v in cg.faces[i]]) for i in centre_cells]
+    nostrils = [i for i, x in zip(centre_cells, cell_x) if abs(x) > 0.3 * max(abs(np.array(cell_x)))]
+    for i in nostrils:
+        ring, kids = inset(cg.co, cg.faces, cg.piece, [i], NOSTRIL_INSET)
+        allowed.update(kids)
+    return list(range(n0, len(cg.co)))
+
+
+FIT_ROUNDS = 20
+FIT_CAP = 3.0                   # mm a vertex may move per fit round (retopo_head.MISS_CAP)
+
+
+def fit_new(rf, cg, tg, new, src):
+    """Move the new vertices and their neighbours until the SUBDIVIDED surface lies on the target's skin (the part of
+    retopo_head.fit_limit the new loops need: it moves every head vertex, this one only the muzzle's, so the eyes and the
+    rest of the R1 fit stay as they are). Works on a throwaway object built from `cg`, vertex order kept; returns the moved
+    ids. Why: the cage's control points stand outside the target, so denser loops over the same points would stand proud
+    of it by more than the Multires detail's 6 mm reach."""
+    from mathutils import Vector
+    rh, rv = rf.rh, rf.rv
+    keep = [i for i, q in enumerate(cg.faces) if q is not None]
+    faces = np.array([cg.faces[i] for i in keep])
+    fpiece = np.array([rf.PIECE.get(cg.piece[i], cg.piece[i]) if isinstance(cg.piece[i], str) else cg.piece[i] for i in keep])
+    co = np.array(cg.co)
+    nb = rv.neighbours(faces, len(co))
+    free = sorted(set(new) | {w for v in new for w in nb[v]})
+    mirror = rh.mirror_by_tree(co, 0.05)
+    obj = rh.make_object("k9_muzzle_fit", co, faces, fpiece, src)
+    for _ in range(FIT_ROUNDS):
+        sub = rh.evaluated(obj)[0][:len(co)]
+        miss = np.zeros_like(co)
+        for v in free:
+            miss[v] = np.array(tg["skin"].find_nearest(Vector(sub[v]))[0]) - sub[v]
+        for _s in range(2):
+            miss[free] = 0.5 * miss[free] + 0.5 * np.array([miss[list(nb[v] & set(free))].mean(0) if nb[v] & set(free) else miss[v] for v in free])
+        size = np.linalg.norm(miss, axis=1)[:, None]
+        miss *= np.minimum(1.0, FIT_CAP / np.maximum(size, 1e-9))
+        co = rv.symmetrize(co + 0.9 * miss, mirror)
+        obj.data.vertices.foreach_set("co", co.ravel())
+        obj.data.update()
+    me = obj.data
+    bpy_data = __import__("bpy").data
+    bpy_data.objects.remove(obj)
+    bpy_data.meshes.remove(me)
+    for v in free:
+        cg.co[v] = co[v]
+    return free
+
+
+def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
+    """Cut the nose and mouth loops into `cg` (retopo_face's Cage, after the eyes). Returns {"new": [vertex ids], ...}."""
+    f = nose_features(tg["skin"], seen, views, breed_id)
+    pts = np.array(cg.co)
+    head_ids = np.unique([v for i, q in enumerate(cg.faces) if q is not None and cg.piece[i] == 1 for v in q])
+    nose_y = pts[head_ids][:, 1].min()
+    ylim = nose_y + 0.75 * (eye_y - nose_y)
+    allowed = head_window(cg, ylim, set(skip))
+    n0 = len(cg.co)
+    report = {"pad": {k: np.round(f[k], 1).tolist() for k in ("x", "top", "bottom", "nostril")}, "passes": []}
+    proj, curves, lip = lip_curves(rf, cg, tg, head_ids.tolist(), eye_y, f["mouth_z"])     # read before the nose rebuilds the rows it walks
+    build_nose(cg, tg["skin"], allowed, f)
+    report["lip"] = lip
+    for c in curves:
+        made, kids, extra = cut_curve(cg, [c], proj, allowed)
+        report["passes"].append(("lip", len(made), extra))
+    new = list(range(n0, len(cg.co)))
+    report["fitted"] = len(fit_new(rf, cg, tg, new, src))
+    return {"new": new, "report": report}
+
+
+def selftest():
+    # a segment test, and a loop cut across a 6 x 4 grid: 6 quads -> 12 along one row, none else, symmetric
+    assert seg_cross(np.array((0., 0)), np.array((2., 0)), np.array((1., -1)), np.array((1., 1))) == (0.5, 0.5)
+    assert seg_cross(np.array((0., 0)), np.array((2., 0)), np.array((3., -1)), np.array((3., 1))) is None
+    co, faces, piece = grid(6, 4)
+    ring_open = watertight_report(faces)
+    allowed = set(range(len(faces)))
+    xz = lambda p: (p[0], p[2])
+    m = mark_curve(co, faces, [(-9, 1.5), (9, 1.5)], xz, allowed)
+    assert len(m) == 7 and not odd_faces(faces, m)
+    _, made, kids = refine(co, faces, piece, m)
+    assert len(made) == 7 and len([f for f in faces if f]) == 24 + 6 and watertight_report(faces) == (0, ring_open[1] + 2)
+    # a loop that ends inside the grid: 2 odd faces, closed by one extra edge pair; still a valid quad mesh, mirrored
+    co, faces, piece = grid(6, 4)
+    m = mark_curve(co, faces, [(-1.5, 2.2), (1.5, 2.2)], xz, allowed)
+    assert len(m) == 3 and len(odd_faces(faces, m)) == 2, (len(m), odd_faces(faces, m))
+    m.update({e: 0.5 for e in close_parity(co, faces, m, allowed)})
+    assert not odd_faces(faces, m)
+    n0 = len([f for f in faces if f])
+    refine(co, faces, piece, m)
+    assert watertight_report(faces) == ring_open and all(len(f) == 4 for f in faces if f)
+    by = {tuple(np.round(p, 6)) for p in co}
+    assert all(tuple(np.round(p * (-1, 1, 1), 6)) in by for p in co), "mirror"
+    assert len([f for f in faces if f]) > n0
+    # a closed square ring (the pad outline) cut in a grid, ends meeting: no parity left to close
+    co, faces, piece = grid(8, 8)
+    allowed, ring_open = set(range(len(faces))), watertight_report(faces)
+    sq = [(-1.9, 2.1), (1.9, 2.1), (1.9, 5.9), (-1.9, 5.9)]
+    m = mark_curve(co, faces, sq, xz, allowed, closed=True)
+    assert not odd_faces(faces, m), odd_faces(faces, m)
+    refine(co, faces, piece, m)
+    assert watertight_report(faces) == ring_open
+    # a face inset: 1 face -> 5, ring of 4
+    co, faces, piece = grid(2, 2)
+    ring_open = watertight_report(faces)
+    ring, kids = inset(co, faces, piece, [0], 0.4)
+    assert len(ring) == 4 and len(kids) == 4 and len([f for f in faces if f]) == 8 and watertight_report(faces) == ring_open
+    print("muzzle_loops selftest ok")
+
+
+if __name__ == "__main__":
+    selftest()

@@ -60,6 +60,7 @@ def load(name, path):
 rh = load("retopo_head", os.path.join(HERE, "retopo_head.py"))
 rv = rh.rv
 fc = load("face_cut", os.path.join(HERE, "face_cut.py"))
+ml = load("muzzle_loops", os.path.join(HERE, "muzzle_loops.py"))
 cage_v2 = load("cage_v2", os.path.join(HERE, "base_v2", "cage_v2.py"))
 fv = load("face_v2_r2", os.path.join(HERE, "base_v2", "face_v2.py"))    # this dog's own copy (see Traps)
 pf = rh.pf
@@ -512,6 +513,9 @@ def main():
     for side, rim in ((1, rims[0]), (-1, rims[1])):
         cut_eye(cg, rim, frame if side > 0 else tuple(v * (-1, 1, 1) for v in frame), side)
     head_ids = np.unique(quads[pieces == 1]).tolist()
+    # the nose and mouth loops (D-MUZZLE-1): after the eyes, before the optional automatic mouth cut
+    muzzle = ml.add_muzzle_loops(sys.modules[__name__], cg, tg, seen, views, breed_id, eyes["centre"][1],
+                                 {v for g, m in cg.groups.items() if g.startswith(("lid.", "eye.")) for v in m}, r1)
     loop, mouth = [], None
     if args.mouth:
         loop, lower, mouth = mouth_loop(cg, head_ids, tg["skin"], eyes["centre"][1])
@@ -531,9 +535,9 @@ def main():
         for v, w in group.items():
             vg.add([int(v)], float(w), "REPLACE")
     # what the cut made or moved: every new vertex, and the moved R1 rings (in the lid and mouth groups)
-    cut = np.array(sorted(set(range(len(pts), len(co))) |
+    cut = np.array(sorted((set(range(len(pts), len(co))) - set(muzzle["new"])) |
                           {int(v) for g, m in cg.groups.items() if g.startswith(("lid.", "eye.", "mouth.")) for v in m}))
-    report = {"k9": "retopo-face", "breed": args.name, "mouth": mouth}
+    report = {"k9": "retopo-face", "breed": args.name, "mouth": mouth, "muzzle": muzzle["report"]}
     report.update(gates(obj, faces, fpiece, mirror, tg, eyes))
     if not args.no_detail:
         ears_all = np.vstack([e[0] for e in ears])
