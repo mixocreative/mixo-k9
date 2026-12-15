@@ -95,7 +95,8 @@ EAR_TOP = 0.97                     # the top ring's middle, share of the length 
 EAR_TIP = 0.2                      # photo_ear: share of the outline's width read at the tip that is kept there
 EAR_CUP = (0.6, 0.5, 0.5)          # build_ear: the conch's depth (share of the half width) and where it is full (share of height, from - to)
 EAR_MARGIN = 1.3                   # ear_sheet: thickness over the print rule (D-EAR-3): subdividing a flat tube thins its middle
-EAR_SHEET = (6.0, 3.0)             # ear_sheet, drop ear: model mm the cheek side lies behind the outer face (the visible shape; the wall grows outward from it)
+HANG_SMOOTH = 4                    # ear_sheet, drop ear: rounds of smoothing of the deep back (0 crossings at 4; 12 crossed again)
+EAR_FUSE = 6.0                     # ear_sheet, drop ear: mm the back of a part fused to the head lies inside the skin
 EAR_TOP_THICK = 0.85               # ear_sheet: the closed top ring's share of the rule's thickness (a full one squared the tip)
 EAR_RIM_BAND = 2.0                 # gates: mm at the print size from an ear's rim (side seams, top) or from the head's skin left out of the thinnest wall
 EAR_ARCH = 0.15                    # the top ring's ends this share lower than its middle: a rounded tip
@@ -578,16 +579,22 @@ def ear_sheet(front, above, normal, skin, height, hanging=False):
     # dog's own scale (height / PRINT_HEIGHT), x EAR_MARGIN, as thick as the rule even where the target's ear is thin.
     # Trap: it is 11-30 mm model, thicker than the target's ear. The BACK takes all of it, so the outer face (the bowl
     # and the ear's silhouette) keeps its shape: a bat ear's back lies behind the cup; a hanging ear's back (cheek
-    # side) stays EAR_SHEET behind the outer face, as in D-EAR-5, and its outer face stands out of it, the side
-    # away from the cheek (a back laid that deep into the head crossed it).
+    # side) goes toward the cheek and is fused to the head where the skin is nearer.
     to_model = height / PRINT_HEIGHT
     least = rv.ear_least(above, EAR_MARGIN * EAR_ROOT_MIN * to_model, EAR_MARGIN * EAR_FLAP_MIN * to_model, EAR_ROOT_ZONE)
     least[-1] *= EAR_TOP_THICK
     if hanging:
-        cheek = rv.ear_least(above, *EAR_SHEET, EAR_ROOT_ZONE)
-        cheek[-1] *= EAR_TOP_THICK
-        back = front - normal * cheek[..., None]
-        front = back + normal * least[..., None]
+        # D-EAR-4, drop ear: the outer face stays (the photo's flat leather); the wall grows toward the cheek, the hidden
+        # side, and stops EAR_FUSE inside the skin where the skin is nearer than the rule's wall: there ear and head
+        # print as one solid, the gap filled (the gate counts a wall that ends inside the head as solid). Only the part
+        # hanging further off the cheek than the wall keeps its own back. Trap: growing the wall OUTWARD stood the ear
+        # 43 mm off the head as a slab; the deep back along the lumpy outer face folded on itself (168 crossings): HANG_SMOOTH.
+        for r, c in np.ndindex(above.shape):
+            hit = skin.ray_cast(Vector(front[r, c]), Vector(-normal[r, c]), float(least[r, c]) + EAR_FUSE)
+            if hit[0] is not None:
+                least[r, c] = min(least[r, c], (Vector(front[r, c]) - hit[0]).length + EAR_FUSE)
+        least = rv.smooth_grid(least, EAR_SMOOTH)          # an even back: neighbours that reach the skin and ones that do not folded it
+        back = rv.smooth_grid(front - normal * least[..., None], HANG_SMOOTH)    # a deep back along a lumpy outer face folds: evened
     else:
         back = front - normal * least[..., None]
     # the sunk ring: the root ring carried EAR_SINK into the head along ONE inward normal (the skull's, averaged
@@ -930,6 +937,10 @@ def gates(obj, quads, pieces, tg, n_mirror, height, ring_c, ring_n, budget, root
         hit = et.ray_cast(Vector(pts[i] - normals[i] * 0.01), Vector(-normals[i]), height)
         # a wall is read only where the ray meets the far FACE (its outward normal along the ray, 60 deg at most): a ray out
         # through the rim, or along the root's cap, measures the rim, not the wall
+        if hit[0] is not None:
+            h = sub_tree.find_nearest(hit[0])
+            if (hit[0] - h[0]).dot(h[1]) < 0:        # the wall ends inside the head: ear and head are one solid there (drop ears)
+                continue
         if hit[0] is not None and np.dot(hit[1], -normals[i]) > 0.5 and not in_band(np.array(hit[0])):
             share = (highest - pts[i][2] if root_top else pts[i][2] - lowest) / tall
             depth["root" if share < EAR_ROOT_ZONE else "flap"].append(hit[3])
