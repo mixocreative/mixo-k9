@@ -16,7 +16,7 @@ Traps:
   - The depth map is cut at the neck plane: past it the target is the side run's (mv_head_target.py), whose ear
     is elsewhere. A ring further back (--neck) keeps the whole ear ahead of it (Labrador: 372, not 396).
   - Hunyuan's free flap is thick (5-24 mm) and stands 4-32 mm off the cheek: only its OUTER face is the ear's
-    shape; the ear piece is a thin sheet behind it (EAR_SHEET, D-EAR-4).
+    shape; the ear piece is a sheet behind it, its wall the print rule's (D-EAR-4 reversed), grown outward from the cheek side.
 """
 import os
 import sys
