@@ -13,7 +13,7 @@ import math
 import sys
 
 import bpy
-from mathutils import Euler, Matrix, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 FRONT = ("front_pastern", 3)   # IK bone and chain length: pastern, forearm, upper arm
 HIND = ("hind_pastern", 3)     # pastern, shin, thigh
@@ -82,7 +82,7 @@ SITTING = {"hips": (78, -60, "hip"), "chest": 12}   # rump down, loin curled, ch
 POSES = {
     "stand": {},
     "walk": {"paws": {"front.L": (-45, 30), "hind.R": (35, 25)}, "fk": {"tail.01": (0, 0, 15), "head": (8, 0, 0)}},
-    "trot": {"paws": {"front.L": (-60, 45), "front.R": (25, 0)}, "flat": ["hind_paw.R"],
+    "trot": {"paws": {"front.L": (-60, 45), "front.R": (25, 0)}, "flat": ["hind_paw.R"], "ease_tail": True,
              # hind legs as aims: an IK target flipped the swing hock up and pushed the planted toes into the floor
              "aim": {"tail.01": (165,), "tail.02": (175,), "thigh.R": (-80,), "shin.R": (-150,), "hind_pastern.R": (-45,),
                      "thigh.L": (-105,), "shin.L": (-150,), "hind_pastern.L": (165,), "hind_paw.L": (-110,)}},
@@ -92,7 +92,7 @@ POSES = {
     "sit": {**SITTING, "paws": {"front.L": (20, 0), "front.R": (20, 0), "hock.L": SIT_HOCK, "hock.R": SIT_HOCK},
             "fk": {"neck.01": (-5, 0, 0)}, "aim_after": SIT_FEET,
             "aim": {**TAIL_DOWN, **hind_folded("L"), **hind_folded("R")}},
-    "lie_down": {"hips": (76, 0),   # elbows and hocks on the floor, forearms forward, tail lies flat
+    "lie_down": {"hips": (76, 0), "ease_tail": True,   # elbows and hocks on the floor, forearms forward, tail lies flat
                  "paws": {"hock.L": LIE_HOCK, "hock.R": LIE_HOCK}, "aim_after": SIT_FEET,
                  "aim": {**TAIL_FLAT, **hind_folded("L", -45), **hind_folded("R", -45), **lying_arm("L"), **lying_arm("R")}},
     "play_bow": {"hips": (0, 14, "hip"), "paws": {"front.L": (-80, 0), "front.R": (-80, 0)}, "fk": {"tail.01": (-25, 0, 0)}},
@@ -152,6 +152,28 @@ def apply_aim(rig, aims):
         r.translation = m.translation
         pb.matrix = r
         bpy.context.view_layer.update()
+
+
+TAIL_EASE = 3   # the tail's turn off the pelvis is spread evenly over this many root bones
+
+
+def ease_tail(rig, aims):
+    """Rewrites the tail aims so tail.01..tail.0<TAIL_EASE> share the turn from where the pelvis carries the tail to
+    the direction asked for the last eased bone. TRAP: aiming tail.01 straight at the floor turned it 68 deg off the
+    pelvis in sit (154 in beg) over 29 mm of tail, and no weighting hides that fold (owner: 'tail still tear apart',
+    2026-12-17). Returns a new aims dict; call it after the hips are set and before apply_aim.
+    Only for tails that stay off the floor: where the root sits on the floor (sit, beg) lift_tail_off_floor tipped
+    the eased tail up into the air, and in beg the shortest turn swung it forward under the dog. There tail_root's
+    half turn (half_tail_root) carries the fold."""
+    eased = [f"tail.0{k}" for k in range(1, TAIL_EASE + 1)]
+    given = [n for n in eased if n in aims]
+    if not given:
+        return aims
+    target = aims[given[-1]][0]
+    d = rig.pose.bones["tail.01"].matrix.to_3x3() @ Vector((0, 1, 0))
+    start = math.degrees(math.atan2(d.z, -d.y))
+    turn = (target - start + 180) % 360 - 180
+    return {**aims, **{n: (start + turn * k / TAIL_EASE,) for k, n in enumerate(eased, 1)}}
 
 
 def turn_about_side(pb, deg, axis="X"):
@@ -227,6 +249,18 @@ def lift_tail_off_floor(rig, frozen):
             frozen[other] = delta @ frozen[other]
 
 
+def half_tail_root(rig, frozen):
+    """Turns tail_root halfway between the pelvis and tail.01 (paint_weights gives it the middle of the root skin).
+    The demo page applies the same rule every frame, so a tail turned by hand keeps it too."""
+    if "tail_root" not in frozen:
+        return
+    rest = rig.data.bones["pelvis"].matrix_local.inverted() @ rig.data.bones["tail.01"].matrix_local
+    turn = rest.to_quaternion().inverted() @ (frozen["pelvis"].inverted() @ frozen["tail.01"]).to_quaternion()
+    m = frozen["pelvis"] @ rest @ Quaternion().slerp(turn, 0.5).to_matrix().to_4x4()
+    m.translation = frozen["tail.01"].translation
+    frozen["tail_root"] = m
+
+
 def pose_frozen(rig, spec):
     """Sets one pose and returns {bone: matrix} with every constraint's effect included."""
     to_rest(rig)
@@ -245,7 +279,8 @@ def pose_frozen(rig, spec):
         curl_loin(rig, spec["chest"])
     for name, deg in spec.get("sideways", {}).items():   # parents listed first
         turn_about_side(rig.pose.bones[name], deg, "Z")
-    apply_aim(rig, spec.get("aim", {}))
+    aims = spec.get("aim", {})
+    apply_aim(rig, ease_tail(rig, aims) if spec.get("ease_tail") else aims)
     added = []
     for limb, (dy, dz) in spec.get("paws", {}).items():
         kind, side = limb.split(".")
@@ -266,6 +301,7 @@ def pose_frozen(rig, spec):
     frozen = {pb.name: pb.matrix.copy() for pb in rig.pose.bones}
     add_scapula_share(rig, frozen)
     lift_tail_off_floor(rig, frozen)
+    half_tail_root(rig, frozen)
     for pb, c, empty in added:
         pb.constraints.remove(c)
         bpy.data.objects.remove(empty)
