@@ -35,6 +35,13 @@ HEAD_DENSITY = {}                       # breed id -> head `across` for breeds w
 VIEW_AXIS = {"side": {"leg": (0.0, 1.0), "ear": (0.0, 1.0), "body": (1.0, 0.0)},
              "front": {"leg": (0.0, 1.0), "ear": (0.0, 1.0), "body": (0.0, 1.0), "neck": (0.0, 1.0), "head": (0.0, 1.0)}}
 CENTRAL = ("head", "neck", "body", "nose", "mouth")   # on the midline in a front view: made mirror-symmetric
+# the side view's skeleton, as landmark names (withers and tail_root marks sit on the skin; the spine runs inside, via spine_mid/pelvis): drawn as bones, and every sliced part gets extra rings at each joint inside it
+# (owner: "map bones to side view ... more loops to make animation not look weird")
+BONES = [("nose", "head_joint"), ("head_joint", "neck_base"), ("neck_base", "spine_mid"), ("spine_mid", "pelvis"), ("pelvis", "tail_root"),
+         ("tail_root", "tail_mid"), ("tail_mid", "tail_tip"), ("neck_base", "shoulder.L"), ("shoulder.L", "elbow.L"), ("elbow.L", "wrist.L"),
+         ("wrist.L", "paw.front.L"), ("pelvis", "hip.L"), ("hip.L", "knee.L"), ("knee.L", "hock.L"), ("hock.L", "paw.hind.L")]
+JOINT_RINGS = (-0.35, 0.0, 0.35)
+JOINTS = ("head_joint", "neck_base", "spine_mid", "pelvis", "tail_root", "shoulder.L", "elbow.L", "wrist.L", "hip.L", "knee.L", "hock.L")        # rings at a joint, in the part's typical widths: one on it, one each side so it bends round
 PAW_SHARE = 0.2                         # the bottom share of a leg's height that is paw
 PAW_ROWS = 4
 PAD = (210, 70, 110)
@@ -73,7 +80,7 @@ def tube(outline, across):
     return rungs, rails
 
 
-def sliced(outline, across, axis):
+def sliced(outline, across, axis, joints=()):
     """(rungs, rails) of a grid cut straight across `axis` (an image direction) at even levels between the outline's ends:
     each rung runs between the outline's outermost crossings at that level. For legs and ears: matching the two sides point
     by point drew diagonal rungs where an irregular leg outline's sides differ in length (Dachshund front view)."""
@@ -95,8 +102,13 @@ def sliced(outline, across, axis):
     probe = [c for c in (cut_at(v) for v in np.linspace(s.min(), s.max(), 22)[1:-1]) if c]
     width = np.median([np.linalg.norm(hi - lo) for lo, hi in probe])   # typical, not widest: a wide shoulder made 3 rungs
     n = max(3, int(round(np.ptp(s) / max(width / across, 1.0))))
+    levels = list(np.linspace(s.min(), s.max(), n + 1)[1:-1])
+    extra = sorted(np.asarray(j, float) @ axis + k * width for j in joints for k in JOINT_RINGS)
+    extra = [v for v in extra if s.min() < v < s.max()]
+    step = np.ptp(s) / n
+    levels = sorted([v for v in levels if all(abs(v - e) > 0.5 * step for e in extra)] + extra)   # a joint's rings replace the even ones near it
     rungs = []
-    for level in np.linspace(s.min(), s.max(), n + 1)[1:-1]:
+    for level in levels:
         c = cut_at(level)
         if c:
             lo, hi = c
@@ -217,7 +229,10 @@ def imagine(breed_id, view, strokes, marks):
         elif kind == "ribbon":
             a, b = ribbon(pts)
         elif part in axis_of:
-            a, b = sliced(pts, kind, axis_of[part])
+            inside = Image.new("L", photo.size, 0)
+            ImageDraw.Draw(inside).polygon([tuple(q) for q in pts], fill=255)
+            joints = [xy for name, xy in marks.items() if name in JOINTS and inside.getpixel((int(xy[0]), int(xy[1])))]
+            a, b = sliced(pts, kind, axis_of[part], joints)
             a = a + [list(resample(pts, 120, closed=True))]           # the outline itself closes the grid
         else:
             a, b = tube(pts, kind)
@@ -243,6 +258,15 @@ def imagine(breed_id, view, strokes, marks):
             for seg in pads:
                 d.line([tuple(q) for q in seg], fill=PAD + (255,), width=2)
         counts[part] = counts.get(part, 0) + max(len(a) - 1, 0) * max(len(b) - 1, 0)
+    if view == "side":                                # the bones over everything, joints as rings
+        d = ImageDraw.Draw(wire)
+        for u, v in BONES:
+            if u in marks and v in marks:
+                d.line([tuple(marks[u]), tuple(marks[v])], fill=(255, 255, 255, 255), width=4)
+        for name in JOINTS:
+            if name in marks:
+                x, y = marks[name]
+                d.ellipse([x - 7, y - 7, x + 7, y + 7], outline=(255, 255, 255, 255), width=3)
     if mid is not None:                               # the other half is the mirror: not drawn
         alpha = np.array(wire)[:, :, 3]
         alpha[:, : int(mid) - 1] = 0
