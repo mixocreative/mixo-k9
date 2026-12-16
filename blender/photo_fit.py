@@ -145,11 +145,12 @@ def nearest(src, dst, chunk=512):
     return out
 
 
-def measure(views, points, tris, model):
-    """{view: {"iou", "landmarkMm", "cam"}} of a mesh: its triangles' silhouette against each photo's."""
+def measure(views, points, tris, model, cams=None):
+    """{view: {"iou", "landmarkMm", "cam"}} of a mesh: its triangles' silhouette against each photo's.
+    `cams` = {view: camera} frozen cameras used as given; default (None) re-solves each from `model`."""
     out = {}
     for view, v in views.items():
-        cam = solve_camera(view, v["marks"], model)
+        cam = cams[view] if cams and view in cams else solve_camera(view, v["marks"], model)
         drawn = raster(cam, points, tris, v["mask"].shape)
         names = [n for n in v["marks"] if n in model]
         err = np.linalg.norm(project(cam, np.array([model[n] for n in names])) - np.array([v["marks"][n] for n in names]), axis=1)
@@ -192,14 +193,14 @@ def smoothed(points, mean):
 
 
 def fit(views, points, quads, mean, landmarks, mirror, keep, height, outline=None, outward=None, ears=(), rounds=ROUNDS,
-        warp=None, anchors=()):
+        warp=None, anchors=(), cams=None):
     """The cage `points` moved toward every view's outline and the FIT_MARKS landmarks. `landmarks` =
     {name: vertex indices} (their mean is the landmark); `mean` = the neighbour-mean function; `keep` =
     vertices never moved one by one. `outline` (bool per vertex) = may be pushed by an outline (the
     owner: only above the elbows and hocks); `outward` (bool) = pushed only outward (legs, tail, ears).
     `ears` = [(vertex indices, side)]: each ear moved as a whole shape (similarity to its landmarks).
     `warp(src, dst)` (breed_landmarks.warp) and `anchors` (vertices that must stay, e.g. the body behind
-    the neck): the one-off head warp onto the triangulated WARP_MARKS.
+    the neck): the one-off head warp onto the triangulated WARP_MARKS. `cams` = frozen cameras (see measure); default re-solves.
     Returns (points, [per-round {"iou": mean, "landmarkMm": mean}])."""
     tris = np.concatenate([quads[:, :3], quads[:, [0, 2, 3]]])
     free = np.ones(len(points), bool)
@@ -210,7 +211,7 @@ def fit(views, points, quads, mean, landmarks, mirror, keep, height, outline=Non
     if warp is not None:
         proxy = smoothed(points, mean)
         model = {n: proxy[i].mean(0) for n, i in landmarks.items()}
-        photo = triangulate(views, measure(views, proxy, tris, model), WARP_MARKS)
+        photo = triangulate(views, measure(views, proxy, tris, model, cams), WARP_MARKS)
         src = {n: model[n] for n in photo} | {f"a{i}": proxy[i] for i in anchors}   # never "_" names: warp() skips them
         dst = dict(photo) | {f"a{i}": proxy[i] for i in anchors}
         moved = warp(src, dst)(proxy) - proxy
@@ -220,7 +221,7 @@ def fit(views, points, quads, mean, landmarks, mirror, keep, height, outline=Non
     for _ in range(rounds):
         proxy = smoothed(points, mean)
         model = {n: proxy[i].mean(0) for n, i in landmarks.items()}
-        seen = measure(views, proxy, tris, model)
+        seen = measure(views, proxy, tris, model, cams)
         score = np.mean([1 - s["iou"] for s in seen.values()]) * height + np.mean([s["landmarkMm"] for s in seen.values()])
         history.append({"iou": round(float(np.mean([s["iou"] for s in seen.values()])), 4),
                         "landmarkMm": round(float(np.mean([s["landmarkMm"] for s in seen.values()])), 2),

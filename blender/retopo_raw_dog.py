@@ -30,8 +30,8 @@ Traps:
     when its nearest bone is a torso bone, else the radius is interpolated from the ring's kept neighbours.
   - Leg ring directions come from the hole and are carried down by parallel transport; projecting the hole onto a
     paw ring (whose axis is level) folds every direction onto one.
-  - photo_fit.fit re-solves its cameras from the cage's own landmarks each round (shared code, unchanged); the
-    judging after it uses the frozen raw cameras only.
+  - photo_fit.fit gets the frozen raw cameras (cams=): re-solving them from the cage's own landmarks each round let
+    the side views drift (IoU fell on every side view). Other callers keep the default re-solve.
 """
 import json
 import os
@@ -71,6 +71,7 @@ TRUST = {"body": "raw (rays from the spine, torso-bone hits only)", "legs": "raw
          "tail": "photo line; raw radius only where a hit is near the line (the raw tail leans, D-REMESH-1)",
          "ears": "catalogue ear (the raw ear is fused to the cheek, D-REMESH-1)", "head": "D-HEAD-TMPL head cage (not judged here)"}
 TAIL_MIRROR = [2, 1, 0, 7, 6, 5, 4, 3]   # the tail hole's rim order (rump grid cells i 1..2): index j mirrors to TAIL_MIRROR[j]
+MITER_FLOOR = 0.35
 JOINT_GAP = 0.18        # a joint's outer loops: this share of the shorter bone beside it, either side
 BEND_R = 0.02           # the radius a joint's outer loops must clear at a bend, share of height (see joint_gap)
 LEG_TURN = 0.05         # leg ring planes: the chain's tangent averaged over +- this share of the height
@@ -78,7 +79,8 @@ LEG_STEP = 0.015        # least spacing of leg rings, share of the dog's height
 HOLE_ROW = {"front": 0.06, "hind": 0.075}   # leg hole row spacing, share of the torso's length
 FIT_ROUNDS, FIT_DAMP = 3, 0.5   # 6 x 0.7 folded the thin legs (336 -> 1804 crossings)
 CLAMP_EARS = False     # clamp_ears tried (D-RETOPO-RAW-1b): Great Dane ear crossings 0 -> 120, so off until the clamp keeps the ear's folds
-UNTANGLE_ROUNDS = 80    # untangle_parts: smoothing rounds at most
+SHRINK, SHRINK_FLOOR = 0.94, 0.45   # untangle_parts: a stalled ring shrinks this much a round, to this share of its size
+UNTANGLE_ROUNDS = 120    # untangle_parts: smoothing rounds at most
 TAIL_R = (0.035, 0.012)  # tail radius at root and tip when the raw gives none, share of height
 TAIL_REACH = 2.5        # a tail ray's hit is kept within this many default radii of the line
 TORSO_BONES = ("pelvis", "spine.", "neck.", "scapula.")
@@ -437,7 +439,8 @@ def build_torso(cage, ring0, path, bones, segs, tree, H):
     return rings, loops, tail_loop, {"torsoLengthMm": round(float(L), 1), "stations": [round(float(s), 1) for s in marks]}
 
 
-def miter(rings, centres, axes, floor=0.35):
+def miter(rings, centres, axes, floor=None):
+    floor = MITER_FLOOR if floor is None else floor
     """Neighbouring rings kept on their own side of the plane between them (normal = the two axes' bisector, through the
     midpoint of their centres): where a tube bends, the inner side of a ring thicker than the spacing runs through its
     neighbour's (the knee and hock loops crossed). A ring with points over the plane is scaled toward its centre, at most to
@@ -714,29 +717,49 @@ def add_ears(cage, so, part_id, seat, length, skin, mirror_of):
     return out, rims, scale
 
 
-def thicken_ears(bpy, obj, ear_ids, mirror, need, rounds=6):
-    """Ear cage vertices pushed out along their subdivided normal until the subdivided ear is `need` mm thick
-    (a ray inward onto the ear's own surface), mirrored. The catalogue ear scaled to a small breed is thinner than
-    the print rule. Returns the p5 thickness before and after."""
+def ear_thickness(sub, tris, sp, nrm):
+    """Thickness at the subdivided left ear's points: a ray inward along -normal onto the ear itself (the print rule's metric,
+    shared by the gate and thicken_ears). Returns the hits' thicknesses (points whose ray hits nothing are not counted)."""
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
-    seen = []
+    ear = np.isin(sp, (PART["earL"],))
+    t = tris[np.isin(sp[tris], (PART["earL"],)).all(1)]
+    bvh = BVHTree.FromPolygons([tuple(p) for p in sub], t.tolist())
+    th = [h[3] for h in (bvh.ray_cast(Vector(p - n * 0.01), Vector(-n), 100) for p, n in zip(sub[ear], nrm[ear])) if h[0] is not None]
+    return np.array(th)
+
+
+def thicken_ears(bpy, rh, obj, ear_ids, mirror, need, rounds=10):
+    """The ear inflated along its own (subdivided, outward) normals until it passes the print rule (`ear_thickness` p5 >=
+    need): both sheets of the thin solid move apart, the rim only swells. A vertex whose normal runs into the head
+    moves at most 0.4 of that gap, so the ear never enters the head (the catalogue ear sits on the skull) and thickening
+    costs no crossing with it. The normals are those of the start (a re-measured normal turns on a folded ear). Returns
+    the p5 thickness per round. A round that adds an ear crossing is undone and ends the thickening (the folded catalogue
+    ear of the long drop ears: thin but whole beats thick and torn)."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    cuts = lambda: rh.crossings(*evaluated(bpy, obj)[:3], {"e": (PART["earL"],)})["e"]
+    c0 = cuts()
+    base = np.array([v.co[:] for v in obj.data.vertices])
+    sub, tris, sp, nrm = evaluated(bpy, obj)
+    n0 = nrm[ear_ids]
+    ht = tris[np.isin(sp[tris], (PART["head"],)).all(1)]
+    head = BVHTree.FromPolygons([tuple(p) for p in sub], ht.tolist())
+    gap = np.array([(lambda h: h[3] if h[0] is not None else np.inf)(head.ray_cast(Vector(p + n * 0.01), Vector(n), 200)) for p, n in zip(sub[ear_ids], n0)])
+    seen, prev = [], base
     for r in range(rounds + 1):
         sub, tris, sp, nrm = evaluated(bpy, obj)
-        t = tris[np.isin(sp[tris], (PART["earL"],)).all(1)]
-        bvh = BVHTree.FromPolygons([tuple(p) for p in sub], t.tolist())
-        th = np.full(len(ear_ids), np.inf)
-        for k, i in enumerate(ear_ids):
-            hit = bvh.ray_cast(Vector(sub[i] - nrm[i] * 0.01), Vector(-nrm[i]), 200)
-            if hit[0] is not None:
-                th[k] = hit[3]
-        seen.append(round(float(np.percentile(th[np.isfinite(th)], 5)), 2))
-        if r == rounds:
+        th = ear_thickness(sub, tris, sp, nrm)
+        seen.append(round(float(np.percentile(th, 5)), 2) if len(th) else 0.0)
+        if r == rounds or seen[-1] >= need * 1.02:
             break
-        cage = np.array([v.co[:] for v in obj.data.vertices])
-        short = np.isfinite(th) & (th < need * 1.25)
-        cage[ear_ids[short]] += (0.5 * (need * 1.25 - th[short]))[:, None] * nrm[ear_ids[short]]
+        cage = base.copy()
+        cage[ear_ids] += np.minimum((r + 1) * 0.3 * need, 0.4 * gap)[:, None] * n0
         set_points(obj, 0.5 * (cage + cage[mirror] * (-1, 1, 1)))
+        if cuts() > c0:
+            set_points(obj, 0.5 * (prev + prev[mirror] * (-1, 1, 1)))
+            break
+        prev = cage
     return seen
 
 
@@ -768,14 +791,17 @@ def clamp_ears(obj, ear_ids, root, mirror, views, cams, rounds=8, step=0.08, gro
     return int(moved.sum())
 
 
-def untangle_parts(bpy, rh, obj, movable, nb, mirror, rounds=UNTANGLE_ROUNDS):
+def untangle_parts(bpy, rh, obj, movable, nb, mirror, rounds=UNTANGLE_ROUNDS, rings=()):
     """Where the subdivided body, legs or tail cross themselves, the movable cage vertices nearest the crossing and
     their neighbours take their neighbours' mean, mirrored, round after round (retopo_head.untangle does the head's
-    pieces only). Returns the crossings per round."""
+    pieces only). When smoothing stalls (no gain in 4 rounds: a tube thicker than the bend it turns in, which a mean cannot
+    undo), each ring in `rings` (cage id arrays, both sides) that holds a crossing vertex shrinks toward its centre by
+    SHRINK, to SHRINK_FLOOR of its size at most. Returns the crossings per round."""
     from mathutils.kdtree import KDTree
     seen = []
     mov = np.zeros(len(nb), bool)
     mov[movable] = True
+    left = np.ones(len(rings))                       # each ring's remaining share of the shrink budget
     for _ in range(rounds):
         sub, tris, sp, _n = evaluated(bpy, obj)
         bad = np.unique(rh.crossing_vertices(sub, tris, sp, (PART["body"], PART["legs"], PART["tail"])))
@@ -793,6 +819,12 @@ def untangle_parts(bpy, rh, obj, movable, nb, mirror, rounds=UNTANGLE_ROUNDS):
         ids = np.array([v for v in hit if mov[v]])
         if not len(ids):
             break
+        if len(seen) > 4 and seen[-1] >= seen[-5]:
+            for k, r in enumerate(rings):
+                if left[k] > SHRINK_FLOOR and hit & set(r.tolist()):
+                    c = cage[r].mean(0)
+                    cage[r] = c + SHRINK * (cage[r] - c)
+                    left[k] *= SHRINK
         for lam in (0.5, -0.53):                     # Taubin: a plain mean shrank the legs to sticks
             mean = np.array([cage[list(nb[v])].mean(0) for v in ids])
             cage[ids] = cage[ids] + lam * (mean - cage[ids])
@@ -959,21 +991,12 @@ def gates(bpy, rh, obj, raw_tree_, H, untrusted):
                "subsurfToRawMm": rh.stats(d) if name not in untrusted else "ignored (" + untrusted[name] + ")"}
         row["pass"] = bool(open_p == 0 and cx[name] == 0)
         out["parts"][name] = row
-    ear = np.isin(sp, (2,))
-    if ear.any():                                    # thickness: rays inward from each ear point onto the ear itself
-        from mathutils import Vector
-        from mathutils.bvhtree import BVHTree
-        t = tris[np.isin(sp[tris], (2,)).all(1)]
-        bvh = BVHTree.FromPolygons([tuple(p) for p in sub], t.tolist())
-        th = []
-        for p, n in zip(sub[ear], nrm[ear]):
-            hit = bvh.ray_cast(Vector(p - n * 0.01), Vector(-n), 100)
-            if hit[0] is not None:
-                th.append(hit[3])
+    if np.isin(sp, (PART["earL"],)).any():
         need = 1.2 / 80 * H
-        th = np.array(th)
-        out["parts"]["ears"]["thicknessMm"] = {"p5": round(float(np.percentile(th, 5)), 2), "need": round(need, 2)}
-        out["parts"]["ears"]["pass"] &= bool(np.percentile(th, 5) >= need)
+        th = ear_thickness(sub, tris, sp, nrm)
+        p5 = float(np.percentile(th, 5)) if len(th) else 0.0
+        out["parts"]["ears"]["thicknessMm"] = {"p5": round(p5, 2), "need": round(need, 2)}
+        out["parts"]["ears"]["pass"] &= bool(p5 >= need)
     return out
 
 
@@ -1160,7 +1183,7 @@ def main(breed_id):
     if len(legv):
         near = classify(pts[legv], segs)
         cls[len(body):] = near
-    stage = lambda: rh.crossings(*evaluated(bpy, obj)[:3], {"w": (PART["body"], PART["legs"], PART["tail"])})["w"]
+    stage = lambda: rh.crossings(*evaluated(bpy, obj)[:3], {k: (PART[k],) for k in ("body", "legs", "tail", "earL")})   # per part
     report["crossingsByStage"] = {"built": stage()}
     report["crossingsBuiltAt"] = crossing_cells(bpy, rh, obj)
     fit_raw(bpy, obj, ids, cls, raw_pts, segs, mirror)
@@ -1180,18 +1203,20 @@ def main(breed_id):
     marks_ids = cage_landmarks(cage, p0, vpart, ears, rims, legs, tail, new, bones)
     keep = np.nonzero(np.isin(vpart, (PART["head"], PART["eyes"])))[0]
     outward = np.isin(vpart, (PART["legs"],))
-    fitted, hist = pf.fit(views, p0, Q, mean, marks_ids, mirror, keep, H, outward=outward,
+    fitted, hist = pf.fit(views, p0, Q, mean, marks_ids, mirror, keep, H, outward=outward, cams=cams,
                           ears=[(np.array(sorted(set(new[ears[s]]))), s) for s in "LR"])
     set_points(obj, 0.5 * (fitted + fitted[mirror] * (-1, 1, 1)))
     report["photoFit"] = hist[-1] if hist else None
     ear_L = np.array(sorted(set(new[ears["L"]])))
     report["ears"]["clampedVerts"] = 0 if not CLAMP_EARS else clamp_ears(obj, ear_L, np.array([v.co[:] for v in obj.data.vertices])[sorted(set(new[rims["L"]]))].mean(0),
                                                mirror, views, cams)
-    report["ears"]["thicknessP5Mm"] = thicken_ears(bpy, obj, np.array(sorted(set(new[ears["L"]]))), mirror, 1.2 / 80 * H)
+    report["ears"]["thicknessP5Mm"] = thicken_ears(bpy, rh, obj, np.array(sorted(set(new[ears["L"]]))), mirror, 1.2 / 80 * H)
     report["crossingsByStage"]["photoFit"] = stage()
     free = np.nonzero(np.isin(vpart, (PART["body"], PART["legs"], PART["tail"])))[0]
     free = np.setdiff1d(free, np.array(sorted(cage.groups["k9.neck.ring"])))      # the neck rim is the head's
-    report["untangle"] = untangle_parts(bpy, rh, obj, free, [set(x) for x in nb], mirror)
+    tubes = [new[r] for k in ("f", "h") for r in legs[k]] + [new[r] for r in tail]
+    tubes = [np.array(r) for r in tubes] + [mirror[np.array(r)] for r in tubes]
+    report["untangle"] = untangle_parts(bpy, rh, obj, free, [set(x) for x in nb], mirror, rings=tubes)
     p = np.array([v.co[:] for v in obj.data.vertices])
     set_points(obj, 0.5 * (p + p[mirror] * (-1, 1, 1)))
     # 8. gates and judging
