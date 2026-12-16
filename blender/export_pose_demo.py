@@ -83,7 +83,7 @@ POSES = {
     "trot": {"paws": {"front.L": (-60, 45), "front.R": (25, 0)}, "flat": ["hind_paw.R"],
              # hind legs as aims: an IK target flipped the swing hock up and pushed the planted toes into the floor
              "aim": {"tail.01": (165,), "tail.02": (175,), "thigh.R": (-80,), "shin.R": (-150,), "hind_pastern.R": (-70,),
-                     "thigh.L": (-105,), "shin.L": (-135,), "hind_pastern.L": (-146,), "hind_paw.L": (-10,)}},
+                     "thigh.L": (-105,), "shin.L": (-150,), "hind_pastern.L": (165,), "hind_paw.L": (-110,)}},
     "give_paw": {"paws": {"front.L": (-70, 60)}, "fk": {"head": (0, 18, 0)}},
     # hocks by IK onto the floor under the hip, feet flat forward (owner's circle): aims alone left the folded leg
     # in the air; the folded aims stay as the IK's starting shape so the knee bends forward, not back
