@@ -483,12 +483,15 @@ def refine_pad(cg, allowed, feat):
     """Every edge of the pad's faces cut once (2 x 2 per face; the parity closure carries it through the ring between the
     block's boundary and the pad outline). Pad faces = those whose centre lies in the outline, seen from the front."""
     def pad_faces():
-        out = set()
+        ed, out = edges_of(cg.faces), set()
         for i in allowed:
             f = cg.faces[i]
             if f is not None and inside(feat["outline"], np.mean([(cg.co[v][0], cg.co[v][2]) for v in f], axis=0)):
                 out.add(i)
-        return out
+        # A pad cell with a neighbour outside the window (an upturned boxer nose runs up to the lids' own faces) stays whole:
+        # the parity closure only walks allowed faces, so a cut edge into a walled-off face left it with one mark.
+        return {i for i in out if all(g in allowed for e in zip(cg.faces[i], cg.faces[i][1:] + cg.faces[i][:1])
+                                      for g in ed[frozenset(e)])}
     marked = {}
     for i in pad_faces():
         f = cg.faces[i]
@@ -516,22 +519,35 @@ def nostril_commas(cg, allowed, pad, feat):
         mid = np.mean([cg.co[v] for v in cg.faces[cell]], axis=0)
         ring, kids = inset(cg.co, cg.faces, cg.piece, [cell], NOSTRIL_INSET)
         allowed.update(kids)
-        tail = max(ring, key=lambda v: sign * (cg.co[v][0] - mid[0]) - 0.5 * (cg.co[v][2] - mid[2]))
+        if made:    # the second tail is the first one's mirror: two corners of a tilted cell can score alike and pick unmirrored
+            tail = min(ring, key=lambda v: np.linalg.norm(cg.co[v] - made[0][2] * (-1, 1, 1)))
+        else:
+            tail = max(ring, key=lambda v: sign * (cg.co[v][0] - mid[0]) - 0.5 * (cg.co[v][2] - mid[2]))
+        was = cg.co[tail].copy()
         cg.co[tail] = cg.co[tail] + NOSTRIL_TAIL * (cg.co[tail] - mid) * np.array((1.0, 0.0, 1.0))
-        made.append((ring, cell))
+        made.append((ring, cell, was))
     return made
 
 
 def dent_nostrils(cg, tg, made, feat):
-    """Each nostril's ring and cell pushed NOSTRIL_DENT of its half width into the target's skin, along its normal."""
+    """Each nostril's ring and cell pushed NOSTRIL_DENT of its half width into the target's skin, along its normal. The first
+    nostril is dented and the second is its mirror vertex for vertex: the target is not symmetric, and on a boxer's upturned
+    nose the left nostril's nearest skin was 6 mm across the pad, which left that ring with no mirror (symmetrize_new)."""
     from mathutils import Vector
     depth = NOSTRIL_DENT * feat["nostril"][2]
-    keep = []
-    for ring, cell in made:
-        for v in set(ring) | set(cg.faces[cell]):
-            p, n, _i, _d = tg["skin"].find_nearest(Vector(cg.co[v]))
-            cg.co[v] = np.array(p) - depth * np.array(n)
-            keep.append(v)
+    keep, first = [], {}
+    for ring, cell, _was in made:
+        mine = set(ring) | set(cg.faces[cell])
+        if first:
+            for v in mine:
+                u = min(first, key=lambda w: np.linalg.norm(first[w][0] * (-1, 1, 1) - cg.co[v]))
+                cg.co[v] = first[u][1] * (-1, 1, 1)
+        else:
+            for v in mine:
+                p, n, _i, _d = tg["skin"].find_nearest(Vector(cg.co[v]))
+                first[v] = (cg.co[v].copy(), np.array(p) - depth * np.array(n))
+                cg.co[v] = first[v][1]
+        keep.extend(mine)
     return keep
 
 
@@ -539,11 +555,11 @@ FIT_ROUNDS = 20
 FIT_CAP = 3.0                   # mm a vertex may move per fit round (retopo_head.MISS_CAP)
 
 
-def fit_new(rf, cg, tg, new, src):
+def fit_new(rf, cg, tg, new, src, hold=()):
     """Move the new vertices and their neighbours until the SUBDIVIDED surface lies on the target's skin (the part of
     retopo_head.fit_limit the new loops need: it moves every head vertex, this one only the muzzle's, so the eyes and the
     rest of the R1 fit stay as they are). Works on a throwaway object built from `cg`, vertex order kept; returns the moved
-    ids. Why: the cage's control points stand outside the target, so denser loops over the same points would stand proud
+    ids. `hold`: vertices the fit leaves alone. Why: the cage's control points stand outside the target, so denser loops over the same points would stand proud
     of it by more than the Multires detail's 6 mm reach."""
     from mathutils import Vector
     rh, rv = rf.rh, rf.rv
@@ -556,7 +572,7 @@ def fit_new(rf, cg, tg, new, src):
     # by different amounts and folds a cell thinner than the pull (the beagle's muzzle side wall, 1-5 mm cells: 190 crossings).
     # Held where it is, the loop through it stays on its cage edge and the surface keeps its R1 shape.
     thin = {v for q in faces for a, b in zip(q, np.roll(q, -1)) if np.linalg.norm(co[a] - co[b]) < SLIVER_SHARE * LIP_SPACE for v in (a, b) if v not in new}
-    free = sorted((set(new) | {w for v in new for w in nb[v]}) - thin)
+    free = sorted((set(new) | {w for v in new for w in nb[v]}) - thin - set(hold))
     mirror = rh.mirror_by_tree(co, 0.05)
     obj = rh.make_object("k9_muzzle_fit", co, faces, fpiece, src)
     for _ in range(FIT_ROUNDS):
@@ -628,7 +644,9 @@ def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
         allowed.update(kids)
         report["passes"].append(("lip", len(made), extra))
     new = list(range(n0, len(cg.co)))
-    report["fitted"] = len(fit_new(rf, cg, tg, new, src))
+    # The nostril rings are held: dent_nostrils places them on the skin itself, and the fit drew a boxer's ring vertex 12 mm
+    # across the pad onto the midline (its mirror then had no partner: symmetrize_new).
+    report["fitted"] = len(fit_new(rf, cg, tg, new, src, hold={v for ring, cell, _ in commas for v in set(ring) | set(cg.faces[cell])}))
     keep = dent_nostrils(cg, tg, commas, f)
     symmetrize_new(cg, new)
     return {"new": new, "keep": keep, "report": report}
