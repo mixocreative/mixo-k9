@@ -57,3 +57,5 @@ packages it as the app's dog: a draft whose triangles changed is deleted and re-
 refused (saved projects depend on its triangles); `labrador-placeholder` is kept first in `breeds.json`. Try it
 with `--root <scratch>` first. Save the .blend before running: Blender reads the file on disk. Blender's path
 is `K9_BLENDER` or the 5.2 default.
+
+`pose-demo/` - dev-server page (`npm run dev`, then `/mixo-k9/tools/pose-demo/`): click a test pose and a face on a rigged hand-cage dog to spot bad deformation. Its `dachshund.glb` is made by `blender/export_pose_demo.py` and is not committed (gitignored). Not part of the app build.

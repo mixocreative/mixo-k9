@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Pose demo: click a pose and a face to check the rigged dog's deformation (dev server only; not in the app build).
+     Model: tools/pose-demo/dachshund.glb from blender/export_pose_demo.py. Open /mixo-k9/tools/pose-demo/ on `npm run dev`. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>K9 pose demo</title>
+  <style>
+    html, body { margin: 0; height: 100%; font: 13px system-ui, sans-serif; background: #1d1f22; color: #ddd; }
+    #app { display: flex; height: 100%; }
+    canvas { flex: 1; min-width: 0; height: 100%; outline: none; }
+    aside { flex: 0 0 190px; padding: 10px; overflow-y: auto; background: #26292d; }
+    h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #999; margin: 14px 0 6px; }
+    button { display: block; width: 100%; margin: 3px 0; padding: 6px 8px; text-align: left; border: 1px solid #3a3e44;
+             background: #2f3338; color: #ddd; border-radius: 4px; cursor: pointer; }
+    button.on { background: #c96a1b; border-color: #c96a1b; color: #fff; }
+    label { display: block; margin: 4px 0; }
+    #status { color: #999; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <aside>
+      <h2>Pose</h2><div id="poses"></div>
+      <h2>Face</h2><div id="faces"></div>
+      <h2>View</h2>
+      <label><input type="checkbox" id="wire" /> Wireframe</label>
+      <label><input type="checkbox" id="bones" /> Bones</label>
+      <button id="side">Side view</button><button id="front">Front view</button><button id="top">Three-quarter view</button>
+      <div id="status">Loading…</div>
+    </aside>
+    <canvas id="view"></canvas>
+  </div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
