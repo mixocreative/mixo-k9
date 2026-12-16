@@ -1,0 +1,180 @@
+"""Animator controls for a dog rig in the studio quadruped layout (Rigify's paw): per leg a foot control, a heel
+control hanging from it, and a pole that aims the elbow or knee. A 2-bone IK (upper arm + forearm, thigh + shin)
+reaches the heel, the pastern points at the paw, the paw copies the foot control's turn. Moving the foot carries the
+whole leg; moving the heel bends the wrist or hock. Controls are non-deform bones named ctrl_*; deform bones and
+weights are untouched. Every pose action gets the controls keyed where its own legs already are, so turning the IK
+on changes no pose.
+
+    blender -b <poses.blend> --python blender/ik_controls.py -- <rig object> <action prefix> <out.blend>
+    live:   sys.path.insert(0, r"S:/ai/k9/blender"); import ik_controls; ik_controls.install(rig, "POSES_pose_")
+
+Owner, 2026-12-17: 'make all possible thing use ik according to industry standard'. Spine, neck, head, ears and
+tail stay FK, as in studio quadruped rigs (the tail tip can still be dragged with Blender's Auto IK).
+TRAP: a 3-bone IK (to the paw) cannot hold a pose: with the foot fixed it shares the bend between knee and hock as
+it likes, and beg/scratch came back 80 deg off. Two bones with a pole have one answer, so every pose snaps exactly.
+"""
+import math
+import sys
+
+import bpy
+from mathutils import Vector
+
+# leg kind: (pastern bone, paw bone, mid bone whose head is the elbow/knee, which way that joint points)
+LEGS = {"front": ("front_pastern", "front_paw", "forearm", Vector((0, 1, 0))),   # dog elbow points back
+        "hind": ("hind_pastern", "hind_paw", "shin", Vector((0, -1, 0)))}        # dog knee (stifle) points forward
+POLE_MM = 120.0      # pole distance from its joint
+CONTROLS = "ctrl_"
+
+
+def control_names():
+    return [f"{CONTROLS}{k}_{part}.{s}" for k in LEGS for s in "LR" for part in ("paw", "heel", "pole")]
+
+
+def pole_direction(joint, start, end, fallback):
+    """Which way the joint sticks out of the line from the upper bone's head to the heel: the plane the leg bends in.
+    Used for the rest pole only; snap_actions searches each pose's pole (place_pole)."""
+    line = end - start
+    off = joint - (start + line * ((joint - start).dot(line) / line.length_squared))
+    return off.normalized() if off.length > 5 else fallback
+
+
+def add_bones(rig):
+    """Creates the control bones in edit mode. Feet and poles hang from root (a planted foot stays put when the body
+    moves); each heel hangs from its foot."""
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb = rig.data.edit_bones
+    for kind, (pastern, paw, mid, out) in LEGS.items():
+        for s in "LR":
+            p, m, pa = eb[f"{paw}.{s}"], eb[f"{mid}.{s}"], eb[f"{pastern}.{s}"]
+            foot = eb.get(f"{CONTROLS}{kind}_paw.{s}") or eb.new(f"{CONTROLS}{kind}_paw.{s}")
+            foot.head, foot.tail, foot.roll, foot.parent, foot.use_deform = p.head, p.tail, p.roll, eb["root"], False
+            heel = eb.get(f"{CONTROLS}{kind}_heel.{s}") or eb.new(f"{CONTROLS}{kind}_heel.{s}")
+            heel.head, heel.tail, heel.roll, heel.parent, heel.use_deform = pa.head, pa.tail, pa.roll, foot, False
+            pole = eb.get(f"{CONTROLS}{kind}_pole.{s}") or eb.new(f"{CONTROLS}{kind}_pole.{s}")
+            pole.head = m.head + pole_direction(m.head, m.parent.head, m.tail, out) * POLE_MM
+            pole.tail = pole.head + Vector((0, 0, 20))
+            pole.parent, pole.use_deform = eb["root"], False
+    bpy.ops.object.mode_set(mode="POSE")
+    for n in control_names():
+        rig.pose.bones[n].rotation_mode = "QUATERNION"
+
+
+def best_pole_angle(rig, con, chain):
+    """The pole angle that leaves the chain as it is at rest (searched: the closed form depends on bone rolls)."""
+    rest = {n: rig.data.bones[n].matrix_local.to_quaternion() for n in chain}
+    def error(deg):
+        con.pole_angle = math.radians(deg)
+        bpy.context.view_layer.update()
+        return sum(rig.pose.bones[n].matrix.to_quaternion().rotation_difference(rest[n]).angle for n in chain)
+    best = min(range(-180, 180, 5), key=error)
+    best = min((best + d / 4 for d in range(-20, 21)), key=error)
+    error(best)
+    return best
+
+
+def add_constraints(rig):
+    """Per leg: 2-bone IK on the mid bone to the heel (pole), pastern tracks the paw control, paw copies its turn.
+    The pole angles are searched at rest, so the rig is put to rest first (no action, no turns)."""
+    if rig.animation_data:
+        rig.animation_data.action = None
+    for pb in rig.pose.bones:
+        pb.location, pb.rotation_quaternion, pb.rotation_euler, pb.scale = (0, 0, 0), (1, 0, 0, 0), (0, 0, 0), (1, 1, 1)
+    for kind, (pastern, paw, mid, _) in LEGS.items():
+        for s in "LR":
+            pb = rig.pose.bones[f"{mid}.{s}"]
+            ik = pb.constraints.get("IK") or pb.constraints.new("IK")
+            ik.target, ik.subtarget = rig, f"{CONTROLS}{kind}_heel.{s}"
+            ik.pole_target, ik.pole_subtarget = rig, f"{CONTROLS}{kind}_pole.{s}"
+            ik.chain_count, ik.use_stretch = 2, False
+            best_pole_angle(rig, ik, [pb.name, pb.parent.name])
+            pp = rig.pose.bones[f"{pastern}.{s}"]
+            track = pp.constraints.get("to paw") or pp.constraints.new("DAMPED_TRACK")
+            track.name, track.target, track.subtarget, track.track_axis = "to paw", rig, f"{CONTROLS}{kind}_paw.{s}", "TRACK_Y"
+            pw = rig.pose.bones[f"{paw}.{s}"]
+            rot = pw.constraints.get("foot") or pw.constraints.new("COPY_ROTATION")
+            rot.name, rot.target, rot.subtarget = "foot", rig, f"{CONTROLS}{kind}_paw.{s}"
+
+
+def our_constraints(rig):
+    names = [f"{LEGS[k][i]}.{s}" for k in LEGS for s in "LR" for i in (0, 1, 2)]
+    return [c for n in names for c in rig.pose.bones[n].constraints if c.name in ("IK", "to paw", "foot")]
+
+
+def snap_actions(rig, prefix):
+    """Keys the controls in every action named prefix* where that pose's own paws, heels and knees are, read with
+    the IK off. Returns {action: worst bone turn change in degrees with the IK back on} (0 = the pose kept)."""
+    cons = our_constraints(rig)
+    deform = [pb.name for pb in rig.pose.bones if rig.data.bones[pb.name].use_deform]
+    report = {}
+    for act in [a for a in bpy.data.actions if a.name.startswith(prefix)]:
+        rig.animation_data_create().action = act
+        if act.slots:
+            rig.animation_data.action_slot = act.slots[0]
+        for c in cons:
+            c.enabled = False
+        bpy.context.scene.frame_set(1)
+        bpy.context.view_layer.update()
+        before = {n: rig.pose.bones[n].matrix.to_quaternion() for n in deform}
+        legs = []
+        for kind, (pastern, paw, mid, _) in LEGS.items():
+            for s in "LR":
+                m = rig.pose.bones[f"{mid}.{s}"]
+                legs.append((f"{CONTROLS}{kind}_pole.{s}", [m.name, m.parent.name], m.parent.head.copy(), m.head.copy(), m.tail.copy()))
+                for name, src in ((f"{CONTROLS}{kind}_paw.{s}", paw), (f"{CONTROLS}{kind}_heel.{s}", pastern)):
+                    key_matrix(rig, name, rig.pose.bones[f"{src}.{s}"].matrix.copy())   # foot first: the heel is its child
+        for c in cons:
+            c.enabled = True
+        for pole, chain, hip, knee, heel in legs:
+            place_pole(rig, pole, chain, before, hip, knee, heel)
+        bpy.context.view_layer.update()
+        # TRAP: a quaternion difference reads 0..360 deg (q and -q are one turn); fold it to 0..180
+        drift = {n: 180 - abs(180 - math.degrees(before[n].rotation_difference(rig.pose.bones[n].matrix.to_quaternion()).angle))
+                 for n in deform}
+        worst = max(drift, key=drift.get)
+        report[act.name] = (round(drift[worst], 1), worst)
+    return report
+
+
+def key_matrix(rig, name, matrix):
+    pb = rig.pose.bones[name]
+    pb.matrix = matrix
+    bpy.context.view_layer.update()
+    pb.keyframe_insert("location", frame=1)
+    pb.keyframe_insert("rotation_quaternion", frame=1)
+
+
+def place_pole(rig, pole, chain, want, hip, knee, heel):
+    """Keys the pole where the IK rebuilds this pose's upper leg best: swung round the hip-heel line in 5 deg steps,
+    then 1 deg. TRAP: a fixed rule (pole out along the bend) flipped deep folds like sit by 100 deg, because the
+    upper bone's own twist differs from rest and the hip and hock nearly meet; searching needs no rule."""
+    axis = (heel - hip).normalized()
+    centre = hip + axis * (knee - hip).dot(axis)
+    u = knee - centre
+    u = (u - axis * u.dot(axis)).normalized() if u.length > 1e-3 else axis.orthogonal().normalized()
+    v = axis.cross(u)
+    def error(deg):
+        a = math.radians(deg)
+        m = rig.pose.bones[pole].matrix.copy()
+        m.translation = knee + (u * math.cos(a) + v * math.sin(a)) * POLE_MM
+        rig.pose.bones[pole].matrix = m
+        bpy.context.view_layer.update()
+        return sum(want[n].rotation_difference(rig.pose.bones[n].matrix.to_quaternion()).angle for n in chain)
+    best = min(range(-180, 180, 5), key=error)
+    best = min(range(best - 5, best + 6), key=error)
+    error(best)
+    rig.pose.bones[pole].keyframe_insert("location", frame=1)
+
+
+def install(rig, prefix):
+    """Adds the bones and constraints and snaps every pose action. Side effects: edits the rig and the actions."""
+    add_bones(rig)
+    add_constraints(rig)
+    return snap_actions(rig, prefix)
+
+
+if __name__ == "__main__":
+    rig_name, prefix, out = sys.argv[sys.argv.index("--") + 1:][:3]
+    print("IK_CONTROLS", install(bpy.data.objects[rig_name], prefix))
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.wm.save_as_mainfile(filepath=out, copy=True)
