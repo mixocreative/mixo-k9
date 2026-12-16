@@ -78,7 +78,7 @@ function edgeRow(cage: Cage, edge: Topology['edges'][number], sharp: number): Ro
 /** Vertex point. Semi-sharp creases blend the rule of this level with the rule of the next (sharpness - 1). */
 function vertexRow(cage: Cage, topo: Topology, v: number, keepCorners: boolean): Row {
   const edges = topo.vertEdges[v];
-  const corner = keepCorners && topo.vertFaces[v].length === 1;
+  const corner = (keepCorners && topo.vertFaces[v].length === 1) || edges.length === 0; // a loose vertex stays put
   const parentSharp = edges.filter((e) => topo.sharp[e] > 0);
   const childSharp = edges.filter((e) => topo.sharp[e] > 1);
   const [parentRule, childRule] = [ruleFor(parentSharp.length, corner), ruleFor(childSharp.length, corner)];

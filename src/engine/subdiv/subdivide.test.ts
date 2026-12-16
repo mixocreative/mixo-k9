@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import labrador from './fixtures/labrador_r2.json';
 import parity from './fixtures/parity.json';
 import { type Cage, creaseToSharpness, edgeKey } from './cage';
 import { applyMap } from './sparseMap';
@@ -63,4 +64,41 @@ describe('Catmull-Clark parity with Blender 5.2 Subdivision Surface', () => {
     const ones = applyMap(subdivide(cube, 2).map, new Array(8).fill(1), 1);
     ones.forEach((x) => expect(x).toBeCloseTo(1, 12));
   });
+});
+
+// A real head cage: Labrador_r2 from labrador_r3q.blend (2196 quads, 4 loose vertices, 12 creases of 1.0, boundary All, mm),
+// Blender 5.2 Subdivision Surface on the cage alone (Multires and armature removed). Measured, not asserted exact.
+describe('real head cage (Labrador_r2, mm)', () => {
+  const head = labrador as unknown as Case;
+  /** Distance from each of ours to the nearest of theirs (a 2 mm grid), sorted ascending. */
+  function errors(ours: ArrayLike<number>, theirs: number[]): number[] {
+    const grid = new Map<string, number[]>();
+    for (let j = 0; j < theirs.length / 3; j++) {
+      const key = [0, 1, 2].map((a) => Math.floor(theirs[j * 3 + a] / 2)).join();
+      grid.set(key, [...(grid.get(key) ?? []), j]);
+    }
+    const out: number[] = [];
+    for (let i = 0; i < ours.length / 3; i++) {
+      const c = [0, 1, 2].map((a) => Math.floor(ours[i * 3 + a] / 2));
+      let best = Infinity;
+      for (let d = 0; d < 27; d++) {
+        for (const j of grid.get(`${c[0] + (d % 3) - 1},${c[1] + (Math.floor(d / 3) % 3) - 1},${c[2] + Math.floor(d / 9) - 1}`) ?? []) {
+          best = Math.min(best, Math.hypot(ours[i * 3] - theirs[j * 3], ours[i * 3 + 1] - theirs[j * 3 + 1], ours[i * 3 + 2] - theirs[j * 3 + 2]));
+        }
+      }
+      out.push(best);
+    }
+    return out.sort((a, b) => a - b);
+  }
+  // [max mm, p99 mm] bounds, a little above what was measured (plain 0.0002 / 0.0001; limit L1 0.029, L2 0.008, p99 0.0002).
+  // The limit maxima sit on the ends of the 12 creased edges (one sharp edge ends there: the README gap).
+  const cases = [['level', false, 1, 0.001, 0.0005], ['level', false, 2, 0.001, 0.0005], ['limit', true, 1, 0.05, 0.001], ['limit', true, 2, 0.02, 0.001]] as const;
+  for (const [prefix, limit, level, maxBound, p99Bound] of cases) {
+    it(`${prefix} ${level}: max <= ${maxBound} mm, p99 <= ${p99Bound} mm`, () => {
+      const { map } = subdivide(cageOf(head), level, { limit, keepCorners: false });
+      const err = errors(applyMap(map, head.positions, 3), head[`${prefix}${level}` as 'level1']);
+      expect(err[err.length - 1]).toBeLessThan(maxBound);
+      expect(err[Math.floor(err.length * 0.99)]).toBeLessThan(p99Bound);
+    });
+  }
 });

@@ -24,8 +24,18 @@ Pure module, no Babylon, no DOM. Verified against Blender 5.2 (parity test below
 ## Parity (Blender 5.2.0 LTS, creases ON, 1e-5 relative; `Use Limit Surface` OFF exact, ON see below)
 9 cages x level 1 and 2, all matching: plain cube, one edge 0.3 and 1.0, a ring 0.2 and 1.0, an asymmetric chain, a
 prism with triangles, an open grid with creases (Keep Corners and All). Blender numbers level 2 differently, so the test
-matches vertices one-to-one by position. Not covered: a real head cage. The shipped breed GLBs are triangulated (no quad
-cage in the package), so `readBreedMesh` cannot give one; the cage must come from the cut head's quads.
+matches vertices one-to-one by position. The shipped breed GLBs are triangulated (no quad cage in the package), so the real-cage test reads a fixture exported from Blender instead.
+
+### Real head cage (`fixtures/labrador_r2.json`, Labrador_r2 of `labrador_r3q.blend`, 2196 quads, 12 creases of 1.0, mm)
+Blender 5.2 Subdivision Surface on the cage (modifier stack of the file is Multires + Armature, both removed; the cage uses boundary All, so `keepCorners: false`). Four loose vertices stay put.
+
+| | max | p99 |
+| --- | --- | --- |
+| Use Limit Surface OFF, level 1 and 2 | 0.0002 mm | 0.0001 mm |
+| Limit ON, level 1 | 0.029 mm | 0.0002 mm |
+| Limit ON, level 2 | 0.008 mm | 0.0002 mm |
+
+The limit worst vertices are the ends of the creased edges (a vertex where exactly one sharp edge ends: the gap below), not the eyelid corners. The fixture is 3.3 MB; regenerate by running `exportParity.py`-style export on a copy of the file.
 
 ## Not done (known gaps)
 - **Use Limit Surface is on (`limit: true`, `limit.ts`), but 5 of 18 parity cases are inexact** (a fractional crease blends the crease and smooth stencils by its sharpness, still 0.06 off): the smooth stencil

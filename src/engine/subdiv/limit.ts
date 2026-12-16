@@ -14,7 +14,7 @@ export function limitMap(cage: Cage, options: SubdivOptions = {}): SparseMap {
     const edges = topo.vertEdges[v];
     const other = (e: number) => (topo.edges[e].a === v ? topo.edges[e].b : topo.edges[e].a);
     const sharp = edges.filter((e) => topo.sharp[e] > 0);
-    const corner = (keepCorners && topo.vertFaces[v].length === 1) || sharp.length >= 3;
+    const corner = (keepCorners && topo.vertFaces[v].length === 1) || sharp.length >= 3 || edges.length === 0;
     const sharpRow = (rule: 'smooth' | 'crease' | 'corner', scale: number) => {
       if (rule === 'corner') addWeight(row, v, scale);
       else if (rule === 'crease') {
