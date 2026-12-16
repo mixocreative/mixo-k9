@@ -228,6 +228,12 @@ def apply_anatomy(eb, cage_co, to_rig, left):
         for name, (parent, head, tail) in helpers.items():
             b = eb.get(name) or eb.new(name)
             b.head, b.tail, b.parent, b.use_deform = to_rig @ head, to_rig @ tail, eb[parent], True
+    # tail_root: a twin of tail.01 that turns half as far (set per pose by export_pose_demo, per frame by the demo
+    # page). The skin between rump and tail rides it, so the root bends in two half steps instead of pinching
+    # (owner: 'tail still tear apart', 2026-12-17). Named without 'tail.' so the tail-chain code never counts it.
+    t1 = eb["tail.01"]
+    tr = eb.get("tail_root") or eb.new("tail_root")
+    tr.head, tr.tail, tr.roll, tr.parent, tr.use_deform = t1.head, t1.tail, t1.roll, t1.parent, True
 
 
 def add_auto_scapula(rig, share=None):
@@ -291,7 +297,7 @@ def main():
                 placed.append(b.name)
     if "--anatomy" in sys.argv:
         apply_anatomy(eb, cage_co, to_rig, left)
-        placed += [b.name for b in eb if b.name.startswith(("breast.", "haunch."))]
+        placed += [b.name for b in eb if b.name.startswith(("breast.", "haunch.", "tail_root"))]
     # eye and lid bones stay put: add_eyeballs.py finds the owner's carved eye slit from the cage and moves them there
     # (the photo map put the eye 9 mm off, and the slit search then took a 48 mm crease for the eye)
     placed += [b.name for b in eb if b.name.startswith(("eye.", "eyelid."))]

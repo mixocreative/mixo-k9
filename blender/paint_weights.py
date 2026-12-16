@@ -57,7 +57,8 @@ def tail_tube(rig, co, to_cage):
 
 
 TAIL_FADE = (-0.6, 0.5)   # along tail.01 (0 = its head, 1 = its tail): pelvis-to-tail blend runs between these
-TAIL_FADE_R_MM = 24.0      # only skin this close to the tail.01 line (the root of the tail) is blended
+TAIL_FADE_R_MM = (24.0, 44.0)   # skin this close to the tail.01 line is re-split in full, fading to none at the second
+TAIL_HELPER = "tail_root"  # half-turn twin of tail.01 (bones_from_photo --anatomy); owns the middle of the ramp
 
 
 def fade_tail_root(W, gi, rig, co, to_cage):
@@ -73,16 +74,29 @@ def fade_tail_root(W, gi, rig, co, to_cage):
     keep = np.clip((t - TAIL_FADE[0]) / (TAIL_FADE[1] - TAIL_FADE[0]), 0, 1)
     keep = keep * keep * (3 - 2 * keep)   # smoothstep: no crease where the ramp starts or ends
     tails = [gi[n] for n in gi if n.startswith("tail.")]
-    root = (r < TAIL_FADE_R_MM) & (t > TAIL_FADE[0]) & (t < TAIL_FADE[1])
+    # TRAP: a hard radius edge left a step between re-split and untouched skin, seen as fins beside the root
+    reach = np.clip((TAIL_FADE_R_MM[1] - r) / (TAIL_FADE_R_MM[1] - TAIL_FADE_R_MM[0]), 0, 1)
+    root = (reach > 0) & (t > TAIL_FADE[0]) & (t < TAIL_FADE[1])
+    before = W.copy()
     tail_sum = W[:, tails].sum(axis=1)
-    pool = W[:, gi["pelvis"]] + tail_sum
-    want = keep * pool
+    helper = gi.get(TAIL_HELPER)
+    pool = W[:, gi["pelvis"]] + tail_sum + (W[:, helper] if helper is not None else 0)
+    # pelvis -> tail_root -> tail: each neighbour pair differs by half the tail's turn, so a linear blend between them
+    # keeps the skin on the arc instead of cutting the corner (the pinch). Without the helper: pelvis -> tail.
+    if helper is None:
+        mid, want = np.zeros(len(co)), keep * pool
+    else:
+        mid = (1 - np.abs(2 * keep - 1)) * pool
+        want = np.clip(2 * keep - 1, 0, 1) * pool
     for i in np.where(root)[0]:
         if tail_sum[i] > 1e-6:
             W[i, tails] *= want[i] / tail_sum[i]
         else:
             W[i, gi["tail.01"]] = want[i]
-        W[i, gi["pelvis"]] = pool[i] - want[i]
+        if helper is not None:
+            W[i, helper] = mid[i]
+        W[i, gi["pelvis"]] = pool[i] - want[i] - mid[i]
+        W[i] = reach[i] * W[i] + (1 - reach[i]) * before[i]
 
 
 EAR_ROOT_ROUNDS = 4   # rings of head-to-ear blend at each ear root
@@ -123,9 +137,14 @@ def main():
     me = cage.data
     to_cage = cage.matrix_world.inverted() @ rig.matrix_world
     co = np.array([v.co[:] for v in me.vertices])
+    if TAIL_HELPER in rig.data.bones and TAIL_HELPER not in cage.vertex_groups:   # heat may have left it no group
+        cage.vertex_groups.new(name=TAIL_HELPER)
     groups = deform_groups(cage, rig)
     gi = {g.name: k for k, g in enumerate(groups)}
     W = weight_matrix(cage, groups)
+    if TAIL_HELPER in gi:   # its bone-heat share (it sits on tail.01) goes to tail.01; fade_tail_root sets it afresh
+        W[:, gi["tail.01"]] += W[:, gi[TAIL_HELPER]]
+        W[:, gi[TAIL_HELPER]] = 0
     before_low = int((W.sum(1) < 0.99).sum())
     # 3. helpers: half to the limb, half to the body bone
     for side in ("L", "R"):
