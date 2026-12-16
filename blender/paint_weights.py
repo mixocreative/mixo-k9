@@ -56,22 +56,33 @@ def tail_tube(rig, co, to_cage):
     return names, (r > TAIL_TUBE_MM) & (seg < 2)
 
 
-TAIL_FADE = (-0.15, 0.35)   # along tail.01 (0 = its head, 1 = its tail): tail weight fades in between these
+TAIL_FADE = (-0.6, 0.5)   # along tail.01 (0 = its head, 1 = its tail): pelvis-to-tail blend runs between these
+TAIL_FADE_R_MM = 24.0      # only skin this close to the tail.01 line (the root of the tail) is blended
 
 
 def fade_tail_root(W, gi, rig, co, to_cage):
-    """Tail weight fades in across the tail root instead of reaching into the rump. Smoothing spread ~27% tail.01
-    onto the rump behind the root, and in sit (rump down, tail flat on the floor) that skin was dragged after the
-    tail and tore (owner screenshot, 2026-12-17). Skin at the root bends half with the pelvis, half with the tail."""
+    """Pelvis and tail share the root skin on a smooth ramp, both ways. TRAP: only taking tail weight off the rump
+    left the top of the root jumping from 91% pelvis to 75% tail between two rings 16 mm apart, and in sit the
+    skin folded on that one edge ('tail still tear off the butt', owner, 2026-12-17). Within the root, the
+    pelvis+tail pool is re-split so the tail share follows a smoothstep along tail.01, spread over three rings."""
     b = rig.data.bones["tail.01"]
     a, e = np.array((to_cage @ b.head_local)[:]), np.array((to_cage @ b.tail_local)[:])
-    t = (co - a) @ (e - a) / ((e - a) @ (e - a))
+    axis = e - a
+    t = (co - a) @ axis / (axis @ axis)
+    r = np.linalg.norm((co - a) - np.outer(t, axis), axis=1)
     keep = np.clip((t - TAIL_FADE[0]) / (TAIL_FADE[1] - TAIL_FADE[0]), 0, 1)
-    keep = keep * keep * (3 - 2 * keep)   # smoothstep: no crease where the fade starts or ends
-    for n in [g for g in gi if g.startswith("tail.")]:
-        moved = W[:, gi[n]] * (1 - keep)
-        W[:, gi["pelvis"]] += moved
-        W[:, gi[n]] -= moved
+    keep = keep * keep * (3 - 2 * keep)   # smoothstep: no crease where the ramp starts or ends
+    tails = [gi[n] for n in gi if n.startswith("tail.")]
+    root = (r < TAIL_FADE_R_MM) & (t > TAIL_FADE[0]) & (t < TAIL_FADE[1])
+    tail_sum = W[:, tails].sum(axis=1)
+    pool = W[:, gi["pelvis"]] + tail_sum
+    want = keep * pool
+    for i in np.where(root)[0]:
+        if tail_sum[i] > 1e-6:
+            W[i, tails] *= want[i] / tail_sum[i]
+        else:
+            W[i, gi["tail.01"]] = want[i]
+        W[i, gi["pelvis"]] = pool[i] - want[i]
 
 
 EAR_ROOT_ROUNDS = 4   # rings of head-to-ear blend at each ear root
