@@ -3,7 +3,8 @@
 The owner cuts the mouth as a closed slit along the lip line (Dachshund 2026-12-16), not an open gap, so the ring-growing
 of mouth_from_cut tangles on it. Here the skin within RINGS face rings of the slit is copied inward along its normals as
 the lining, each slit edge is joined to its lining copy by one quad, and the lining's outer edge is closed by bridging its
-upper half to its lower half. New vertices take the bone weights of the skin vertex they were copied from.
+upper half to its lower half. Everything below the mouth line in front of the jaw hinge then moves to the jaw bone
+(weight_jaw). New vertices take the bone weights of the skin vertex they were copied from.
 
   blender -b --factory-startup <eyes.blend> --python blender/mouth_pocket.py -- <out.blend>
 Prints one JSON line with the new self-crossings (must be 0).
@@ -15,8 +16,9 @@ Traps, both met on the Dachshund:
     sideways overlap, not a gap, and "straight in" from the upper edge runs into the lower lip (25 crossings). The upper
     lip's edge goes in up between the lips instead (UP_LIFT): 0 crossings on the drawfit cage at 1.0; the head-warped
     candidate needs 2.0 (20 -> 2).
-Debt: 10 crossings remain on the Dachshund candidate (2 lining, 8 where the cap meets it), all inside the
-closed mouth. The jaw bone gets no share yet (jaw and tongue are fused to the head by rig_handwork), so the mouth does not open.
+Debt: jaw-open test (jaw rotated about X, down): +22 crossings at 15 deg, +108 at 25 deg, and the mouth opens only a
+sliver with a reversed-facing patch inside (seen 2026-12-17). 10 crossings remain on the Dachshund candidate (2 lining, 8 where the cap meets it), all inside the
+closed mouth. The tongue is not built yet (its bones are fused to the head).
 """
 import json
 import sys
@@ -30,6 +32,7 @@ RINGS = 3            # face rings round the slit copied as the lining
 DEPTH_MM = 2.5       # lining depth under the skin where there is room
 ROOM_SHARE = 0.4     # at most this share of the way to the far skin
 CAP_INSET = 0.85     # the cap's inner ring: this share of the way from the rim to its centre
+BLEND_MM = 3.0       # the jaw's weight fades in over this much below the mouth line
 UP_LIFT = 2.0        # upper-lip edge direction: level inward + this much up (1 = 45 degrees)
 
 
@@ -42,6 +45,40 @@ def crossings(bm, since):
     tree = BVHTree.FromPolygons(co, tri3)
     return sum(1 for a, b in tree.overlap(tree) if a < b and not set(tri3[a]) & set(tri3[b])
                and (max(tri3[a]) >= since or max(tri3[b]) >= since))
+
+
+def weight_jaw(cage, rig, slit_pts, n_skin):
+    """Move the head's share to `jaw` on everything below the mouth line in front of the jaw hinge: below the slit where
+    the slit is (lower lip, chin, lower lining), and below the line from the mouth corner to the hinge behind it.
+    Returns the number of vertices given jaw weight. Blend over BLEND_MM so the cheek does not tear at the line."""
+    hinge = cage.matrix_world.inverted() @ rig.matrix_world @ rig.data.bones["jaw"].head_local
+    pts = sorted(slit_pts, key=lambda c: c.y)                 # front (-y) to back
+    corner = max(pts, key=lambda c: c.y)
+    groups = {g.name: g for g in cage.vertex_groups}
+    jaw = groups.get("jaw") or cage.vertex_groups.new(name="jaw")
+    head_ids = [groups[n].index for n in ("head", "snout") if n in groups]
+    moved = 0
+    for v in cage.data.vertices:
+        if v.co.y > hinge.y:
+            continue
+        if v.co.y <= corner.y:                                # under the slit: the lowest slit point near this y
+            near = [c.z for c in pts if abs(c.y - v.co.y) < 6.0 and abs(c.x - v.co.x) < 12.0] or [min(c.z for c in pts)]
+            line = min(near)
+        else:                                                 # behind the corner: the corner-to-hinge line
+            t = (v.co.y - corner.y) / max(hinge.y - corner.y, 1e-6)
+            line = corner.z + t * (hinge.z - corner.z)
+        share = min(1.0, max(0.0, (line - v.co.z) / BLEND_MM + 0.5))
+        if share <= 0:
+            continue
+        head_w = sum(g.weight for g in v.groups if g.group in head_ids)
+        if head_w <= 0:
+            continue
+        for g in v.groups:
+            if g.group in head_ids:
+                g.weight *= (1 - share)
+        jaw.add([v.index], head_w * share, "ADD")
+        moved += 1
+    return moved
 
 
 def ordered_loop(edges):
@@ -143,11 +180,14 @@ def main():
     bm.normal_update()
     new_crossings = crossings(bm, n_old)
     open_edges = sum(1 for e in bm.edges if e.is_boundary)
+    slit_pts = [v.co.copy() for v in border]
     bm.to_mesh(cage.data)
     cage.data.update()
+    rig = next((o for o in bpy.data.objects if o.type == "ARMATURE"), None)
+    jaw_verts = weight_jaw(cage, rig, slit_pts, n_old) if rig and "jaw" in rig.data.bones else 0
     bpy.ops.wm.save_as_mainfile(filepath=out, copy=True)
     print("MOUTH_POCKET " + json.dumps({"out": out, "slit_edges": len(slit), "lining_verts": len(new),
-                                        "cap_tris": tris, "lining_crossings": lining_crossings, "open_edges": open_edges, "new_crossings": new_crossings,
+                                        "cap_tris": tris, "jaw_verts": jaw_verts, "lining_crossings": lining_crossings, "open_edges": open_edges, "new_crossings": new_crossings,
                                         "upper": len(upper), "lower": len(lower)}))
 
 
