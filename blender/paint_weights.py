@@ -3,8 +3,8 @@ Run: blender -b <in.blend> --python blender/paint_weights.py -- <Breed> <out.ble
 Fixes found by measuring edge stretch in the test poses (owner, 2026-12-17: 'u fucking paint it'):
   1. weights summing below 1: Blender leaves the missing share at rest, so the skin tears (sums of 0.1 were seen);
   2. tail bones owning the body under the tail root (anus area went 100% tail.02);
-  3. haunch/breast helpers parented to pelvis/spine hold the rump still while the thigh swings; their weight is
-     handed to the limb and the body bone half each (the bones stay, the app ignores extra bones);
+  3. haunch/breast helpers: their bone-heat weight goes to limb + body half each (held still, it tore the skin; as a
+     raw band, it creased at the band's edge), then share_with_helpers gives each the middle of the limb-body blend;
   4. hard steps between bones: a few rounds of neighbour averaging over the body, legs and tail root.
   5. tail weight smoothed back onto the rump: re-trimmed after smoothing, fading in across the tail root.
 Head, ears, jaw, eyes and tongue weights are not smoothed (tuned separately); only the ear roots are re-blended:
@@ -59,6 +59,29 @@ def tail_tube(rig, co, to_cage):
 TAIL_FADE = (-0.6, 0.5)   # along tail.01 (0 = its head, 1 = its tail): pelvis-to-tail blend runs between these
 TAIL_FADE_R_MM = (24.0, 44.0)   # skin this close to the tail.01 line is re-split in full, fading to none at the second
 TAIL_HELPER = "tail_root"  # half-turn twin of tail.01 (bones_from_photo --anatomy); owns the middle of the ramp
+
+
+# helper: (limb, body). export_pose_demo FOLLOW turns each helper halfway between the two.
+HELPER_SEAMS = {f"{h}.{s}": (f"{limb}.{s}", body) for s in ("L", "R")
+                for h, limb, body in (("breast", "upper_arm", "spine.04"), ("haunch", "thigh", "pelvis"))}
+
+
+def share_with_helpers(W, gi, co):
+    """Where a limb and its body bone share a point, the helper takes the middle of that blend: limb share k runs
+    body -> helper -> limb as k goes 0 -> .5 -> 1. The helper turns halfway, so the armpit and groin bend in two half
+    steps instead of the straight-line blend that shrinks them; the split is continuous, so it adds no edge (a raw
+    heat band creased at its rim). Owner, 2026-12-17: the chest and butt bones 'fail to affect'."""
+    for helper, (limb, body) in HELPER_SEAMS.items():
+        if not {helper, limb, body} <= gi.keys():
+            continue
+        side = co[:, 0] > 0 if helper.endswith(".L") else co[:, 0] < 0
+        a, b = W[:, gi[limb]], W[:, gi[body]]
+        pool = a + b
+        rows = side & (a > 1e-3) & (b > 1e-3)
+        k = np.where(pool > 0, a / np.maximum(pool, 1e-9), 0)
+        W[rows, gi[helper]] += (pool * (1 - np.abs(2 * k - 1)))[rows]
+        W[rows, gi[limb]] = (pool * np.clip(2 * k - 1, 0, 1))[rows]
+        W[rows, gi[body]] = (pool * np.clip(1 - 2 * k, 0, 1))[rows]
 
 
 def fade_tail_root(W, gi, rig, co, to_cage):
@@ -184,6 +207,7 @@ def main():
             elif g.name.endswith(".R"):
                 W[co[:, 0] > 2, k] = 0
     fade_tail_root(W, gi, rig, co, to_cage)
+    share_with_helpers(W, gi, co)
     blend_ear_roots(W, gi, E)
     # 1. every vertex fully owned
     W[W < 0.01] = 0

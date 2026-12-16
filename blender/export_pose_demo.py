@@ -13,7 +13,7 @@ import math
 import sys
 
 import bpy
-from mathutils import Euler, Matrix, Quaternion, Vector
+from mathutils import Euler, Matrix, Vector
 
 FRONT = ("front_pastern", 3)   # IK bone and chain length: pastern, forearm, upper arm
 HIND = ("hind_pastern", 3)     # pastern, shin, thigh
@@ -165,7 +165,7 @@ def ease_tail(rig, aims):
     2026-12-17). Returns a new aims dict; call it after the hips are set and before apply_aim.
     Only for tails that stay off the floor: where the root sits on the floor (sit, beg) lift_tail_off_floor tipped
     the eased tail up into the air, and in beg the shortest turn swung it forward under the dog. There tail_root's
-    half turn (half_tail_root) carries the fold."""
+    half turn (follow_helpers) carries the fold."""
     eased = [f"tail.0{k}" for k in range(1, TAIL_EASE + 1)]
     given = [n for n in eased if n in aims]
     if not given:
@@ -250,16 +250,28 @@ def lift_tail_off_floor(rig, frozen):
             frozen[other] = delta @ frozen[other]
 
 
-def half_tail_root(rig, frozen):
-    """Turns tail_root halfway between the pelvis and tail.01 (paint_weights gives it the middle of the root skin).
-    The demo page applies the same rule every frame, so a tail turned by hand keeps it too."""
-    if "tail_root" not in frozen:
-        return
-    rest = rig.data.bones["pelvis"].matrix_local.inverted() @ rig.data.bones["tail.01"].matrix_local
-    turn = rest.to_quaternion().inverted() @ (frozen["pelvis"].inverted() @ frozen["tail.01"]).to_quaternion()
-    m = frozen["pelvis"] @ rest @ Quaternion().slerp(turn, 0.5).to_matrix().to_4x4()
-    m.translation = frozen["tail.01"].translation
-    frozen["tail_root"] = m
+# helper: (bone it follows, share). Each helper sits between its parent (the body) and that bone; 0.5 = halfway.
+# paint_weights gives each one the middle of the skin blend; tools/pose-demo/main.ts FOLLOW holds the same table.
+FOLLOW = {"tail_root": ("tail.01", 0.5),
+          "breast.L": ("upper_arm.L", 0.5), "breast.R": ("upper_arm.R", 0.5),
+          "haunch.L": ("thigh.L", 0.5), "haunch.R": ("thigh.R", 0.5)}
+
+
+def follow_helpers(rig, frozen):
+    """Puts each helper bone part way between where its body parent carries it and where its leader bone would carry
+    it (rotation slerped, position lerped), so the skin it owns bends in two half steps: tail_root at the tail root,
+    breast.* at the armpit, haunch.* at the groin. The demo page applies the same rule every frame."""
+    bones = rig.data.bones
+    for helper, (leader, share) in FOLLOW.items():
+        if helper not in frozen or leader not in frozen:
+            continue
+        rest = bones[helper].matrix_local
+        body = bones[helper].parent.name
+        carried = frozen[body] @ bones[body].matrix_local.inverted() @ rest
+        led = frozen[leader] @ bones[leader].matrix_local.inverted() @ rest
+        m = carried.to_quaternion().slerp(led.to_quaternion(), share).to_matrix().to_4x4()
+        m.translation = carried.translation.lerp(led.translation, share)
+        frozen[helper] = m
 
 
 def pose_frozen(rig, spec):
@@ -302,7 +314,7 @@ def pose_frozen(rig, spec):
     frozen = {pb.name: pb.matrix.copy() for pb in rig.pose.bones}
     add_scapula_share(rig, frozen)
     lift_tail_off_floor(rig, frozen)
-    half_tail_root(rig, frozen)
+    follow_helpers(rig, frozen)
     for pb, c, empty in added:
         pb.constraints.remove(c)
         bpy.data.objects.remove(empty)

@@ -8,7 +8,8 @@ import {
 
 const DOT_MM = 7;
 const MOVABLE = 'root';   // the one bone with a move arrow: moving it carries the whole dog
-const DRIVEN = new Set(['tail_root']);   // set every frame from tail.01 (main.ts), so a hand turn would be undone
+// set every frame from their leader bone (main.ts FOLLOW), so a hand turn would be undone
+const DRIVEN = new Set(['tail_root', 'breast.L', 'breast.R', 'haunch.L', 'haunch.R']);
 
 /** Bones that move skin, themselves or through a child. TRAP: haunch.* and breast.* hold no skin after
  *  paint_weights, so their dots turned nothing (owner, 2026-12-17: 'wht that bone cannot be adjust???'). */

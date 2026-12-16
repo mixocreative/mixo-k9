@@ -2,8 +2,8 @@
 // TRAP: a clip keys only its own bones, so the skeleton goes back to rest before each change (export_pose_demo.py).
 import '@babylonjs/loaders/glTF';
 import {
-  AnimationGroup, ArcRotateCamera, Color3, Color4, Engine, HemisphericLight, DirectionalLight, MeshBuilder, Quaternion, Scene,
-  SceneLoader, SkeletonViewer, StandardMaterial, Vector3, type AbstractMesh, type Skeleton,
+  AnimationGroup, ArcRotateCamera, Color3, Color4, Engine, HemisphericLight, DirectionalLight, Matrix, MeshBuilder, Quaternion, Scene,
+  SceneLoader, SkeletonViewer, StandardMaterial, Vector3, type AbstractMesh, type Skeleton, type TransformNode,
 } from '@babylonjs/core';
 import { createPoseEditor, type PoseEditor, type RingSpace } from './editor';
 
@@ -63,19 +63,42 @@ function addButtons(kind: 'pose' | 'face', names: string[]): void {
   }
 }
 
-/** tail_root turns half as far as tail.01 off the pelvis (same rule as export_pose_demo.half_tail_root), every frame,
- *  so a tail turned by hand bends at the root in two half steps instead of pinching. Both share the pelvis as
- *  parent and the same rest, so halfway is a slerp of their local rotations. */
-function followTailRoot(): void {
-  const node = (name: string) => skeleton?.bones.find((b) => b.name === name)?.getTransformNode() ?? null;
-  const helper = node('tail_root');
-  const tail = node('tail.01');
-  const restBone = skeleton?.bones.find((b) => b.name === 'tail_root');
-  if (!helper?.rotationQuaternion || !tail?.rotationQuaternion || !restBone) return;
-  const rest = new Quaternion();
-  restBone.getRestMatrix().decompose(undefined, rest);
+// helper: [bone it follows, share]; the same table as export_pose_demo.FOLLOW (change both)
+const FOLLOW: Record<string, [string, number]> = {
+  tail_root: ['tail.01', 0.5],
+  'breast.L': ['upper_arm.L', 0.5], 'breast.R': ['upper_arm.R', 0.5],
+  'haunch.L': ['thigh.L', 0.5], 'haunch.R': ['thigh.R', 0.5],
+};
+
+/** Each helper bone sits part way between where its body parent carries it and where its leader would carry it,
+ *  every frame (export_pose_demo.follow_helpers does the same per pose), so a leg or tail turned by hand still bends
+ *  the armpit, groin and tail root in two half steps. Side effect: rewrites the helpers' local transforms. */
+function followHelpers(): void {
+  const byName = new Map(skeleton?.bones.map((b) => [b.name, b]) ?? []);
+  const links = Object.entries(FOLLOW).flatMap(([helper, [leader, share]]) => {
+    const h = byName.get(helper);
+    const l = byName.get(leader);
+    const node = h?.getTransformNode();
+    const lead = l?.getTransformNode();
+    const body = node?.parent as TransformNode | null;
+    if (!h || !l || !node?.rotationQuaternion || !lead || !body) return [];
+    // TRAP: offsets come from the bind (rest) pose, not the live one: a clip already playing would bake its turn in.
+    // fromBody = the helper's rest local; fromLead = helper rest relative to the leader, in skeleton space.
+    const fromLead = Matrix.Invert(h.getAbsoluteInverseBindMatrix()).multiply(l.getAbsoluteInverseBindMatrix());
+    return [{ node, lead, body, share, fromBody: h.getRestMatrix().clone(), fromLead }];
+  });
+  const s1 = new Vector3(), s2 = new Vector3(), t1 = new Vector3(), t2 = new Vector3();
+  const q1 = new Quaternion(), q2 = new Quaternion();
   scene.onAfterAnimationsObservable.add(() => {
-    Quaternion.SlerpToRef(rest, tail.rotationQuaternion!, 0.5, helper.rotationQuaternion!);
+    for (const k of links) {
+      // row-vector maths: world = local * parentWorld
+      const carried = k.fromBody.multiply(k.body.computeWorldMatrix(true));
+      const led = k.fromLead.multiply(k.lead.computeWorldMatrix(true));
+      carried.decompose(s1, q1, t1);
+      led.decompose(s2, q2, t2);
+      const world = Matrix.Compose(s1, Quaternion.Slerp(q1, q2, k.share), Vector3.Lerp(t1, t2, k.share));
+      world.multiply(Matrix.Invert(k.body.getWorldMatrix())).decompose(k.node.scaling, k.node.rotationQuaternion!, k.node.position);
+    }
   });
 }
 
@@ -117,7 +140,7 @@ SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, un
   addButtons('pose', Object.keys(groups).filter((n) => n.startsWith('pose_')).map((n) => n.slice(5)));
   addButtons('face', Object.keys(groups).filter((n) => n.startsWith('face_')).map((n) => n.slice(5)));
   apply();
-  followTailRoot();
+  followHelpers();
   const list = document.getElementById('bone-list') as HTMLSelectElement;
   if (skeleton) editor = createPoseEditor(scene, skeleton, (bone) => { list.value = bone; });
   editor?.bones.forEach((name) => list.add(new Option(name.replace(/_/g, ' '), name)));
