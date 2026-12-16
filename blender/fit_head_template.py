@@ -8,6 +8,8 @@ D-ALLDOGS-1), are skipped. One job; it reuses the shared steps and changes none 
       e.g. B .tmp/dogbuild/breeds/beagle_r2_v2.blend --python blender/fit_head_template.py -- Beagle
            --template .tmp/dogbuild/earprint/labrador_r2q.blend --cams .tmp/dogbuild/breeds/ps_beagle/ps.json
            --out .tmp/dogbuild/breeds/beagle_tmpl_r2.blend
+      or a socket template: --template .tmp/dogbuild/breeds/beagle_r2_v2.blend --template-name Beagle (object Beagle_r2;
+      --template-object names another). A breed with no <Breed>_r2 (its R2 failed) runs from its R1 file.
       then rig_face_head.py on <tmpl_r2.blend> (R3). The input file needs <Breed>_body, <Breed>_target, <Breed>_r1
       (its neck ring ids and ear cut) and <Breed>_r2 (replaced: the new cage takes its name and collection).
       Prints one JSON line (the gates).
@@ -25,8 +27,12 @@ Steps (one function each):
 Traps:
   - Fitting needs a Subdivision, not the template's Multires: Multires does not keep the cage's vertex order, and
     fit_limit reads the subdivided point of cage vertex i at index i.
-  - The template's ears are its own built pieces (the Labrador's drop ear), carried by the head's move: the breed's
-    catalogue ear (socket_ear) needs a 12-vertex socket hole the template has not got.
+  - A template without socket rings (the Labrador's built drop ear) carries its own ears with the head's move: they
+    come out as shards on another breed (Beagle: 813 ear-vs-head). A socket template (one whose R1 seated catalogue
+    ears, e.g. Beagle_r2) holds each 12-vertex ring to a similarity of the skin round it (ring_follow: the ring keeps
+    its shape, as a part's root must) and seats the breed's own catalogue ear on it (seat_ears). Every catalogue ear
+    has the same 51-vertex, 56-quad cage (parts_v2), so the template's ear vertices are simply given the new ear's
+    positions: no new object, the lid and eye groups R3 needs survive.
 """
 import argparse
 import importlib.util
@@ -52,6 +58,8 @@ rf = load("retopo_face", "retopo_face.py")
 rh, rv = rf.rh, rf.rv
 fit = load("fit_v2", "fit_v2.py")
 lg = load("lid_geometry", "lid_geometry.py")
+so = rh.so
+pv = rh.so.pv
 
 STIFF = 0.1           # smooth_moves: mm^2 of bend against mm^2 of miss (higher: the blend round eyes and neck reaches further)
 LANDMARK_WEIGHT = 6   # each face landmark counts as this many neck-ring points in the affine (24 ring points)
@@ -59,6 +67,7 @@ EAR_FOLLOW_K = 8      # fit_v2.follow: nearest head vertices an ear vertex takes
 EYE_TURN = True       # eye_map: turn the template's eye to the photo's gaze (False: keep the template's gaze)
 EYE_HOLD = 2.2        # photo eye radii from the eye's centre inside which fit_limit and untangle leave the head alone
 EYE_SOFT = (1.5, 3.0) # template eye radii from its eye: nearer, the head takes the eye's similarity; past the second, the affine
+RING_AROUND = 2       # ring_follow: edge rings of head skin round a socket ring whose move the ring takes
 
 
 def eye_ids(obj, side):
@@ -95,6 +104,77 @@ def landmarks(points, ring, eye_c):
     return np.vstack(list(ring) + picks * LANDMARK_WEIGHT)
 
 
+def similarity(src, dst):
+    """(s, R, t) of the least-squares similarity dst ~ s R src + t (Umeyama), rows are points."""
+    a, b = src - src.mean(0), dst - dst.mean(0)
+    u, d, vt = np.linalg.svd(b.T @ a)
+    e = np.diag([1, 1, np.sign(np.linalg.det(u @ vt))])
+    rot = u @ e @ vt
+    s = float((d * np.diag(e)).sum() / (a * a).sum())
+    return s, rot, dst.mean(0) - s * src.mean(0) @ rot.T
+
+
+def ring_follow(before, after, rings, around):
+    """Each socket ring moved by the similarity its surrounding skin made from `before` to `after` (the ring keeps its
+    shape: it is a catalogue part's root). Returns `after` with the rings set and the worst shape error (mm) of the skin's fit."""
+    out, worst = after.copy(), 0.0
+    for side, ring in rings.items():
+        s, rot, t = similarity(before[around[side]], after[around[side]])
+        out[ring] = s * before[ring] @ rot.T + t
+        worst = max(worst, float(np.linalg.norm(s * before[around[side]] @ rot.T + t - after[around[side]], axis=1).max()))
+    return out, worst
+
+
+def socket_layout(obj, quads, pieces):
+    """A socket template's rings ({side: ids in D-SOCKET-1 slot order}) and each ear's own vertices in seat_ear's order
+    (seat_ears appended them that way and R2 keeps their ids); None for a template without sockets."""
+    if "socket.ear.L" not in obj.vertex_groups:
+        return None
+    slot = np.array([d.value for d in obj.data.attributes["k9_socket_slot"].data])
+    out = {}
+    for side, p in (("L", 2), ("R", 3)):
+        gi = obj.vertex_groups[f"socket.ear.{side}"].index
+        ring = np.array(sorted((v.index for v in obj.data.vertices if any(g.group == gi for g in v.groups)), key=lambda v: slot[v]))
+        own = np.setdiff1d(np.unique(quads[pieces == p]), ring)
+        if len(ring) != so.RING or np.ptp(own) != len(own) - 1:
+            raise SystemExit(f"fit_head_template: ear.{side} is not a 12-ring and one run of own vertices")
+        out[side] = (ring, own)
+    return out
+
+
+def seat_ears(obj, layout, part_id, length):
+    """The breed's catalogue ear (socket_ear.seat_ear) written into the template's ear vertices on its rings, the left
+    and its mirror; the first of retopo_head.SEAT_TRIES at which no ear crosses itself or the head (else the fewest).
+    The right ear's own vertices are the left's mirror in the same order (seat_ears built them so). Returns the report."""
+    cage = rh.coords(obj.data)
+    sub, _t, sub_piece, sub_n = rh.evaluated(obj)
+    skin = (sub[sub_piece <= 1], sub_n[sub_piece <= 1])
+    first = pv.HUG.get(part_id, (len(pv.part_shapes.PARTS[part_id]["keys"]), 0.0))[0]
+    out0 = pv.PART_FIT.get(part_id, (0.0, pv.OUT_MM))
+    (ring_l, own_l), (_ring_r, own_r) = layout["L"], layout["R"]
+    best, tried = None, []
+    for gap, more in rh.SEAT_TRIES:
+        verts, _q, scale = so.seat_ear(part_id, cage[ring_l], None if gap is None else skin, length,
+                                       hug=None if gap is None else (first, gap), fit=(out0[0], out0[1] + more))
+        pts = cage.copy()
+        pts[own_l], pts[own_r] = verts, verts * (-1, 1, 1)
+        obj.data.vertices.foreach_set("co", pts.ravel())
+        obj.data.update()
+        full, tris, pc, _n = rh.evaluated(obj)
+        cx = rh.crossings(full, tris, pc, {"earL": (2,), "earR": (3,), "headEars": (1, 2, 3), "head": (1,)})
+        bad = int(cx["headEars"] - cx["head"] + cx["earL"] + cx["earR"])
+        tried.append([gap, more, bad])
+        if best is None or bad < best[0]:
+            best = (bad, pts, scale, (gap, more))
+        if bad == 0:
+            break
+    bad, pts, scale, (gap, more) = best
+    obj.data.vertices.foreach_set("co", pts.ravel())
+    obj.data.update()
+    return {"earPart": part_id, "earScale": round(scale, 4), "earLengthMm": round(length, 1), "hugGapMm": gap, "standOffMm": more,
+            "earCrossingsAtSeat": bad, "hugTried": tried}
+
+
 def subdivided(obj):
     for md in list(obj.modifiers):
         obj.modifiers.remove(md)
@@ -121,15 +201,18 @@ def main():
     ap.add_argument("name")
     ap.add_argument("--template", required=True, help="a .blend whose <Template>_r2 passed R3")
     ap.add_argument("--template-name", default="Labrador")
+    ap.add_argument("--template-object", default=None, help="the template's cage object (default <template-name>_r2)")
     ap.add_argument("--cams", required=True, help="photo_sheet.py's .json for this breed (the photo eye)")
     ap.add_argument("--breed-id", default=None)
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     breed_id = args.breed_id or args.name.lower().replace(" ", "-")
-    r1, old = bpy.data.objects[f"{args.name}_r1"], bpy.data.objects[f"{args.name}_r2"]
+    # a breed whose R2 surgery failed has no <Breed>_r2: its R1 gives the body (the same cage_v2 ids) and is kept
+    r1 = bpy.data.objects[f"{args.name}_r1"]
+    old = bpy.data.objects.get(f"{args.name}_r2") or r1
     target = bpy.data.objects[f"{args.name}_target"]
     with bpy.data.libraries.load(os.path.abspath(args.template), link=False) as (_src, dst):
-        dst.objects = [f"{args.template_name}_r2"]
+        dst.objects = [args.template_object or f"{args.template_name}_r2"]
     obj = dst.objects[0]
     for coll in old.users_collection:
         coll.objects.link(obj)
@@ -146,6 +229,17 @@ def main():
     body = np.unique(quads[pieces == 0])
     ears = np.unique(quads[np.isin(pieces, (2, 3))])
     ring = np.array(json.loads(r1["k9_r1_neck_ring"]))
+    layout = socket_layout(obj, quads, pieces)
+    if layout:                                                   # the rings follow their skin; the ears are seated at the end
+        rings = {s: layout[s][0] for s in "LR"}
+        nbs = rv.neighbours(quads, len(pts))
+        skin_ids = set(np.unique(quads[pieces == 1]).tolist()) - set(ears.tolist())
+        around = {}
+        for s, r in rings.items():
+            grown = set(r.tolist())
+            for _ in range(RING_AROUND):
+                grown |= {n for v in grown for n in nbs[v] if n in skin_ids}
+            around[s] = np.array(sorted(grown - set(r.tolist())))
 
     # 1. body: the breed's own cage (the neck rim is in it)
     new = pts.copy()
@@ -153,7 +247,7 @@ def main():
     ring_c = new[ring].mean(0)
     ring_n = np.linalg.svd(new[ring] - ring_c)[2][2]
     ring_n = ring_n if ring_n[1] < 0 else -ring_n
-    tg, _plain = rh.socket_target(target, ring_c, ring_n, old["k9_r1_ear_y_cut"]) if old.get("k9_r1_ears") == "socket" else \
+    tg, plain = rh.socket_target(target, ring_c, ring_n, old["k9_r1_ear_y_cut"]) if old.get("k9_r1_ears") == "socket" else \
         (rh.head_target(target, ring_c, ring_n), None)
 
     # 2. eyes: the photo's frame; the template's eye block and the skin round it take its similarity
@@ -182,6 +276,8 @@ def main():
     moves = fit.smooth_moves(moves, free, free.astype(float), edges, STIFF)
     new[head] = pts[head] + moves[head]
     new[ears] = pts[ears] + fit.follow(pts[head], moves[head], pts[ears], EAR_FOLLOW_K)
+    if layout:
+        new, ring_err = ring_follow(pts, new, rings, around)
     new = rv.symmetrize(new, mirror)
     me.vertices.foreach_set("co", new.ravel())
     me.update()
@@ -192,18 +288,31 @@ def main():
     # the skin round each eye is held too: drawn onto the target's (Hunyuan's closed lids) it fell into the ball (900 crossings)
     near = np.min([np.linalg.norm(new[head] - frame[0] * f, axis=1) for f in ((1, 1, 1), (-1, 1, 1))], axis=0)
     moved = head[near > EYE_HOLD * radius]
+    if layout:                                                   # the rings are held, then follow their skin
+        moved = np.setdiff1d(moved, np.concatenate(list(rings.values())))
     rh.fit_limit(obj, moved, {}, mirror, tg["skin"], tg["skinPoints"][::3], {})
-    rounds = rh.untangle(obj, moved, mirror, rv.neighbours(quads, len(pts)))
-    after = rh.coords(me)
-    after[ears] = before[ears] + fit.follow(before[head], after[head] - before[head], before[ears], EAR_FOLLOW_K)
-    after = rv.symmetrize(after, mirror)
-    me.vertices.foreach_set("co", after.ravel())
-    me.update()
+    rounds = 0
+    for _ in range(2 if layout else 1):                          # untangle, the rings following; once more for what that crossed
+        rounds += rh.untangle(obj, moved, mirror, rv.neighbours(quads, len(pts)))
+        after = rh.coords(me)
+        after[ears] = before[ears] + fit.follow(before[head], after[head] - before[head], before[ears], EAR_FOLLOW_K)
+        if layout:
+            after, ring_err = ring_follow(before, after, rings, around)
+        after = rv.symmetrize(after, mirror)
+        me.vertices.foreach_set("co", after.ravel())
+        me.update()
+    seat = {}
+    if layout:
+        part = r1.get("k9_r1_ear_part", "ear-drop")
+        root = rh.photo_ear_root(breed_id, plain["skinPoints"], rh.photo_eye(plain["skin"], breed_id, args.cams)[0])
+        seat = seat_ears(obj, layout, part, root["length"])
+        seat["ringFitMm"] = round(ring_err, 3)
+        after = rh.coords(me)
 
     # 5. gates, the detail, gates again
     eyes = {"radiusMm": round(radius, 2), "centre": np.round(frame[0], 1).tolist(), **said, **eye_report}
-    report = {"k9": "fit-head-template", "breed": args.name, "template": args.template_name, "untangleRounds": rounds}
-    report.update(rf.gates(obj, quads, pieces, mirror, tg, eyes))
+    report = {"k9": "fit-head-template", "breed": args.name, "template": obj.name, "untangleRounds": rounds, **seat}
+    report.update(rf.gates(obj, quads, pieces, mirror, tg, eyes, socket=bool(layout)))
     report.update(gate_head(obj, tg, ring_c, ring_n))
     # the held skin round the eyes gets no detail either: it is not on the target, whose closed lids the detail would lay over it
     # (10 head crossings by the lids at rest, and R3's blink then stopped 3 mm short)
@@ -212,11 +321,14 @@ def main():
     if target.get("k9_head_from"):
         keep.append((after[ring], 0.0, rh.NECK_RELAX[0]))       # R1's two-run neck seam stays smooth
     report["detail"] = rh.add_detail(obj, tg, ring_c, ring_n, keep)
-    d = rf.gates(obj, quads, pieces, mirror, tg, eyes)
+    d = rf.gates(obj, quads, pieces, mirror, tg, eyes, socket=bool(layout))
     report["detail"].update({k: d[k] for k in ("eyeballSkin", "eyeballClearMm")}, **gate_head(obj, tg, ring_c, ring_n))
 
-    name = old.name
-    bpy.data.objects.remove(old)
+    name = f"{args.name}_r2"
+    if old is r1:
+        r1.hide_render = r1.hide_viewport = True                 # kept: R3 and the all-dogs file take <Breed>_r2
+    else:
+        bpy.data.objects.remove(old)
     obj.name, obj.data.name = name, name
     obj.hide_render = obj.hide_viewport = False
     obj["k9_template"] = args.template_name
