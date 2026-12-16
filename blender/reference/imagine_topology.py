@@ -10,7 +10,8 @@ Each stroke gets loops by its part (LAYOUT):
   tube  - everything else: the outline split at its two ends (furthest apart along its long axis) into two sides, each side
           resampled to the same number of points by arc length and joined rung by rung (a Coons-style grid): the rungs are
           the part's rings seen side on, and they bend with the part (neck, tail) where straight slices would not.
-Trap: rung count comes from the part's length over its width so the quads stay near square; `across` is how many quads one
+Legs and ears take their rings along the picture's up-down (AXIS); a nearer part hides the lines drawn under it (far to near:
+by part, legs by how low their paw sits), except eye, nose and mouth. Trap: rung count comes from the part's length over its width so the quads stay near square; `across` is how many quads one
 ring has across the visible side (the far side is the mirror, not drawn).
 """
 import json
@@ -25,6 +26,8 @@ RING_LOOPS = (1.0, 0.7, 0.4)
 RING_SPOKES = 8
 RIBBON_PX = 8
 LAYOUT = {"eye": "ring", "nose": "ring", "mouth": "ribbon", "ear": 3, "head": 6, "neck": 4, "body": 6, "leg": 3, "tail": 2}
+AXIS = {"leg": (0.0, 1.0), "ear": (0.0, 1.0)}   # image axis a part's rings run along (top to bottom); others: the outline's long axis
+SEE_THROUGH = ("eye", "nose", "mouth")         # drawn on the head, hide nothing under them
 COLOURS = {"eye": (40, 200, 255), "nose": (255, 60, 200), "mouth": (255, 40, 40), "ear": (255, 200, 0),
            "head": (120, 255, 120), "neck": (0, 220, 180), "body": (90, 150, 255), "leg": (255, 150, 30), "tail": (210, 120, 255)}
 
@@ -58,6 +61,38 @@ def tube(outline, across):
     return rungs, rails
 
 
+def sliced(outline, across, axis):
+    """(rungs, rails) of a grid cut straight across `axis` (an image direction) at even levels between the outline's ends:
+    each rung runs between the outline's outermost crossings at that level. For legs and ears: matching the two sides point
+    by point drew diagonal rungs where an irregular leg outline's sides differ in length (Dachshund front view)."""
+    p = resample(outline, 240, closed=True)[:-1]
+    axis = np.asarray(axis, float)
+    side = np.array([-axis[1], axis[0]])
+    s = p @ axis
+
+    def cut_at(level):
+        q = p - axis * level
+        cut = []
+        for a, b in zip(q, np.roll(q, -1, axis=0)):
+            da, db = a @ axis, b @ axis
+            if da * db < 0:
+                cut.append(a + (b - a) * (da / (da - db)) + axis * level)
+        if len(cut) < 2:
+            return None
+        return min(cut, key=lambda x: x @ side), max(cut, key=lambda x: x @ side)
+    probe = [c for c in (cut_at(v) for v in np.linspace(s.min(), s.max(), 22)[1:-1]) if c]
+    width = np.median([np.linalg.norm(hi - lo) for lo, hi in probe])   # typical, not widest: a wide shoulder made 3 rungs
+    n = max(3, int(round(np.ptp(s) / max(width / across, 1.0))))
+    rungs = []
+    for level in np.linspace(s.min(), s.max(), n + 1)[1:-1]:
+        c = cut_at(level)
+        if c:
+            lo, hi = c
+            rungs.append([lo + (hi - lo) * j / across for j in range(across + 1)])
+    rails = [[r[j] for r in rungs] for j in range(across + 1)]
+    return rungs, rails
+
+
 def ring(outline):
     p = resample(outline, 48, closed=True)[:-1]
     c = p.mean(axis=0)
@@ -77,15 +112,31 @@ def ribbon(line):
 def imagine(breed_id, view, strokes):
     photo = Image.open(os.path.join(IMAGES, breed_id, f"{view}.png")).convert("RGBA")
     wire = Image.new("RGBA", photo.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(wire)
-    order = ["body", "neck", "head", "leg", "tail", "ear", "mouth", "nose", "eye"]     # small parts drawn last, on top
+    order = ["body", "neck", "head", "tail", "leg", "ear", "mouth", "nose", "eye"]
+    # far to near: by part, and legs by how low their paw sits (lower in the picture = nearer the camera)
+    depth = lambda st: (order.index(st["part"]) if st["part"] in order else 0, max(p[1] for p in st["points"]))
     counts = {}
-    for st in sorted(strokes, key=lambda s: order.index(s["part"]) if s["part"] in order else 0):
+    for st in sorted(strokes, key=depth):
         part, pts = st["part"], st["points"]
         if len(pts) < 4:
             continue
+        if part not in SEE_THROUGH:                 # a nearer part hides the lines already drawn under it
+            cover = Image.new("L", photo.size, 0)
+            ImageDraw.Draw(cover).polygon([tuple(q) for q in pts], fill=255)
+            alpha = np.array(wire)[:, :, 3]
+            alpha[np.array(cover) > 0] = 0
+            wire.putalpha(Image.fromarray(alpha))
+        d = ImageDraw.Draw(wire)
         kind = LAYOUT.get(part, 3)
-        a, b = ring(pts) if kind == "ring" else ribbon(pts) if kind == "ribbon" else tube(pts, kind)
+        if kind == "ring":
+            a, b = ring(pts)
+        elif kind == "ribbon":
+            a, b = ribbon(pts)
+        elif part in AXIS:
+            a, b = sliced(pts, kind, AXIS[part])
+            a = a + [list(resample(pts, 120, closed=True))]           # the outline itself closes the grid
+        else:
+            a, b = tube(pts, kind)
         col = COLOURS.get(part, (255, 255, 255))
         for seg in list(a) + list(b):
             d.line([tuple(q) for q in seg], fill=col + (235,), width=2)
