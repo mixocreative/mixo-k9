@@ -42,7 +42,8 @@ LOWER = [("i", 3, 3)] * 3 + [("c", 5, 9)] + [("p", 4, 3), ("p", 5, 4), ("p", 6, 
 TONGUE_SHARE = 0.55      # tongue half-width = this share of the slot's half-width (it lies between the lower rows)
 TONGUE_STEP_MM = 6.0
 TONGUE_BEHIND_MM = 5.0   # the tip rests this far behind the lower incisors (at 6 mm from the slot's front it stuck out)
-TONGUE_THICK_MM = 4.0    # at most this thick; it stops 0.4 mm under the roof
+TONGUE_THICK_MM = 12.0   # printable thickness (owner, 2026-12-17: 'tongue should thicker or it wont print'); with the
+                         # mouth shut it runs up into the head's solid, unseen, and a print unions it
 SURFACE_BLEND_MM = 4.0   # the jaw's share fades in over this much difference in surface distance to the chin and to the nose
 JAW_FRONT_INSET_MM = 2.0 # the arch starts this far behind the lower lip's front
 THROAT_MM = 60.0         # nothing further behind the jaw hinge than this is looked at
@@ -193,7 +194,7 @@ def build_tongue(cav, hw):
         if pair is None:
             continue
         roof, floor = pair
-        bottom, top = floor - 0.5, min(floor + TONGUE_THICK_MM, roof - 0.4)
+        bottom, top = floor - 0.5, floor + TONGUE_THICK_MM
         zc, rz = (top + bottom) / 2, max(top - bottom, 0.8) / 2
         rings.append(y)
         for a in range(8):
