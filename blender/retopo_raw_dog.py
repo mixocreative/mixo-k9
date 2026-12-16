@@ -3,9 +3,9 @@ every photo that has a solved camera. One topology table (TOPO) builds every bre
 vertex ids across dogs; each part follows the raw dog only where the raw is trusted (TRUST).
 
   B = "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup
-  B --python blender/retopo_raw_dog.py -- <breed-id>            (one Blender job; writes .tmp/dogbuild/retopo/<id>_retopo.blend,
-                                                                   <id>_retopo.json and the sheet's tiles)
-  python blender/retopo_raw_dog.py --compose <breed-id>          (plain Python + PIL: the sheet <id>_retopo.jpg, <= 1600 px)
+  B --python blender/retopo_raw_dog.py -- <breed-id>            (one Blender job; writes .tmp/dogbuild/retopo/<id>_solved.blend,
+                                                                   <id>_solved.json and the sheet's tiles)
+  python blender/retopo_raw_dog.py --compose <breed-id>          (plain Python + PIL: the sheet <id>_solved.jpg, <= 1600 px)
 
 Steps (one function each):
   1. cameras: photo_fit.solve_camera per photo with landmarks, on the RAW dog's landmarks (rig + raw), then FROZEN:
@@ -20,7 +20,7 @@ Steps (one function each):
   5. head: a finished head cage (the breed's D-HEAD-TMPL fit, else the Labrador's placed by the rig similarity),
      its built ears dropped; its neck rim is ring 0.  Not judged here (D-HEAD-TMPL).
   6. ears: the catalogue ear (socket_ear.seat_ear) on a 12-vertex hole grown in the head at the photo's ear root.
-  7. fit: the subdivided body and legs onto the raw (trusted parts only), then photo_fit.fit (the outlines), mirrored.
+  7. fit: solve_cage (the SUBDIVIDED body and legs onto the raw, trusted parts only; D-RETOPO-RAW-1e), then photo_fit.fit (the outlines), mirrored.
   8. gates per part (body, legs, tail, ears): quads, open edges, crossings, distance to the raw; the dog: symmetry,
      watertight, ear count, faces; IoU and landmark error per view for the raw and for the result.
 Traps:
@@ -49,15 +49,19 @@ LAB = os.path.join(ROOT, ".tmp", "dogbuild", "earprint", "labrador_r2q.blend")  
 PHOTOS = os.path.join(HERE, "reference", "images")
 
 # ---- the frozen topology: the same table builds every breed (ids of body, legs and tail are equal across dogs) ----
-TOPO_VERSION = 2   # v2 (D-RETOPO-RAW-1b): hind "thigh" rings (the thigh was a missing span), free torso rings 5 -> 7 (the sagging belly)
+TOPO_VERSION = 3   # v3 (D-RETOPO-RAW-1e): legs 10 -> 12 round (hole 2 x 4 cells, 5 rings), mid-bone rings on every leg; torso rings 12 -> 20 tried and dropped (see DECISIONS)
+# v2 (D-RETOPO-RAW-1b): hind "thigh" rings (the thigh was a missing span), free torso rings 5 -> 7 (the sagging belly)
 TOPO = {
     "torsoRing": 24,                      # = the head cage's neck rim (k9_r1_neck_ring): k 0 top middle, 1..11 the dog's left, 12 bottom
-    "torso": [("free", 3), ("front", 4), ("free", 7), ("hind", 4), ("free", 1), ("rump", 1)],   # after ring 0 (the neck rim)
-    "legCols": (8, 10),                   # the leg hole: torso columns 8..10 (two cells) over the 4 'front' / 'hind' rings
-    "legRing": 10,                        # = the hole's rim: 2 x (3 rows + 2 columns)
-    "front": [("elbow", -1), ("elbow", 0), ("elbow", 1), ("wrist", -1), ("wrist", 0), ("wrist", 1), ("paw", 0.0), ("paw", 0.45), ("paw", 0.8)],
-    "hind": [("thigh", 0.25), ("thigh", 0.5), ("knee", -1), ("knee", 0), ("knee", 1), ("hock", -1), ("hock", 0), ("hock", 1), ("paw", 0.0), ("paw", 0.45), ("paw", 0.8)],
-    "pawCap": (3, 2),                     # grid cells closing a 10-ring
+    "torso": [("free", 3), ("front", 5), ("free", 8), ("hind", 5), ("free", 1), ("rump", 1)],   # after ring 0 (the neck rim)
+    "legCols": (8, 10),                   # the leg hole: torso columns 8..10 (two cells) over the 5 'front' / 'hind' rings (3 + 3 + ... see legRing)
+    "legRing": 12,                        # = the hole's rim: 2 x (4 rows + 2 columns); 3 x 3 cells (columns 7..10) crossed 279 times built, 4 x 2 cells 34
+    # b1 / b2 = a share of the bone after the chain's point 1 / 2 (the forearm / shin, the pastern): the mid-bone volume loops
+    "front": [("elbow", -1), ("elbow", 0), ("elbow", 1), ("b1", 0.3), ("b1", 0.5), ("b1", 0.7), ("wrist", -1), ("wrist", 0), ("wrist", 1),
+              ("b2", 0.5), ("paw", 0.0), ("paw", 0.22), ("paw", 0.45), ("paw", 0.62), ("paw", 0.8)],
+    "hind": [("thigh", 0.25), ("thigh", 0.4), ("thigh", 0.55), ("thigh", 0.7), ("knee", -1), ("knee", 0), ("knee", 1), ("b1", 0.3), ("b1", 0.5), ("b1", 0.7),
+             ("hock", -1), ("hock", 0), ("hock", 1), ("b2", 0.5), ("paw", 0.0), ("paw", 0.22), ("paw", 0.45), ("paw", 0.62), ("paw", 0.8)],
+    "pawCap": (4, 2),                     # grid cells closing a 12-ring
     "rumpCap": (4, 8),                    # grid cells closing the 24-ring; the tail hole is cells i 1..2, j 1..2
     "tailRing": 8,
     "tail": [0.22, 0.37, 0.52, 0.66, 0.8, 0.93],   # shares of the photo tail line; the first clear of the rump (0.1 sat inside it: 110 crossings)
@@ -76,17 +80,18 @@ JOINT_GAP = 0.18        # a joint's outer loops: this share of the shorter bone 
 BEND_R = 0.02           # the radius a joint's outer loops must clear at a bend, share of height (see joint_gap)
 LEG_TURN = 0.05         # leg ring planes: the chain's tangent averaged over +- this share of the height
 LEG_STEP = 0.015        # least spacing of leg rings, share of the dog's height
-HOLE_ROW = {"front": 0.06, "hind": 0.075}   # leg hole row spacing, share of the torso's length
-FIT_ROUNDS, FIT_DAMP = 3, 0.5   # 6 x 0.7 folded the thin legs (336 -> 1804 crossings)
+HOLE_ROW = {"front": 0.048, "hind": 0.06}   # leg hole row spacing, share of the torso's length
+THREE_DEG = 38          # the three-quarter shot's turn from the side view toward the nose
+SOLVE_ROUNDS, SOLVE_STEP, SOLVE_STOP, SOLVE_SMOOTH = 25, 0.012, 1.0, 2   # solve_cage: rounds at most, step cap (share of height), p95 residual (mm) to stop at, smoothing passes
 CLAMP_EARS = False     # clamp_ears tried (D-RETOPO-RAW-1b): Great Dane ear crossings 0 -> 120, so off until the clamp keeps the ear's folds
 SHRINK, SHRINK_FLOOR = 0.94, 0.45   # untangle_parts: a stalled ring shrinks this much a round, to this share of its size
-UNTANGLE_ROUNDS = 120    # untangle_parts: smoothing rounds at most
+UNTANGLE_ROUNDS = 300    # untangle_parts: smoothing rounds at most
 TAIL_R = (0.035, 0.012)  # tail radius at root and tip when the raw gives none, share of height
 TAIL_REACH = 2.5        # a tail ray's hit is kept within this many default radii of the line
 TORSO_BONES = ("pelvis", "spine.", "neck.", "scapula.")
 LEGS = {("L", "f"): ("upper_arm.L", "forearm.L", "front_pastern.L", "front_paw.L"),
         ("L", "h"): ("thigh.L", "shin.L", "hind_pastern.L", "hind_paw.L")}
-JOINTS = {"thigh": 0, "elbow": 1, "wrist": 2, "knee": 1, "hock": 2, "paw": 3}   # chain point index (0 = chain root)
+JOINTS = {"thigh": 0, "elbow": 1, "wrist": 2, "knee": 1, "hock": 2, "paw": 3, "b1": 1, "b2": 2}   # chain point index (0 = chain root)
 
 
 pf_ = None   # photo_fit, loaded by main() (the leg and tail sizing project through its cameras)
@@ -374,7 +379,7 @@ def build_torso(cage, ring0, path, bones, segs, tree, H):
     for kind, n in TOPO["torso"]:
         if kind in ("front", "hind"):
             d = HOLE_ROW[kind] * L
-            plan.append((kind, [centre[kind] + (i - 1.5) * d for i in range(n)]))
+            plan.append((kind, [centre[kind] + (i - 0.5 * (n - 1)) * d for i in range(n)]))
         elif kind == "rump":
             plan.append((kind, [L]))
         else:
@@ -543,7 +548,7 @@ def build_leg(cage, hole, bones, kind, tree, segs, H, ph=None):
     s = []
     for joint, off in plan:
         i = JOINTS[joint]
-        if joint in ("paw", "thigh"):              # a share of the bone itself (the hind thigh: hip -> knee)
+        if joint in ("paw", "thigh", "b1", "b2"):  # a share of the bone itself (the hind thigh: hip -> knee)
             s.append(cum[i] + off * seg[i])
         else:
             s.append(cum[i] + off * joint_gap(chain, i, H))
@@ -906,24 +911,63 @@ def set_points(obj, pts):
     obj.data.update()
 
 
-def fit_raw(bpy, obj, ids, cls, tree_pts, segs, mirror):
-    """Cage `ids` moved along their subdivided normal to the nearest raw point whose bone class is theirs (cls per id)."""
+def solve_cage(bpy, rh, obj, ids, cls, tree_pts, segs, mirror, E, deg, nb, H, target=None, rounds=SOLVE_ROUNDS):
+    """Solves the cage so that the SUBDIVIDED surface lands on the raw. Catmull-Clark pulls the limit surface inside its
+    cage, so a cage snapped onto the raw shrinks the dog (D-RETOPO-RAW-1e). Each round: the subdivided position of cage
+    vertex i (Blender keeps the cage's vertices first: sub[i]) -> the nearest raw point of its bone class -> the residual
+    along the subdivided normal, smoothed over the cage neighbours (SOLVE_SMOOTH passes), capped at SOLVE_STEP x height, added
+    to the cage vertex, mirrored. Where the step makes the body, legs or tail cross themselves (the raw's fused armpit and
+    groin pull a thin tube's two sides through each other: the unguarded version took the Beagle's legs from 34 to 2600
+    crossings), the cage vertices at the crossing and their neighbours go back to where they were and are FROZEN for the
+    rest of the solve. `target` (a point per cage vertex): aim there instead of at the raw (the photo fit's own
+    outline, see main). Stops at p95 residual (mm) < SOLVE_STOP or after `rounds`. E = directed cage edges (a, b), deg = their
+    count per vertex, nb = neighbour lists. Returns {"p95Mm": per round, "frozen": the vertices left where they were}."""
     from mathutils.kdtree import KDTree
     kd = KDTree(len(tree_pts))
     for i, p in enumerate(tree_pts):
         kd.insert(p, i)
     kd.balance()
     raw_cls = classify(tree_pts, segs)
-    for _ in range(FIT_ROUNDS):
+    parts = (PART["body"], PART["legs"], PART["tail"])
+    hist, frozen = [], np.zeros(len(nb), bool)
+    put = lambda c: set_points(obj, 0.5 * (c + c[mirror] * (-1, 1, 1)))
+    for _ in range(rounds):
         sub, _t, _p, nrm = evaluated(bpy, obj)
         cage = np.array([v.co[:] for v in obj.data.vertices])
+        r = np.zeros_like(cage)
         for i, c in zip(ids, cls):
-            hits = kd.find_n(sub[i], 6)
-            hits = [h for h in hits if raw_cls[h[1]] == c]
-            if hits:
-                d = (np.array(hits[0][0]) - sub[i]) @ nrm[i]
-                cage[i] += FIT_DAMP * d * nrm[i]
-        set_points(obj, 0.5 * (cage + cage[mirror] * (-1, 1, 1)))
+            hits = [h for h in kd.find_n(sub[i], 12) if raw_cls[h[1]] == c] if target is None else [(target[i], 0)]
+            if hits and not frozen[i]:
+                r[i] = ((np.array(hits[0][0]) - sub[i]) @ nrm[i]) * nrm[i]
+        live = ids[~frozen[ids]]
+        hist.append(round(float(np.percentile(np.linalg.norm(r[live], axis=1), 95)), 2) if len(live) else 0.0)
+        if hist[-1] < SOLVE_STOP:
+            break
+        for _p in range(SOLVE_SMOOTH):                # a lone vertex's residual folded its quads: smooth the displacement field
+            sm = np.zeros_like(r)
+            np.add.at(sm, E[:, 0], r[E[:, 1]])
+            r = 0.5 * r + 0.5 * sm / deg[:, None]
+        r *= np.minimum(1.0, SOLVE_STEP * H / np.maximum(np.linalg.norm(r, axis=1, keepdims=True), 1e-9))
+        r[frozen] = 0.0
+        before, now = cage, cage + r
+        for _pass in range(3):                        # undo and freeze what crosses, until nothing does (or 3 tries)
+            put(now)
+            sub, tris, sp, _n = evaluated(bpy, obj)
+            bad = np.unique(rh.crossing_vertices(sub, tris, sp, parts))
+            if not len(bad):
+                break
+            ck = KDTree(len(now))
+            for i, q in enumerate(now):
+                ck.insert(q, i)
+            ck.balance()
+            hit = {ck.find(sub[i])[1] for i in bad}
+            hit |= {n for v in hit for n in nb[v]}
+            hit = np.array(sorted(hit))
+            hit = np.concatenate([hit, mirror[hit]])
+            now = now.copy()
+            now[hit] = before[hit]
+            frozen[hit] = True
+    return {"p95Mm": hist, "frozen": int(frozen.sum())}
 
 
 # ---------------------------------------------------------------- landmarks and cameras
@@ -1001,8 +1045,10 @@ def gates(bpy, rh, obj, raw_tree_, H, untrusted):
 
 
 # ---------------------------------------------------------------- renders for the sheet
-def render_views(bpy, objs, views, cams, prefix):
-    """Per view: raw, cage wire, cage + Subsurf through the frozen camera (photo_sheet's ortho set-up)."""
+def render_views(bpy, objs, views, cams, prefix, H):
+    """Per shot (side, front from the frozen cameras; 'three' = the side camera turned THREE_DEG about the vertical, aimed at the
+    dog's middle, since the three-quarter photo has no solved camera): one render per entry of `objs` {tag: [objects]}
+    (photo_sheet's ortho set-up). Files: <prefix>_<shot>_<tag>.png."""
     from mathutils import Matrix
     sc = bpy.context.scene
     sc.render.engine = "BLENDER_WORKBENCH"
@@ -1017,12 +1063,22 @@ def render_views(bpy, objs, views, cams, prefix):
     sc.collection.objects.link(cam)
     sc.camera = cam
     hidden = {o: o.hide_render for o in bpy.data.objects}
-    for view, v in views.items():
-        R, s, t = cams[view]
-        rows, cols = v["mask"].shape
+    shots = {v: (cams[v], views[v]["mask"].shape) for v in ("side", "front") if v in views}
+    R, s, t = cams["side"]
+    rows, cols = views["side"]["mask"].shape
+    d0 = R[2] * np.sign(R[2][0] or 1.0)                 # the camera on the dog's left, turned toward the nose (-y)
+    d = unit(np.cos(np.radians(THREE_DEG)) * d0 + np.sin(np.radians(THREE_DEG)) * np.array([0, -1.0, 0]))
+    x = unit(np.cross([0, 0, 1.0], d))
+    shots["three"] = ((np.array([x, np.cross(d, x), d]), s, t), (rows, cols))
+    for view, (cm, shape) in shots.items():
+        R, s, t = cm
+        rows, cols = shape
         sc.render.resolution_x, sc.render.resolution_y = cols * 2, rows * 2
         sc.render.resolution_percentage = 100
-        middle = R[0] * (cols / 2 - t[0]) / s + R[1] * (t[1] - rows / 2) / s
+        if view == "three":
+            middle = np.array([0.0, -0.1 * H, 0.5 * H])      # near the dog's middle (x = 0)
+        else:
+            middle = R[0] * (cols / 2 - t[0]) / s + R[1] * (t[1] - rows / 2) / s
         m = Matrix(np.column_stack([R[0], R[1], R[2]]).tolist()).to_4x4()
         m.translation = tuple(middle + R[2] * 3000)
         cam.matrix_world = m
@@ -1195,15 +1251,25 @@ def main(breed_id):
         return out
     report["iouByStage"] = {"built": iou_now()}
     report["crossingsBuiltAt"] = crossing_cells(bpy, rh, obj)
-    fit_raw(bpy, obj, ids, cls, raw_pts, segs, mirror)
-    report["crossingsByStage"]["rawFit"] = stage()
-    report["iouByStage"]["rawFit"] = iou_now()
     nb = [[] for _ in range(len(pts))]
     for q in Q.tolist():
         for a, b in zip(q, q[1:] + q[:1]):
             nb[a].append(b); nb[b].append(a)
     E = np.array([(a, b) for a in range(len(nb)) for b in set(nb[a])])
     deg = np.bincount(E[:, 0], minlength=len(pts))
+    free = np.nonzero(np.isin(vpart, (PART["body"], PART["legs"], PART["tail"])))[0]
+    free = np.setdiff1d(free, np.array(sorted(cage.groups["k9.neck.ring"])))      # the neck rim is the head's
+    tubes = [new[r] for k in ("f", "h") for r in legs[k]] + [new[r] for r in tail]
+    tubes = [np.array(r) for r in tubes] + [mirror[np.array(r)] for r in tubes]
+    report["untangleFirst"] = untangle_parts(bpy, rh, obj, free, [set(x) for x in nb], mirror, rings=tubes)   # the solve starts from a cage that does not cross itself
+    report["iouByStage"]["untangled0"] = iou_now()
+    sub0 = evaluated(bpy, obj)[0]
+    report["subdividedFirstIsCage"] = bool(np.abs(sub0[:len(pts)] - np.array([v.co[:] for v in obj.data.vertices])).max() < 0.2 * H)
+    cap = body[pts[body, 1] > pts[new[rings[-1]], 1].mean() - 1.0]      # the rump ring and its cap (and the tail hole): the raw's fused tail root pulled them through the tail's rings
+    keep_ids = np.isin(ids, cap, invert=True)
+    report["solve"] = solve_cage(bpy, rh, obj, ids[keep_ids], cls[keep_ids], raw_pts, segs, mirror, E, deg, nb, H)
+    report["crossingsByStage"]["solved"] = stage()
+    report["iouByStage"]["solved"] = iou_now()
 
     def mean(p):
         z = np.zeros_like(p)
@@ -1217,16 +1283,17 @@ def main(breed_id):
                           ears=[(np.array(sorted(set(new[ears[s]]))), s) for s in "LR"])
     set_points(obj, 0.5 * (fitted + fitted[mirror] * (-1, 1, 1)))
     report["photoFit"] = hist[-1] if hist else None
+    # the photo fit moved the cage by its own cheap smoothing of the surface (pf.smoothed): solve again so that the SUBDIVIDED
+    # surface lands where the fit saw its outline
+    tgt = pf.smoothed(np.array([v.co[:] for v in obj.data.vertices]), mean)
+    report["solvePhoto"] = solve_cage(bpy, rh, obj, ids[keep_ids], cls[keep_ids], raw_pts, segs, mirror, E, deg, nb, H, target=tgt)
+    report["iouByStage"]["solvedPhoto"] = iou_now()
     ear_L = np.array(sorted(set(new[ears["L"]])))
     report["ears"]["clampedVerts"] = 0 if not CLAMP_EARS else clamp_ears(obj, ear_L, np.array([v.co[:] for v in obj.data.vertices])[sorted(set(new[rims["L"]]))].mean(0),
                                                mirror, views, cams)
     report["ears"]["thicknessP5Mm"] = thicken_ears(bpy, rh, obj, np.array(sorted(set(new[ears["L"]]))), mirror, 1.2 / 80 * H)
     report["crossingsByStage"]["photoFit"] = stage()
     report["iouByStage"]["photoFit"] = iou_now()
-    free = np.nonzero(np.isin(vpart, (PART["body"], PART["legs"], PART["tail"])))[0]
-    free = np.setdiff1d(free, np.array(sorted(cage.groups["k9.neck.ring"])))      # the neck rim is the head's
-    tubes = [new[r] for k in ("f", "h") for r in legs[k]] + [new[r] for r in tail]
-    tubes = [np.array(r) for r in tubes] + [mirror[np.array(r)] for r in tubes]
     report["untangle"] = untangle_parts(bpy, rh, obj, free, [set(x) for x in nb], mirror, rings=tubes)
     p = np.array([v.co[:] for v in obj.data.vertices])
     set_points(obj, 0.5 * (p + p[mirror] * (-1, 1, 1)))
@@ -1239,9 +1306,18 @@ def main(breed_id):
     seen_res = judge(pf, views, cams, sub, tris, m_sub)
     report["views"] = {v: {"raw": {k: seen_raw[v][k] for k in ("iou", "landmarkMm")},
                            "result": {k: seen_res[v][k] for k in ("iou", "landmarkMm")}} for v in views}
-    np.savez_compressed(os.path.join(OUT, f"{breed_id}_drawn.npz"), **{v: seen_res[v]["drawn"] for v in views})
+    np.savez_compressed(os.path.join(OUT, f"{breed_id}_solved_drawn.npz"), **{v: seen_res[v]["drawn"] for v in views})
     # renders, the .blend
     raw.color, obj.color = (0.62, 0.7, 0.78, 1), (0.8, 0.7, 0.58, 1)
+    old_objs = [None]
+    old_blend = os.path.join(OUT, f"{breed_id}_retopo.blend")
+    if os.path.exists(old_blend):
+        with bpy.data.libraries.load(old_blend, link=False) as (_s, dst):
+            dst.objects = [f"{name}_retopo"]
+        old_objs = list(dst.objects)
+        for o in old_objs:
+            coll.objects.link(o)
+            o.color = (0.8, 0.7, 0.58, 1)
     wire = bpy.data.objects.new(f"{name}_retopo_wire", obj.data)
     coll.objects.link(wire)
     wm = wire.modifiers.new("wf", "WIREFRAME")
@@ -1251,12 +1327,13 @@ def main(breed_id):
     coll.objects.link(plain)
     plain.color = (0.85, 0.8, 0.72, 1)
     os.makedirs(os.path.join(OUT, "_tiles"), exist_ok=True)
-    render_views(bpy, {"raw": [raw], "wire": [wire, plain], "result": [obj]}, views, cams, os.path.join(OUT, "_tiles", breed_id))
+    old = [o for o in old_objs if o]                   # the previous result (D-RETOPO-RAW-1d's file), only to be rendered beside the new
+    render_views(bpy, {"raw": [raw], "old": old, "wire": [wire, plain], "result": [obj]}, views, cams, os.path.join(OUT, "_tiles", f"{breed_id}_solved"), H)
     bpy.data.objects.remove(wire); bpy.data.objects.remove(plain)
     raw.hide_set(True); rig.hide_set(True)
-    with open(os.path.join(OUT, f"{breed_id}_retopo.json"), "w") as f:
+    with open(os.path.join(OUT, f"{breed_id}_solved.json"), "w") as f:
         json.dump(report, f, indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"{breed_id}_retopo.blend"), compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, f"{breed_id}_solved.blend"), compress=True)
     print(json.dumps({k: report[k] for k in ("breed", "dog", "parts", "views")}, default=str))
 
 
@@ -1296,14 +1373,13 @@ def cage_landmarks(cage, pts, vpart, ears, rims, legs, tail, new, bones):
 
 # ---------------------------------------------------------------- the sheet (plain Python + PIL)
 def compose(breed_id):
+    """<id>_solved.jpg (<= 1600 px): rows side, front, three-quarter; columns photo | raw | old result | new result | new cage wire."""
     from PIL import Image, ImageDraw
-    rep = json.load(open(os.path.join(OUT, f"{breed_id}_retopo.json")))
-    data = np.load(os.path.join(PHOTOS, breed_id, "masks.npz"))
-    drawn = np.load(os.path.join(OUT, f"{breed_id}_drawn.npz"))
+    rep = json.load(open(os.path.join(OUT, f"{breed_id}_solved.json")))
     T = 320
-    views = list(rep["views"])
-    cols = ["photo", "raw (Hunyuan)", "cage wire", "cage + Subsurf 2", "outline: photo green, result red"]
-    sheet = Image.new("RGB", (T * 5, 24 + len(views) * (T + 20)), "white")
+    cols = ["photo", "raw (Hunyuan)", "old result (1d)", "new result (solved)", "new cage wire"]
+    rows = (("side", "side.png"), ("front", "front.png"), ("three", "front-34.png"))
+    sheet = Image.new("RGB", (T * 5, 24 + len(rows) * (T + 20)), "white")
     dr = ImageDraw.Draw(sheet)
     for c, t in enumerate(cols):
         dr.text((c * T + 6, 6), t, fill="black")
@@ -1312,26 +1388,16 @@ def compose(breed_id):
         im = im.convert("RGB"); im.thumbnail((T, T))
         bg = Image.new("RGB", (T, T), "white"); bg.paste(im, ((T - im.width) // 2, (T - im.height) // 2))
         return bg
-    for r, view in enumerate(views):
+    for r, (view, photo) in enumerate(rows):
         y = 24 + r * (T + 20)
-        v = rep["views"][view]
-        dr.text((6, y), f"{view}: IoU raw {v['raw']['iou']:.3f} / result {v['result']['iou']:.3f};  landmarks raw "
-                        f"{v['raw']['landmarkMm']} / result {v['result']['landmarkMm']} mm", fill="black")
-        rows, ccols = (int(x) for x in data[view + ".shape"][:2])
-        mask = np.unpackbits(data[view])[:rows * ccols].reshape(rows, ccols).astype(bool)
-        photo = Image.open(os.path.join(PHOTOS, breed_id, view + ".png")).convert("RGB").resize((ccols, rows))
-        tiles = [photo] + [Image.open(os.path.join(OUT, "_tiles", f"{breed_id}_{view}_{t}.png")) for t in ("raw", "wire", "result")]
-        ov = np.array(photo).copy()
-        edge = lambda m: m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1))
-        for m, colr in ((mask, (0, 200, 0)), (drawn[view], (230, 0, 0))):
-            e = edge(m)
-            e = e | np.roll(e, 1, 0) | np.roll(e, 1, 1)
-            ov[e] = colr
-        tiles.append(Image.fromarray(ov))
+        v = rep["views"].get(view)
+        dr.text((6, y), f"{view}" + (f": IoU raw {v['raw']['iou']:.3f} / new {v['result']['iou']:.3f}" if v else ": no solved camera (photo front-34)"), fill="black")
+        tiles = [Image.open(os.path.join(PHOTOS, breed_id, photo))] + \
+                [Image.open(os.path.join(OUT, "_tiles", f"{breed_id}_solved_{view}_{t}.png")) for t in ("raw", "old", "result", "wire")]
         for c, im in enumerate(tiles):
             sheet.paste(fit_tile(im), (c * T, y + 16))
     sheet.thumbnail((1600, 10000))
-    out = os.path.join(OUT, f"{breed_id}_retopo.jpg")
+    out = os.path.join(OUT, f"{breed_id}_solved.jpg")
     sheet.save(out, quality=88)
     print(out)
 
