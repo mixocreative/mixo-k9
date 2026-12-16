@@ -89,6 +89,7 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     breed, out = argv[:2]
     photo = argv[argv.index("--photo") + 1] if "--photo" in argv else None
+    pin = json.load(open(argv[argv.index("--pin") + 1])) if "--pin" in argv else None
     cage, rig = bpy.data.objects[f"{breed}_cage"], bpy.data.objects[f"{breed}_rig"]
     me = cage.data
     co = np.array([v.co[:] for v in me.vertices])
@@ -103,6 +104,10 @@ def main():
         radius = float(np.clip(RADIUS_SHARE * length, *RADIUS_MM))
     # front at the rim + PROUD_MM: a ball behind the slit's floor (first try) was hidden once Subsurf closed the slit
     ball_c = centre + outward * (rim_level + (NO_SOCKET_PROUD_MM if photo else PROUD_MM) - radius)
+    if pin:     # the owner's kept position (eye_pin.json): centre and outward from the pinned eye.L bone
+        head, tail = np.array(pin["head"]), np.array(pin["tail"])
+        ball_c, radius = head, float(np.linalg.norm(tail - head))
+        outward = (tail - head) / radius
     report = {"breed": breed, "slitCentre": [round(x, 1) for x in centre], "slitLengthMm": round(length, 1),
               "radiusMm": round(radius, 1), "rimMm": round(rim_level, 1), "outward": [round(x, 3) for x in outward]}
     bpy.context.view_layer.objects.active = rig

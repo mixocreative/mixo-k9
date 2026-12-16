@@ -1,5 +1,5 @@
 {
- "_about": "Photo landmarks, pixels [x, y] from the photo's top left, placed by eye on a 100 px grid (2026-12-16, all-dogs run). L/R are the DOG's sides (the dog's left is the image's right in a front view).",
+ "_about": "Photo landmarks, pixels [x, y] from the photo's top left, placed by eye on a 100 px grid (2026-12-16, all-dogs run). side wrist.L raised 60 px (~28 mm) on the owner's mark, 2026-12-17. L/R are the DOG's sides (the dog's left is the image's right in a front view).",
  "side": {
   "nose": [
    145,
@@ -74,8 +74,8 @@
    660
   ],
   "wrist.L": [
-   525,
-   790
+   532,
+   730
   ],
   "hip.L": [
    1130,

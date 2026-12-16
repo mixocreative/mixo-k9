@@ -1,0 +1,5 @@
+{
+  "_why": "Owner kept the eyeball where the first rigged build put it (out/v4, 2026-12-17): 'u moved my initail eyeball lcoation'. add_eyeballs --pin uses this instead of searching the cage. Left eye; the right mirrors.",
+  "head": [20.62, -230.77, 282.31],
+  "tail": [26.08, -236.95, 284.35]
+}
