@@ -116,7 +116,9 @@ def key_matrices(rig, frozen, name):
 
 
 def main():
-    breed, out = sys.argv[sys.argv.index("--") + 1:][:2]
+    args = sys.argv[sys.argv.index("--") + 1:]
+    breed, out = args[:2]
+    library = args[2] if len(args) > 2 else None   # optional .blend that keeps the baked actions for Blender's pose library
     rig = bpy.data.objects[f"{breed}_rig"]
     for pb in rig.pose.bones:   # drivers do not travel in a GLB; the auto-scapula is a Blender-side helper
         for path in ("rotation_euler", "rotation_quaternion"):
@@ -136,6 +138,8 @@ def main():
             rig.pose.bones[b].keyframe_insert("rotation_quaternion", frame=1)
         rig.animation_data.action = None
     to_rest(rig)
+    if library:
+        bpy.ops.wm.save_as_mainfile(filepath=library, copy=True)
     bpy.ops.object.select_all(action="DESELECT")
     for o in [rig] + [o for o in bpy.data.objects if o.parent is rig]:
         o.select_set(True)
