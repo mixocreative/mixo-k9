@@ -126,14 +126,32 @@ def weight_ears(cage, rig):
     return out
 
 
+def owner_bones(path, breed):
+    """{bone: (head, tail, roll)} in armature space from the owner's hand-edited rig (RIGGED_<breed>_rig, else
+    <breed>_rig) in a saved .blend. TRAP: the owner edits bones in K9_RIGGED; re-placing them from the photo threw
+    their work away ('i edeite bone position too why u redo them', 2026-12-17)."""
+    with bpy.data.libraries.load(path) as (f, t):
+        name = next(n for n in (f"RIGGED_{breed}_rig", f"{breed}_rig") if n in f.objects)
+        t.objects = [name]
+    arm = t.objects[0]
+    bpy.context.scene.collection.objects.link(arm)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    out = {b.name: (b.head.copy(), b.tail.copy(), b.roll) for b in arm.data.edit_bones}
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.data.objects.remove(arm)
+    return out
+
+
 def main():
     breed, bones_json, out = sys.argv[sys.argv.index("--") + 1:][:3]
     rig = bpy.data.objects[f"{breed}_rig"]
     cage = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith("_cage"))
-    px = json.load(open(bones_json))
+    owner = owner_bones(bones_json, breed) if bones_json.endswith(".blend") else None
+    px = {} if owner else json.load(open(bones_json))
     to_rig = rig.matrix_world.inverted() @ cage.matrix_world
     cage_co = np.array([v.co[:] for v in cage.data.vertices])
-    to_yz = photo_to_cage(px["_bbox"], cage_co)
+    to_yz = photo_to_cage(px["_bbox"], cage_co) if px else None
     left = 1.0 if (rig.matrix_world @ rig.data.bones["upper_arm.L"].head_local).x > 0 else -1.0
 
     def place(p, name, side):
@@ -157,10 +175,15 @@ def main():
             if bname in eb:
                 eb[bname].head, eb[bname].tail = place(ends[0], bname, side), place(ends[1], bname, side)
                 placed.append(bname)
+    if owner:  # the owner placed the bones by hand: take them exactly, rolls included; only the weights are redone
+        for b in eb:
+            if b.name in owner:
+                b.head, b.tail, b.roll = owner[b.name]
+                placed.append(b.name)
     # eye and lid bones stay put: add_eyeballs.py finds the owner's carved eye slit from the cage and moves them there
     # (the photo map put the eye 9 mm off, and the slit search then took a 48 mm crease for the eye)
     placed += [b.name for b in eb if b.name.startswith(("eye.", "eyelid."))]
-    if "root" in eb and "pelvis" in eb:  # the ground under the pelvis
+    if not owner and "root" in eb and "pelvis" in eb:  # the ground under the pelvis
         p = eb["pelvis"].head.copy()
         floor = (to_rig @ Vector((0, 0, cage_co[:, 2].min()))).z
         eb["root"].head, eb["root"].tail = Vector((p.x, p.y, floor)), Vector((p.x, p.y - 40.0, floor))
@@ -168,7 +191,7 @@ def main():
     # roll: every bone's X axis lateral, so a rotation about X folds it front-to-back (the fit's old rolls swung a bent
     # elbow's paw 52 mm sideways). Z faces up on a lying bone, forward (-y) on a standing one.
     up, fwd = to_rig.to_3x3() @ Vector((0, 0, 1)), to_rig.to_3x3() @ Vector((0, -1, 0))
-    for b in eb:
+    for b in ([] if owner else eb):
         b.align_roll(fwd if abs(b.vector.normalized().dot(up.normalized())) > 0.7 else up)
     # link every bone that starts where its parent ends (the owner: 'bones start and ends that meets to linked'); placing
     # needed use_connect off, and left off the chains showed as loose bones. Branches (jaw, eyes, ears, scapulae, thighs)
