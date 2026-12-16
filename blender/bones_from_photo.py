@@ -36,6 +36,7 @@ CHEST_BONE = "spine.04"
 LEG_REACH_MM = 30.0                 # a front-leg bone keeps full weight this close to its own segment...
 LEG_FADE_MM = 20.0                  # ...fading to none this much further out (the breast sits ~50 mm off the upper arm)
 ANAT_WRIST, ANAT_KNEE, ANAT_HOCK = 0.39, 0.64, 0.34  # joint height / elbow or hip height, from the Rigify wolf metarig
+SCAPULA_SHARE = 0.35                # share of the upper arm's swing the shoulder blade follows
 CROSS_MARGIN_MM = 4.0               # a side bone may weigh this far past the midline (clear_cross_side)
 DEPTH_RADIUS_MM = 12.0              # cage vertices within this (in the side plane) of a joint give its depth
 
@@ -223,6 +224,28 @@ def apply_anatomy(eb, cage_co, to_rig, left):
             b.head, b.tail, b.parent, b.use_deform = to_rig @ head, to_rig @ tail, eb[parent], True
 
 
+def add_auto_scapula(rig, share=None):
+    """Each shoulder blade turns by SCAPULA_SHARE of its upper arm's swing (a driver, as in studio auto-scapula rigs:
+    a dog's scapula is held by muscle only and slides with the leg; left still, a big swing creased the shoulder).
+    A driver reads the arm's local rotation, so no dependency loop with the child bone. Blender-side only: the app's
+    leg drag does not read drivers (debt: give its solver the same share)."""
+    share = SCAPULA_SHARE if share is None else share
+    for s in ("L", "R"):
+        pb = rig.pose.bones.get(f"scapula.{s}")
+        if pb is None:
+            continue
+        pb.rotation_mode = "XYZ"
+        pb.driver_remove("rotation_euler", 0)
+        d = pb.driver_add("rotation_euler", 0).driver
+        d.type = "SCRIPTED"
+        v = d.variables.new()
+        v.name, v.type = "arm", "TRANSFORMS"
+        t = v.targets[0]
+        t.id, t.bone_target = rig, f"upper_arm.{s}"
+        t.transform_type, t.transform_space, t.rotation_mode = "ROT_X", "LOCAL_SPACE", "AUTO"
+        d.expression = f"arm * {share}"
+
+
 def main():
     breed, bones_json, out = sys.argv[sys.argv.index("--") + 1:][:3]
     rig = bpy.data.objects[f"{breed}_rig"]
@@ -290,6 +313,7 @@ def main():
     ears = weight_ears(cage, rig)
     chest = keep_legs_off_chest(cage, rig)
     RIG.fill_empty(cage)
+    add_auto_scapula(rig)
     RIG.tag_pieces(cage)
     unweighted = sum(1 for v in cage.data.vertices if not any(e.weight > 1e-4 for e in v.groups))
     assert unweighted == 0, f"{unweighted} cage vertices have no bone weight"
