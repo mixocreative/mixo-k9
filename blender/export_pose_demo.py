@@ -18,26 +18,54 @@ from mathutils import Euler, Matrix, Vector
 FRONT = ("front_pastern", 3)   # IK bone and chain length: pastern, forearm, upper arm
 HIND = ("hind_pastern", 3)     # pastern, shin, thigh
 
-# name: {"hips": (drop_mm, tilt_deg[, pivot]), "paws": {"front.L": (dy, dz) from rest}, "fk": {bone: (x, y, z) deg}}
+# name: {"hips": (drop_mm, tilt_deg[, pivot]), "chest": lift_mm (curls the loin to put the shoulders there),
+# "sideways": {bone: deg} bends the back into a C about the up axis, "paws": {"front.L": (dy, dz) from rest}, "fk": {bone: (x, y, z) deg}}
 # Tight folds (sit, lie, scratch) are FK: a 3-bone IK flips the hock up when the leg must fold hard.
 # Paw offsets are along the body (y, - = forward) and up (z); a planted paw is dz 0. The tilt turns the body about
 # `pivot`: "shoulder" keeps the chest where it stands (sit: the rump goes down), "hip" keeps the rump (beg), and the
 # drop then lowers that point.
+TAIL_DOWN = {"tail.01": (192,), "tail.02": (176,), "tail.03": (180,), "tail.04": (180,), "tail.05": (180,)}
+
+TAIL_FLAT = {f"tail.0{i}": (178,) for i in range(1, 6)}
+
+
+def beg_arm(side):
+    """A begging foreleg: upper arm down the chest, forearm forward, wrist and paw hanging (photos)."""
+    return {f"upper_arm.{side}": (-82, -0.1), f"forearm.{side}": (-40, -0.1), f"front_pastern.{side}": (-90,), f"front_paw.{side}": (-100,)}
+
+
+def lying_arm(side):
+    """A lying foreleg: upper arm back to the elbow on the floor, forearm and paw flat forward."""
+    return {f"upper_arm.{side}": (-150,), f"forearm.{side}": (-3,), f"front_pastern.{side}": (-3,), f"front_paw.{side}": (-5,)}
+
+
+def hind_folded(side, thigh=-40):
+    """A sitting hind leg as the photos show it: thigh forward and a little out, shin back, hock and paw flat."""
+    return {f"thigh.{side}": (thigh, 0.25), f"shin.{side}": (192,), f"hind_pastern.{side}": (0,), f"hind_paw.{side}": (0,)}
+
+
+SITTING = {"hips": (82, -60, "hip"), "chest": 12}   # rump down, loin curled, chest up on straight forelegs
+
 POSES = {
     "stand": {},
     "walk": {"paws": {"front.L": (-45, 30), "hind.R": (35, 25)}, "fk": {"tail.01": (0, 0, 15), "head": (8, 0, 0)}},
-    "trot": {"paws": {"front.L": (-60, 45), "hind.R": (-40, 35), "front.R": (25, 0), "hind.L": (30, 0)}},
-    "give_paw": {"paws": {"front.L": (-90, 95)}, "fk": {"head": (0, 18, 0)}},
-    "sit": {"hips": (-15, -24, "shoulder"), "paws": {"front.L": (0, 0), "front.R": (0, 0)}, "fk": {"neck.01": (12, 0, 0)},
-            "aim": {"tail.01": (200,), "tail.02": (185,), "tail.03": (180,), "tail.04": (180,), "tail.05": (180,), "thigh.L": (-15,), "shin.L": (190,), "hind_pastern.L": (0,), "hind_paw.L": (0,), "thigh.R": (-15,), "shin.R": (190,), "hind_pastern.R": (0,), "hind_paw.R": (0,)}},
-    "lie_down": {"hips": (68, 0), "paws": {"front.L": (-95, 0), "front.R": (-95, 0)},
-                 "aim": {"thigh.L": (-35,), "shin.L": (205,), "hind_pastern.L": (0,), "hind_paw.L": (0,), "thigh.R": (-35,), "shin.R": (205,), "hind_pastern.R": (0,), "hind_paw.R": (0,)}},
+    "trot": {"paws": {"front.L": (-60, 45), "front.R": (25, 0)},
+             # hind legs as aims: an IK target flipped the swing hock up and pushed the planted toes into the floor
+             "aim": {"tail.01": (165,), "tail.02": (175,), "thigh.R": (-80,), "shin.R": (-150,), "hind_pastern.R": (-70,), "hind_paw.R": (-15,),
+                     "thigh.L": (-105,), "shin.L": (-135,), "hind_pastern.L": (-146,), "hind_paw.L": (-10,)}},
+    "give_paw": {"paws": {"front.L": (-70, 60)}, "fk": {"head": (0, 18, 0)}},
+    "sit": {**SITTING, "paws": {"front.L": (20, 0), "front.R": (20, 0)}, "fk": {"neck.01": (-5, 0, 0)},
+            "aim": {**TAIL_DOWN, **hind_folded("L"), **hind_folded("R")}},
+    "lie_down": {"hips": (76, 0),   # elbows and hocks on the floor, forearms forward, tail lies flat
+                 "aim": {**TAIL_FLAT, **hind_folded("L", -45), **hind_folded("R", -45), **lying_arm("L"), **lying_arm("R")}},
     "play_bow": {"hips": (0, 14, "hip"), "paws": {"front.L": (-80, 0), "front.R": (-80, 0)}, "fk": {"tail.01": (-25, 0, 0)}},
-    "beg": {"hips": (80, -65, "hip"), "fk": {"neck.01": (30, 0, 0), "head": (15, 0, 0)},
-            "aim": {"tail.01": (200,), "tail.02": (185,), "tail.03": (180,), "tail.04": (180,), "tail.05": (180,), "thigh.L": (-15,), "shin.L": (190,), "hind_pastern.L": (0,), "hind_paw.L": (0,), "thigh.R": (-15,), "shin.R": (190,), "hind_pastern.R": (0,), "hind_paw.R": (0,), "upper_arm.L": (-15, -0.5), "forearm.L": (-80, -0.2), "front_pastern.L": (-55,), "front_paw.L": (-55,), "upper_arm.R": (-15, -0.5), "forearm.R": (-80, -0.2), "front_pastern.R": (-55,), "front_paw.R": (-55,)}},
+    "beg": {"hips": (82, -85, "hip"), "fk": {"neck.01": (45, 0, 0), "head": (20, 0, 0)},   # upright, elbows to the chest, paws hanging
+            "aim": {**TAIL_DOWN, **hind_folded("L"), **hind_folded("R"), **beg_arm("L"), **beg_arm("R")}},
     "look_back": {"fk": {"spine.03": (0, 0, 12), "spine.04": (0, 0, 15), "neck.01": (0, 0, 30), "neck.02": (0, 0, 25)}},
-    "scratch": {"hips": (-15, -24, "shoulder"), "paws": {"front.L": (0, 0), "front.R": (0, 0)}, "fk": {"neck.01": (0, 0, 20), "head": (0, 20, 0)},
-                "aim": {"tail.01": (200,), "tail.02": (185,), "tail.03": (180,), "tail.04": (180,), "tail.05": (180,), "thigh.R": (-15,), "shin.R": (190,), "hind_pastern.R": (0,), "hind_paw.R": (0,), "thigh.L": (20,), "shin.L": (45,), "hind_pastern.L": (70,), "hind_paw.L": (70,)}},
+    "scratch": {**SITTING, "paws": {"front.L": (20, 0), "front.R": (20, 0)},
+                # a dachshund's back is twice its leg: it bends into a C so the head comes back to the scratching foot
+                "sideways": {"spine.02": 6, "spine.03": 4, "neck.01": 40, "neck.02": 30, "head": 15},
+                "aim": {**TAIL_DOWN, **hind_folded("R"), "thigh.L": (15, 0.8), "shin.L": (60, 0.6), "hind_pastern.L": (45, 0.4), "hind_paw.L": (40, 0.3)}},
 }
 FACES = {
     "neutral": {},
@@ -51,6 +79,7 @@ FACES = {
 }
 
 SCAPULA_SHARE = 0.35   # same share as bones_from_photo's auto-scapula driver
+LOIN = ("spine.01", "spine.02", "spine.03")   # the bones a sitting dog curls; the thorax (spine.04) stays stiff
 
 
 def to_rest(rig):
@@ -86,6 +115,38 @@ def apply_aim(rig, aims):
         bpy.context.view_layer.update()
 
 
+def turn_about_side(pb, deg, axis="X"):
+    """Turns one pose bone about a rig axis through its head: X (side) tips a forward bone down when positive,
+    Z (up) swings it toward the dog's right. World axes, because the spine bones' own rolls differ (spine.01's X
+    points up)."""
+    m = pb.matrix.copy()
+    head = m.translation.copy()
+    pb.matrix = Matrix.Translation(head) @ Matrix.Rotation(math.radians(deg), 4, axis) @ Matrix.Translation(-head) @ m
+    bpy.context.view_layer.update()
+
+
+def curl_loin(rig, lift):
+    """Curls the loin so the shoulders end `lift` mm above their standing height, found by bisection. A dachshund
+    sits with a curved back: the rump tucks to the floor while the chest stays up on straight forelegs. Tilting the
+    body as one plank to the photos' ~40 degrees sank the rump through the floor and crushed the hind legs into a lump
+    (owner screenshots, 2026-12-17)."""
+    pbs = [rig.pose.bones[n] for n in LOIN]
+    keep = [pb.rotation_quaternion.copy() for pb in pbs]
+    goal = rig.data.bones["upper_arm.L"].head_local.z + lift
+    lo, hi = -90.0, 90.0
+    for _ in range(24):
+        mid = (lo + hi) / 2
+        for pb, q in zip(pbs, keep):
+            pb.rotation_quaternion = q
+        bpy.context.view_layer.update()
+        for pb in pbs:
+            turn_about_side(pb, mid / len(pbs))
+        if rig.pose.bones["upper_arm.L"].head.z > goal:
+            lo = mid
+        else:
+            hi = mid
+
+
 def add_scapula_share(rig, frozen):
     """Bakes the auto-scapula (SCAPULA_SHARE of the upper arm's swing) into the frozen pose: drivers do not travel in a
     GLB, and without it a lifted foreleg came out from under the chest (owner screenshot, give paw)."""
@@ -115,6 +176,10 @@ def pose_frozen(rig, spec):
     pv.matrix = m
     apply_fk(rig, spec.get("fk", {}))
     bpy.context.view_layer.update()
+    if "chest" in spec:
+        curl_loin(rig, spec["chest"])
+    for name, deg in spec.get("sideways", {}).items():   # parents listed first
+        turn_about_side(rig.pose.bones[name], deg, "Z")
     apply_aim(rig, spec.get("aim", {}))
     added = []
     for limb, (dy, dz) in spec.get("paws", {}).items():
