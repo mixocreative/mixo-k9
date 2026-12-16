@@ -17,10 +17,13 @@ from mathutils import Euler, Matrix, Vector
 
 FRONT = ("front_pastern", 3)   # IK bone and chain length: pastern, forearm, upper arm
 HIND = ("hind_pastern", 3)     # pastern, shin, thigh
+HOCK = ("shin", 2)             # shin, thigh: plants the hock; pastern and paw are aimed after (see "aim_after")
 
 # name: {"hips": (drop_mm, tilt_deg[, pivot]), "chest": lift_mm (curls the loin to put the shoulders there),
-# "sideways": {bone: deg} bends the back into a C about the up axis, "paws": {"front.L": (dy, dz) from rest}, "fk": {bone: (x, y, z) deg}}
-# Tight folds (sit, lie, scratch) are FK: a 3-bone IK flips the hock up when the leg must fold hard.
+# "sideways": {bone: deg} bends the back into a C about the up axis, "paws": {"front.L"|"hind.L"|"hock.L": (dy, dz) from rest},
+# "aim_after": aims applied once the IK has placed the legs, "fk": {bone: (x, y, z) deg}}
+# Tight folds (lie, scratch, beg) are FK: a 3-bone IK flips the hock up when the leg must fold hard. Sit plants
+# the hock with a 2-bone IK (thigh, shin) started from the folded aims, then aims the pastern and paw ("aim_after").
 # Paw offsets are along the body (y, - = forward) and up (z); a planted paw is dz 0. The tilt turns the body about
 # `pivot`: "shoulder" keeps the chest where it stands (sit: the rump goes down), "hip" keeps the rump (beg), and the
 # drop then lowers that point.
@@ -39,12 +42,20 @@ def lying_arm(side):
     return {f"upper_arm.{side}": (-150,), f"forearm.{side}": (-3,), f"front_pastern.{side}": (-3,), f"front_paw.{side}": (-5,)}
 
 
+HIND_PAW_FLAT = -19   # deg: the hind paw bone's slope in stand, which lays its pad flat when the toe joint is at
+# stand height (15 mm). Only sit uses it so far: in beg, lie down and scratch the toe joint sits lower, and this
+# slope sank the pads 20 mm into the floor; they keep the level paw (0) until their feet are re-planted.
+
+
 def hind_folded(side, thigh=-40):
     """A sitting hind leg as the photos show it: thigh forward and a little out, shin back, hock and paw flat."""
     return {f"thigh.{side}": (thigh, 0.25), f"shin.{side}": (192,), f"hind_pastern.{side}": (0,), f"hind_paw.{side}": (0,)}
 
 
-SITTING = {"hips": (82, -60, "hip"), "chest": 12}   # rump down, loin curled, chest up on straight forelegs
+SIT_HOCK = (-90, -27)   # hock from rest (forward, down) mm: under the hip at stand toe-joint height (15), knee forward
+# TRAP: the hock and toe joint ride ~15 mm above the floor, as in stand; planting the hock at 5 sank the pad 18 mm in
+SIT_FEET = {f"{b}.{s}": (a,) for b, a in (("hind_pastern", 0), ("hind_paw", HIND_PAW_FLAT)) for s in "LR"}   # flat, toes forward
+SITTING = {"hips": (78, -60, "hip"), "chest": 12}   # rump down, loin curled, chest up on straight forelegs
 
 POSES = {
     "stand": {},
@@ -54,7 +65,10 @@ POSES = {
              "aim": {"tail.01": (165,), "tail.02": (175,), "thigh.R": (-80,), "shin.R": (-150,), "hind_pastern.R": (-70,), "hind_paw.R": (-15,),
                      "thigh.L": (-105,), "shin.L": (-135,), "hind_pastern.L": (-146,), "hind_paw.L": (-10,)}},
     "give_paw": {"paws": {"front.L": (-70, 60)}, "fk": {"head": (0, 18, 0)}},
-    "sit": {**SITTING, "paws": {"front.L": (20, 0), "front.R": (20, 0)}, "fk": {"neck.01": (-5, 0, 0)},
+    # hocks by IK onto the floor under the hip, feet flat forward (owner's circle): aims alone left the folded leg
+    # in the air; the folded aims stay as the IK's starting shape so the knee bends forward, not back
+    "sit": {**SITTING, "paws": {"front.L": (20, 0), "front.R": (20, 0), "hock.L": SIT_HOCK, "hock.R": SIT_HOCK},
+            "fk": {"neck.01": (-5, 0, 0)}, "aim_after": SIT_FEET,
             "aim": {**TAIL_DOWN, **hind_folded("L"), **hind_folded("R")}},
     "lie_down": {"hips": (76, 0),   # elbows and hocks on the floor, forearms forward, tail lies flat
                  "aim": {**TAIL_FLAT, **hind_folded("L", -45), **hind_folded("R", -45), **lying_arm("L"), **lying_arm("R")}},
@@ -162,6 +176,32 @@ def add_scapula_share(rig, frozen):
             frozen[b.name] = delta @ frozen[b.name]
 
 
+TAIL_SKIN_MM = 14.0   # tail bone to underside skin; the chain is kept this far above the floor (z 0)
+
+
+def lift_tail_off_floor(rig, frozen):
+    """No tail bone ends below the floor, in any pose (owner, 2026-12-17: 'tail should never exture floor'; the
+    sit tail sank 16 mm into it and the page's floor, set at the lowest point, then hung the paws in the air).
+    Each tail bone, parent first, is tipped up about its head just enough; the bones after it ride along."""
+    mw = rig.matrix_world
+    names = [b.name for b in rig.data.bones if b.name.startswith("tail.")]
+    for k, name in enumerate(names):
+        length = rig.data.bones[name].length
+        h = mw @ frozen[name].translation
+        t = mw @ (frozen[name] @ Vector((0, length, 0)))
+        if t.z >= TAIL_SKIN_MM:
+            continue
+        d = t - h
+        flat = Vector((d.x, d.y, 0)).normalized() if d.xy.length > 1e-6 else Vector((0, 1, 0))
+        rise = max(-0.95, min(0.95, (TAIL_SKIN_MM - h.z) / (d.length or 1)))   # sine of the new slope
+        want = flat * math.sqrt(1 - rise * rise) + Vector((0, 0, rise))
+        turn = d.normalized().rotation_difference(want).to_matrix().to_4x4()
+        world = Matrix.Translation(h) @ turn @ Matrix.Translation(-h)
+        delta = mw.inverted() @ world @ mw
+        for other in names[k:]:
+            frozen[other] = delta @ frozen[other]
+
+
 def pose_frozen(rig, spec):
     """Sets one pose and returns {bone: matrix} with every constraint's effect included."""
     to_rest(rig)
@@ -184,7 +224,7 @@ def pose_frozen(rig, spec):
     added = []
     for limb, (dy, dz) in spec.get("paws", {}).items():
         kind, side = limb.split(".")
-        bone, chain = FRONT if kind == "front" else HIND
+        bone, chain = {"front": FRONT, "hind": HIND, "hock": HOCK}[kind]
         pb = rig.pose.bones[f"{bone}.{side}"]
         rest_tip = rig.data.bones[pb.name].tail_local
         target = Vector((rest_tip.x, rest_tip.y + dy, rest_tip.z + dz))
@@ -195,8 +235,10 @@ def pose_frozen(rig, spec):
         c.target, c.chain_count, c.use_stretch = empty, chain, False
         added.append((pb, c, empty))
     bpy.context.view_layer.update()
+    apply_aim(rig, spec.get("aim_after", {}))   # bones past an IK chain, set where the IK left their parent
     frozen = {pb.name: pb.matrix.copy() for pb in rig.pose.bones}
     add_scapula_share(rig, frozen)
+    lift_tail_off_floor(rig, frozen)
     for pb, c, empty in added:
         pb.constraints.remove(c)
         bpy.data.objects.remove(empty)
