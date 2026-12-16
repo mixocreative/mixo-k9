@@ -337,17 +337,49 @@ def key_matrices(rig, frozen, name):
     rig.animation_data.action = None
 
 
+def owner_poses(rig, path, rig_name, prefix):
+    """Reads the poses the owner made in Blender: appends their rig (with its actions) from path, and for each action
+    named prefix+<pose> returns the bone matrices Blender evaluates there, IK controls and helper constraints included.
+    Returns {pose: frozen}. Refuses a rig whose rest bones differ from ours by more than 0.5 mm (another skeleton).
+    Side effect: the appended rig is removed again."""
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        dst.objects = [rig_name]
+        dst.actions = [n for n in src.actions if n.startswith(prefix)]   # only the assigned one comes with the rig
+    theirs = dst.objects[0]   # TRAP: keep this handle; looking the name up again can find another object
+    bpy.context.scene.collection.objects.link(theirs)
+    ours = rig.data.bones
+    off = max((ours[b.name].head_local - b.head_local).length for b in theirs.data.bones if b.name in ours)
+    assert off < 0.5, f"{rig_name} in {path} is a different skeleton (rest bones {off:.1f} mm apart)"
+    poses = {}
+    for act in dst.actions:
+        theirs.animation_data.action = act
+        if act.slots:
+            theirs.animation_data.action_slot = act.slots[0]
+        bpy.context.scene.frame_set(1)
+        bpy.context.view_layer.update()
+        poses[act.name[len(prefix):]] = {pb.name: theirs.pose.bones[pb.name].matrix.copy() for pb in rig.pose.bones}
+    bpy.data.objects.remove(theirs)
+    return poses
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
+    taken, frm = {}, None
+    if "--from" in args:   # --from <owner.blend> <rig object> <action prefix>: the owner's Blender poses win
+        i = args.index("--from")
+        frm, args = args[i + 1:i + 4], args[:i] + args[i + 4:]
     breed, out = args[:2]
     library = args[2] if len(args) > 2 else None   # optional .blend that keeps the baked actions for Blender's pose library
     rig = bpy.data.objects[f"{breed}_rig"]
+    if frm:
+        taken = owner_poses(rig, *frm)
+        print("POSE_DEMO owner poses", sorted(taken))
     for pb in rig.pose.bones:   # drivers do not travel in a GLB; the auto-scapula is a Blender-side helper
         for path in ("rotation_euler", "rotation_quaternion"):
             pb.driver_remove(path)
     bpy.context.view_layer.objects.active = rig
     for name, spec in POSES.items():
-        key_matrices(rig, pose_frozen(rig, spec), f"pose_{name}")
+        key_matrices(rig, taken.get(name) or pose_frozen(rig, spec), f"pose_{name}")
     for name, fk in FACES.items():
         to_rest(rig)
         apply_fk(rig, fk)
