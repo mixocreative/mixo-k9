@@ -27,7 +27,9 @@ HOCK = ("shin", 2)             # shin, thigh: plants the hock; pastern and paw a
 # Paw offsets are along the body (y, - = forward) and up (z); a planted paw is dz 0. The tilt turns the body about
 # `pivot`: "shoulder" keeps the chest where it stands (sit: the rump goes down), "hip" keeps the rump (beg), and the
 # drop then lowers that point.
-TAIL_DOWN = {"tail.01": (192,), "tail.02": (176,), "tail.03": (180,), "tail.04": (180,), "tail.05": (180,)}
+# tail.01 carries on down the tipped rump and tail.02 takes the rest of the bend: all of it at the root pinched
+# the skin there in sit (owner, 2026-12-17)
+TAIL_DOWN = {"tail.01": (230,), "tail.02": (195,), "tail.03": (180,), "tail.04": (180,), "tail.05": (180,)}
 
 TAIL_FLAT = {f"tail.0{i}": (178,) for i in range(1, 6)}
 
@@ -82,7 +84,7 @@ POSES = {
     "walk": {"paws": {"front.L": (-45, 30), "hind.R": (35, 25)}, "fk": {"tail.01": (0, 0, 15), "head": (8, 0, 0)}},
     "trot": {"paws": {"front.L": (-60, 45), "front.R": (25, 0)}, "flat": ["hind_paw.R"],
              # hind legs as aims: an IK target flipped the swing hock up and pushed the planted toes into the floor
-             "aim": {"tail.01": (165,), "tail.02": (175,), "thigh.R": (-80,), "shin.R": (-150,), "hind_pastern.R": (-70,),
+             "aim": {"tail.01": (165,), "tail.02": (175,), "thigh.R": (-80,), "shin.R": (-150,), "hind_pastern.R": (-45,),
                      "thigh.L": (-105,), "shin.L": (-150,), "hind_pastern.L": (165,), "hind_paw.L": (-110,)}},
     "give_paw": {"paws": {"front.L": (-70, 60)}, "fk": {"head": (0, 18, 0)}},
     # hocks by IK onto the floor under the hip, feet flat forward (owner's circle): aims alone left the folded leg
@@ -102,7 +104,7 @@ POSES = {
     "scratch": {**SITTING, "paws": {"front.L": (20, 0), "front.R": (20, 0), "hock.R": SIT_HOCK}, "aim_after": planted_feet("R"),
                 # a dachshund's back is twice its leg: it bends into a C so the head comes back to the scratching foot
                 "sideways": {"spine.02": 6, "spine.03": 4, "neck.01": 40, "neck.02": 30, "head": 15},
-                "aim": {**TAIL_DOWN, **hind_folded("R"), "thigh.L": (15, 0.8), "shin.L": (60, 0.6), "hind_pastern.L": (45, 0.4), "hind_paw.L": (40, 0.3)}},
+                "aim": {**TAIL_DOWN, **hind_folded("R"), "thigh.L": (25, 0.6), "shin.L": (-110, 0.4), "hind_pastern.L": (20, 0.3), "hind_paw.L": (35, 0.2)}},
 }
 FACES = {
     "neutral": {},
