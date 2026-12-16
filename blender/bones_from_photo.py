@@ -30,6 +30,7 @@ OUTERMOST = ("ear", "eye")          # these sit outside the head in a side view:
 EAR_REACH_MM = 60.0                 # weight_ears: a flap vertex lies within this of its ear chain
 EAR_SLACK_MM = 10.0                 # weight_ears: how much longer than the flap's own path the tip's surface walk may be
 EAR_ROOT_BLEND_MM = 10.0            # weight_ears: the head holds the flap's first this-many mm, fading out
+CONNECT_MM = 0.5                    # a bone starting this close to its parent's end is linked to it
 CROSS_MARGIN_MM = 4.0               # a side bone may weigh this far past the midline (clear_cross_side)
 DEPTH_RADIUS_MM = 12.0              # cage vertices within this (in the side plane) of a joint give its depth
 
@@ -169,6 +170,12 @@ def main():
     up, fwd = to_rig.to_3x3() @ Vector((0, 0, 1)), to_rig.to_3x3() @ Vector((0, -1, 0))
     for b in eb:
         b.align_roll(fwd if abs(b.vector.normalized().dot(up.normalized())) > 0.7 else up)
+    # link every bone that starts where its parent ends (the owner: 'bones start and ends that meets to linked'); placing
+    # needed use_connect off, and left off the chains showed as loose bones. Branches (jaw, eyes, ears, scapulae, thighs)
+    # start part-way along their parent and stay unlinked.
+    for b in eb:
+        if b.parent and (b.head - b.parent.tail).length < CONNECT_MM:
+            b.use_connect = True
     bpy.ops.object.mode_set(mode="OBJECT")
     missing = [b.name for b in rig.data.bones if b.name not in placed]
     cage.vertex_groups.clear()
