@@ -35,7 +35,9 @@ FRONT_LEG = ("scapula", "upper_arm", "forearm", "front_pastern", "front_paw")
 CHEST_BONE = "spine.04"
 LEG_REACH_MM = 30.0                 # a front-leg bone keeps full weight this close to its own segment...
 LEG_FADE_MM = 20.0                  # ...fading to none this much further out (the breast sits ~50 mm off the upper arm)
-ANAT_WRIST, ANAT_KNEE, ANAT_HOCK = 0.39, 0.64, 0.34  # joint height / elbow or hip height, from the Rigify wolf metarig
+ANAT_WRIST, ANAT_KNEE, ANAT_HOCK = 0.39, 0.64, 0.48  # joint height / elbow or hip height, from the Rigify wolf metarig
+# TRAP: the wolf hock (.34) sat 20 mm under the Dachshund heel, where the back of the owner's lower leg stops
+# running straight up (64 mm of a 133 mm hip); owner marked it in the demo, 2026-12-17. Hock .48 is the measured one.
 SCAPULA_SHARE = 0.35                # share of the upper arm's swing the shoulder blade follows
 CROSS_MARGIN_MM = 4.0               # a side bone may weigh this far past the midline (clear_cross_side)
 DEPTH_RADIUS_MM = 12.0              # cage vertices within this (in the side plane) of a joint give its depth
@@ -185,7 +187,11 @@ def keep_legs_off_chest(cage, rig):
 
 def leg_section(cage_co, side, z, ylo, yhi):
     """Front and back (y) of one leg's skin in a 6 mm slice at height z, between ylo and yhi."""
-    k = cage_co[(cage_co[:, 0] * side > 8) & (np.abs(cage_co[:, 2] - z) < 3) & (cage_co[:, 1] > ylo) & (cage_co[:, 1] < yhi)][:, 1]
+    k = np.sort(cage_co[(cage_co[:, 0] * side > 8) & (np.abs(cage_co[:, 2] - z) < 3) & (cage_co[:, 1] > ylo) & (cage_co[:, 1] < yhi)][:, 1])
+    # TRAP: the slice can catch another part (a tail point at y 262 behind the Dachshund's hock pushed the hock 20 mm
+    # out of the leg); keep the biggest run of points with no gap over 20 mm, which is the leg itself
+    runs = np.split(k, np.where(np.diff(k) > 20)[0] + 1)
+    k = max(runs, key=len)
     return k.min(), k.max()
 
 
