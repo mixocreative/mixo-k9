@@ -35,6 +35,7 @@ FRONT_LEG = ("scapula", "upper_arm", "forearm", "front_pastern", "front_paw")
 CHEST_BONE = "spine.04"
 LEG_REACH_MM = 30.0                 # a front-leg bone keeps full weight this close to its own segment...
 LEG_FADE_MM = 20.0                  # ...fading to none this much further out (the breast sits ~50 mm off the upper arm)
+ANAT_WRIST, ANAT_KNEE, ANAT_HOCK = 0.39, 0.64, 0.34  # joint height / elbow or hip height, from the Rigify wolf metarig
 CROSS_MARGIN_MM = 4.0               # a side bone may weigh this far past the midline (clear_cross_side)
 DEPTH_RADIUS_MM = 12.0              # cage vertices within this (in the side plane) of a joint give its depth
 
@@ -181,6 +182,47 @@ def keep_legs_off_chest(cage, rig):
     return len(changed)
 
 
+def leg_section(cage_co, side, z, ylo, yhi):
+    """Front and back (y) of one leg's skin in a 6 mm slice at height z, between ylo and yhi."""
+    k = cage_co[(cage_co[:, 0] * side > 8) & (np.abs(cage_co[:, 2] - z) < 3) & (cage_co[:, 1] > ylo) & (cage_co[:, 1] < yhi)][:, 1]
+    return k.min(), k.max()
+
+
+def apply_anatomy(eb, cage_co, to_rig, left):
+    """Real-dog joint heights and the helper bones of Blender's Rigify wolf metarig (the industry quadruped base).
+    Wrist .39 of elbow height, stifle .64 and hock .34 of hip height (wolf proportions), each placed inside the leg's
+    own skin; breast.<s> (child of the chest) and haunch.<s> (child of the pelvis) keep the chest and rump in shape
+    when the legs swing. TRAP: the owner's wrist sat at .72 of elbow height, so the pastern outgrew the forearm and
+    poses bent in the wrong place (owner: 'make it more akin to dog real bone structure', 2026-12-17).
+    Works in cage space (rig shares it here: to_rig is identity up to the owner's offset)."""
+    inv = to_rig.inverted()
+    for s, side in (("L", left), ("R", -left)):
+        sh, el = inv @ eb[f"upper_arm.{s}"].head, inv @ eb[f"forearm.{s}"].head
+        hip = inv @ eb[f"thigh.{s}"].head
+        joints = {}
+        wz = ANAT_WRIST * el.z
+        f, b = leg_section(cage_co, side, wz, el.y - 80, el.y + 40)
+        joints[("forearm", "front_pastern")] = Vector(((inv @ eb[f"front_pastern.{s}"].head).x, (f + b) / 2, wz))
+        kz, hz = ANAT_KNEE * hip.z, ANAT_HOCK * hip.z
+        f, b = leg_section(cage_co, side, kz, hip.y - 60, hip.y + 120)
+        joints[("thigh", "shin")] = Vector(((inv @ eb[f"shin.{s}"].head).x, f + 0.3 * (b - f), kz))
+        f, b = leg_section(cage_co, side, hz, hip.y, hip.y + 140)
+        joints[("shin", "hind_pastern")] = Vector(((inv @ eb[f"hind_pastern.{s}"].head).x, b - 0.3 * (b - f), hz))
+        for (up, down), p in joints.items():
+            q = to_rig @ p
+            eb[f"{up}.{s}"].tail = q
+            eb[f"{down}.{s}"].head = q
+        front = cage_co[(cage_co[:, 2] > el.z) & (cage_co[:, 2] < sh.z) & (np.abs(cage_co[:, 0]) < 10)][:, 1].min()
+        helpers = {
+            f"breast.{s}": ("spine.04", Vector((0.25 * sh.x, sh.y + 0.3 * (el.y - sh.y), sh.z - 0.08 * (sh.z - el.z))),
+                            Vector((0.25 * sh.x, front + 15.0, sh.z - 0.64 * (sh.z - el.z)))),
+            f"haunch.{s}": ("pelvis", Vector((0.0, hip.y + 0.1 * hip.z, 0.8 * hip.z)), Vector((0.67 * hip.x, hip.y - 0.15 * hip.z, 1.15 * hip.z))),
+        }
+        for name, (parent, head, tail) in helpers.items():
+            b = eb.get(name) or eb.new(name)
+            b.head, b.tail, b.parent, b.use_deform = to_rig @ head, to_rig @ tail, eb[parent], True
+
+
 def main():
     breed, bones_json, out = sys.argv[sys.argv.index("--") + 1:][:3]
     rig = bpy.data.objects[f"{breed}_rig"]
@@ -218,6 +260,9 @@ def main():
             if b.name in owner:
                 b.head, b.tail, b.roll = owner[b.name]
                 placed.append(b.name)
+    if "--anatomy" in sys.argv:
+        apply_anatomy(eb, cage_co, to_rig, left)
+        placed += [b.name for b in eb if b.name.startswith(("breast.", "haunch."))]
     # eye and lid bones stay put: add_eyeballs.py finds the owner's carved eye slit from the cage and moves them there
     # (the photo map put the eye 9 mm off, and the slit search then took a 48 mm crease for the eye)
     placed += [b.name for b in eb if b.name.startswith(("eye.", "eyelid."))]
