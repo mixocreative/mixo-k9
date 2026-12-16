@@ -107,6 +107,9 @@ TONGUE_SHARE = (0.4, 0.8)         # the tongue from-to, shares of the way from t
 TONGUE_HALF = 1.0                 # mm, the tongue's half thickness
 TONGUE_WIDTH = 0.35                # the tongue's half width, share of the floor's half width
 COAT_RGBA = (0.8, 0.7, 0.58, 1.0)   # paint_eyes: photo_sheet's body colour
+EYE_ROW_ANGLE = 80.0              # seat_eye: deg off the gaze past which the skin row round the outer lid ring seats the eye deeper
+                                  # (passing dogs 48-78; Golden 91 -> ball through the lids, Schnauzer 101; None: the photo's depth)
+EYE_SEAT_MAX = 0.6                # seat_eye: eye radii at most the eye may slide deeper along its gaze
 EYE_RGBA = (0.06, 0.04, 0.035, 1.0)
 DETAIL_KEEP_OUT = (0.5, 3.5)     # add_detail: mm from the cut's subdivided skin (cut_surface): none nearer, full past the second
 
@@ -134,6 +137,38 @@ def eye_frame(tg, marks, seen, views, breed_id):
     theta = fc.eye_angles(radius, w, h)
     return (point - n * (radius + EYE_PROUD), n, a, b), radius, theta, {"landmark": np.round(marks["eye.L"], 1).tolist(),
                                                                        "openingMm": [round(2 * w, 1), round(2 * h, 1)]}
+
+
+def rim_row_angle(pts, quads, rim, centre, gaze):
+    """Median angle (deg) off the gaze, seen from `centre`, of the R1 skin row two steps outside the eye's rim:
+    the row the outer lid ring (the rim's outside ring, cut_eye's rings[0]) shares its quads with."""
+    patch, out1 = fc.ring_inside(quads, rim)
+    inner = set(np.unique(quads[patch]).tolist()) | {int(v) for v in rim} | {int(v) for v in out1}
+    o1 = {int(v) for v in out1}
+    row = {int(v) for q in quads if o1 & set(q.tolist()) for v in q} - inner
+    d = pts[sorted(row)] - centre
+    return float(np.median(np.degrees(np.arccos(np.clip(d @ gaze / np.linalg.norm(d, axis=1), -1, 1)))))
+
+
+def seat_eye(frame, pts, quads, rim, radius):
+    """The eye's frame slid along its gaze so the brow and cheek row round the outer lid ring sits EYE_ROW_ANGLE
+    off the gaze (D-EYE-SEAT): the eye's depth from the CAGE round it, not only from the target's skin point.
+    Returns (frame, the row's angle before, the slide in eye radii; + is deeper). Why: where the photo's eye
+    point put the ball proud of the R1 brow, the outer lid ring shared quads with skin up to 137 deg off the
+    gaze (behind the ball) and Catmull-Clark pulled the subdivided lid through the ball (Schnauzer 0.98 R)."""
+    c, n = frame[0], frame[1]
+    before = rim_row_angle(pts, quads, rim, c, n)
+    if EYE_ROW_ANGLE is None:
+        return frame, before, 0.0
+    lo, hi = 0.0, EYE_SEAT_MAX * radius        # only deeper (t > 0), which brings the row's angle down; a row in front is left
+    for _ in range(30):
+        t = 0.5 * (lo + hi)
+        if rim_row_angle(pts, quads, rim, c - t * n, n) > EYE_ROW_ANGLE:
+            lo = t
+        else:
+            hi = t
+    t = 0.5 * (lo + hi)
+    return (c - t * n,) + tuple(frame[1:]), before, t / radius
 
 
 def cut_eye(cg, rim, frame, side):
@@ -536,7 +571,9 @@ def main():
     marks, seen, views = photo_marks(breed_id, args.cams)
     frame, radius, theta, said = eye_frame(tg, marks, seen, views, breed_id)
     fv.EYE_R, fv.EYE_THETA = radius, theta
-    eyes = {"radiusMm": round(radius, 2), "openingDeg": [round(float(np.degrees(t)), 1) for t in theta], "centre": np.round(frame[0], 1).tolist(), **said}
+    frame, row_before, slide = seat_eye(frame, pts, quads, rims[0], radius)
+    eyes = {"radiusMm": round(radius, 2), "openingDeg": [round(float(np.degrees(t)), 1) for t in theta], "centre": np.round(frame[0], 1).tolist(), **said,
+            "rowAngle": round(row_before, 1), "seatR": round(slide, 3)}
     for side, rim in ((1, rims[0]), (-1, rims[1])):
         cut_eye(cg, rim, frame if side > 0 else tuple(v * (-1, 1, 1) for v in frame), side)
     head_ids = np.unique(quads[pieces == 1]).tolist()
