@@ -39,5 +39,19 @@ for spec in sources:
     print(f"placed {breed}: shift {shift:.1f} mm")
 
 bpy.context.view_layer.update()
+def show_cut_mesh_only():
+    """Each collection holds the old make_dog_v2 dog (`_body`, own ears), the rig and one or two whole new dogs
+    (`_r1`, `_r2`); shown together they stack two pairs of ears. Show only the newest one, the one the owner cuts.
+    The rest stay in the file: mouth_from_cut and package_r_dog read them."""
+    for coll in bpy.context.scene.collection.children:
+        objs = {o.name: o for o in coll.all_objects}
+        name = coll.name
+        cut = objs.get(f"{name}_r2") or objs.get(f"{name}_r1")
+        for o in objs.values():
+            o.hide_set(o is not cut)
+        coll["k9_cut_object"] = cut.name if cut else ""
+
+
+show_cut_mesh_only()
 bpy.ops.wm.save_as_mainfile(filepath=out)
 print("saved", out)
