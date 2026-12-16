@@ -23,10 +23,11 @@ SHIFTS = (0, 1, -1, 2)               # cells back along y from the root line; 0 
 
 
 def passes(r):
-    """The R1 socket-ear gates: head 0, ear self 0, ear vs head 0, nothing left at the seat, a quad cage, symmetry exact."""
+    """The R1 socket-ear gates: head 0, ear self 0, ear vs head 0, nothing left at the seat, a quad cage, symmetry exact,
+    the skin watertight with the ears welded (D-EAR-EYE: a shift that opened the eye rims passed the crossing gates)."""
     c = r["crossings"]
     return (r["earCrossingsAtSeat"] == 0 and c["head"] == 0 and c["earL"] == 0 and c["earR"] == 0 and c["earVsHead"] == 0
-            and r["allQuads"] and r["symmetryMm"] == 0.0)
+            and r["allQuads"] and r["symmetryMm"] == 0.0 and r.get("skinOpenEdges", 0) == 0)
 
 
 def run(blend, argv, shift, out):
@@ -43,6 +44,7 @@ def selftest():
     assert not passes({**ok, "crossings": {**ok["crossings"], "earVsHead": 1}})
     assert not passes({**ok, "crossings": {**ok["crossings"], "head": 1}})
     assert not passes({**ok, "earCrossingsAtSeat": 3})
+    assert not passes({**ok, "skinOpenEdges": 24})
     print("retopo_head_ears selftest ok")
 
 

@@ -360,6 +360,10 @@ def box_layout(counts, lo, hi, ring_c, eye, ear_at=None, eye_side=False, ear_shi
         i0s = int(np.clip(np.argmin(np.abs(ys - ear_at[0])) + ear_shift, 1, ny - wp - 1))
         j0s = int(np.clip(np.argmin(np.abs(zs - ear_at[1])) - hp, 1, nz - hp - 1))
         ear_l = rv.block(cells, 0, i0s, j0s, wp, hp)
+        if np.intersect1d(ear_l, left).size:
+            # an eye_side eye patch is on this face too: dropping the ear cells would cut its inset rings open
+            # (Chihuahua shift 1: 24 open edges round the eyes, the socket ring welded at the eye; D-EAR-EYE)
+            raise ValueError(f"box_layout: the ear patch at cell {i0s},{j0s} overlaps the eye patch")
         ear_r = rv.mirror_quads(q, ear_l, mirror)
         loop = rv.rim_loop(q, ear_l)
         world = lo + (p + 1) / 2 * (hi - lo)

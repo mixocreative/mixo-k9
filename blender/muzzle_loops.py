@@ -810,7 +810,16 @@ def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
         try:
             made, kids, extra = cut_curve(cg, [c], proj, win)
         except ValueError:           # the curve ends in a face the window walls off from the others (cut_curve cuts nothing before it raises)
+            made = None
+        if made is None:
             win = allowed | head_window(cg, nose_y + 0.93 * (eye_y - nose_y), set(skip))
+            made, kids, extra = cut_curve(cg, [c], proj, win)
+        elif not made and not report["passes"]:
+            # the FIRST curve cuts nothing: the window lies wholly in front of the lip row (Pomeranian: a one-cell muzzle,
+            # 12 faces in front of y -104, the mouth row's faces centred at y -98.6, the eye at -97.2; D-LIP-WIDEN). The
+            # window goes to the eye's depth (its vertices stay skipped). A later empty pass is left alone (Pug, Shih Tzu:
+            # one lip loop and two empty passes are their passing result)
+            win = allowed | head_window(cg, eye_y, set(skip))
             made, kids, extra = cut_curve(cg, [c], proj, win)
         allowed.update(kids)
         report["passes"].append(("lip", len(made), extra))
