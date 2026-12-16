@@ -2,7 +2,7 @@
 // TRAP: a clip keys only its own bones, so the skeleton goes back to rest before each change (export_pose_demo.py).
 import '@babylonjs/loaders/glTF';
 import {
-  AnimationGroup, ArcRotateCamera, Color3, Color4, Engine, HemisphericLight, DirectionalLight, MeshBuilder, Scene,
+  AnimationGroup, ArcRotateCamera, Color3, Color4, Engine, HemisphericLight, DirectionalLight, MeshBuilder, Quaternion, Scene,
   SceneLoader, SkeletonViewer, StandardMaterial, Vector3, type AbstractMesh, type Skeleton,
 } from '@babylonjs/core';
 import { createPoseEditor, type PoseEditor, type RingSpace } from './editor';
@@ -63,6 +63,22 @@ function addButtons(kind: 'pose' | 'face', names: string[]): void {
   }
 }
 
+/** tail_root turns half as far as tail.01 off the pelvis (same rule as export_pose_demo.half_tail_root), every frame,
+ *  so a tail turned by hand bends at the root in two half steps instead of pinching. Both share the pelvis as
+ *  parent and the same rest, so halfway is a slerp of their local rotations. */
+function followTailRoot(): void {
+  const node = (name: string) => skeleton?.bones.find((b) => b.name === name)?.getTransformNode() ?? null;
+  const helper = node('tail_root');
+  const tail = node('tail.01');
+  const restBone = skeleton?.bones.find((b) => b.name === 'tail_root');
+  if (!helper?.rotationQuaternion || !tail?.rotationQuaternion || !restBone) return;
+  const rest = new Quaternion();
+  restBone.getRestMatrix().decompose(undefined, rest);
+  scene.onAfterAnimationsObservable.add(() => {
+    Quaternion.SlerpToRef(rest, tail.rotationQuaternion!, 0.5, helper.rotationQuaternion!);
+  });
+}
+
 function frame(alpha: number, beta: number): void {
   camera.alpha = alpha;
   camera.beta = beta;
@@ -101,6 +117,7 @@ SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, un
   addButtons('pose', Object.keys(groups).filter((n) => n.startsWith('pose_')).map((n) => n.slice(5)));
   addButtons('face', Object.keys(groups).filter((n) => n.startsWith('face_')).map((n) => n.slice(5)));
   apply();
+  followTailRoot();
   const list = document.getElementById('bone-list') as HTMLSelectElement;
   if (skeleton) editor = createPoseEditor(scene, skeleton, (bone) => { list.value = bone; });
   editor?.bones.forEach((name) => list.add(new Option(name.replace(/_/g, ' '), name)));

@@ -3,11 +3,31 @@
 // Saved file: tools/pose-demo/saved/<name>.json, written by the dev server (vite.config.ts savePoses).
 import {
   Color3, GizmoManager, Matrix, MeshBuilder, Quaternion, StandardMaterial, Vector3, type AbstractMesh, type Mesh, type Scene, type Skeleton,
-  type TransformNode,
+  type Bone, type TransformNode,
 } from '@babylonjs/core';
 
 const DOT_MM = 7;
 const MOVABLE = 'root';   // the one bone with a move arrow: moving it carries the whole dog
+const DRIVEN = new Set(['tail_root']);   // set every frame from tail.01 (main.ts), so a hand turn would be undone
+
+/** Bones that move skin, themselves or through a child. TRAP: haunch.* and breast.* hold no skin after
+ *  paint_weights, so their dots turned nothing (owner, 2026-12-17: 'wht that bone cannot be adjust???'). */
+function findSkinningBones(scene: Scene, skeleton: Skeleton): Set<string> {
+  const used = new Set<number>();
+  for (const mesh of scene.meshes as AbstractMesh[]) {
+    if (mesh.skeleton !== skeleton) continue;
+    for (const [ik, wk] of [['matricesIndices', 'matricesWeights'], ['matricesIndicesExtra', 'matricesWeightsExtra']]) {
+      const idx = mesh.getVerticesData(ik);
+      const w = mesh.getVerticesData(wk);
+      if (idx && w) w.forEach((x, i) => { if (x > 0.01) used.add(idx[i]); });
+    }
+  }
+  const names = new Set<string>();
+  used.forEach((i) => {
+    for (let b: Bone | null = skeleton.bones[i] ?? null; b; b = b.getParent()) names.add(b.name);
+  });
+  return names;
+}
 
 /** Which axes the rotate rings follow: the bone's own, the world's, or the screen's (the outer ring turns in the view). */
 export type RingSpace = 'local' | 'world' | 'view';   // dot size; the dachshund is ~600 mm long, so this stays clickable without hiding the body
@@ -26,7 +46,7 @@ export interface PoseEditor {
   undo(): boolean;
   /** Forgets the undo history: a pose button rebuilds the skeleton, so old steps would land on the wrong pose. */
   clearHistory(): void;
-  /** Bones the owner can pick, in skeleton order (helper bones included). */
+  /** Bones the owner can pick, in skeleton order: those that move skin, plus root. */
   readonly bones: string[];
   /** Picks a bone by name, as clicking its dot does; '' picks nothing. */
   select(bone: string): void;
@@ -60,12 +80,11 @@ export function createPoseEditor(scene: Scene, skeleton: Skeleton, onSelect: (bo
   picked.disableLighting = true;
   const dots = new Map<string, Mesh>();
   const nodeOf = new Map<string, TransformNode>();
+  const skinning = findSkinningBones(scene, skeleton);
   for (const bone of skeleton.bones) {
     const node = bone.getTransformNode();
-    if (!node) continue;
+    if (!node || DRIVEN.has(bone.name) || !(skinning.has(bone.name) || bone.name === MOVABLE)) continue;
     nodeOf.set(bone.name, node);
-    // helpers (breast.*, haunch.*) get dots too: the owner wants to set them by hand (2026-12-17). Their dots sit
-    // mid-bone like the rest, clear of the thigh and arm dots that hid behind them when dots sat on the joints.
     const dot = MeshBuilder.CreateSphere(`dot:${bone.name}`, { diameter: 1 }, scene);
     dot.parent = node;
     // TRAP: at the joint, the thigh, pelvis, haunch and tail-root dots sat on one spot and the click took whichever
