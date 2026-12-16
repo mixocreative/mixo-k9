@@ -276,6 +276,7 @@ def imagine(breed_id, view, strokes, marks):
             if part == "tail" and "tail_root" in marks:
                 chain = tail_chain(pts, np.asarray(marks["tail_root"], float))
                 tails.append(chain)
+                marks = dict(marks, tail_root=list(chain[0]))   # the spine meets the tail where its drawn outline starts
                 joints = list(chain[1:-1])
             a, b = tube(pts, kind, joints)
         col = COLOURS.get(part, (255, 255, 255))
