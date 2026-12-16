@@ -45,7 +45,10 @@ TONGUE_BEHIND_MM = 5.0   # the tip rests this far behind the lower incisors (at 
 TONGUE_THICK_MM = 4.0    # at most this thick; it stops 0.4 mm under the roof
 SURFACE_BLEND_MM = 4.0   # the jaw's share fades in over this much difference in surface distance to the chin and to the nose
 JAW_FRONT_INSET_MM = 2.0 # the arch starts this far behind the lower lip's front
-THROAT_MM = 25.0         # behind the jaw hinge the jaw's pull fades out over this much, so the throat stretches, not tears
+THROAT_MM = 60.0         # nothing further behind the jaw hinge than this is looked at
+JAW_REACH_EXTRA_MM = 25.0  # the jaw pulls skin up to its own length plus this, along the surface from the chin...
+JAW_REACH_FADE_MM = 45.0   # ...fading over this. TRAP: the Dachshund's chest juts forward level with the hinge; a y cut
+                           # re-split it onto head/jaw and an open mouth punched it in by 26 mm (owner, 2026-12-17)
 
 
 class Cavity:
@@ -210,8 +213,9 @@ def split_jaw(cage, rig, hinge):
     splits the skin, so the lips fall on the right side; TRAP: a level cut at the mouth line put the owner's overhanging
     upper lip on the jaw and it tore into a spike, and a line behind the mouth corner tore the throat).
     In front of the hinge the vertex's whole weight is re-split: jaw, and head/snout keeping their ratio; none to the
-    tongue or neck or shoulders (TRAP: bone heat had put ~0.1 of neck.02 and both scapulae on the muzzle). Behind it the
-    jaw's share fades out over THROAT_MM, taken evenly from the other bones. Returns the number of vertices mostly on the jaw."""
+    tongue or neck or shoulders (TRAP: bone heat had put ~0.1 of neck.02 and both scapulae on the muzzle) - but only on a
+    vertex the head already owns; elsewhere the jaw's share is taken evenly from its bones. The share fades out with
+    surface distance from the chin (JAW_REACH_*). Returns the number of vertices mostly on the jaw."""
     names = ["head", "snout", "jaw"] + [f"tongue.0{k}" for k in range(1, 5)]
     vg = {n: cage.vertex_groups.get(n) or cage.vertex_groups.new(name=n) for n in names}
     idx = {g.index: n for n, g in vg.items()}
@@ -220,23 +224,22 @@ def split_jaw(cage, rig, hinge):
     nose = min((v for v in vs if abs(v.co.x) < 3), key=lambda v: v.co.y).index
     chin = min((v for v in vs if abs(v.co.x) < 3 and v.co.y < tip.y + 15), key=lambda v: v.co.z).index
     d_up, d_lo = RIG.surface_distance(cage.data, [nose]), RIG.surface_distance(cage.data, [chin])
+    reach = (rig.data.bones["jaw"].head_local - tip).length + JAW_REACH_EXTRA_MM
     moved = 0
     for v in vs:
         if v.co.y > hinge.y + THROAT_MM:
             continue
         share = min(1.0, max(0.0, (d_up[v.index] - d_lo[v.index]) / SURFACE_BLEND_MM + 0.5))
+        share *= min(1.0, max(0.0, (reach - d_lo[v.index]) / JAW_REACH_FADE_MM))   # the jaw's pull dies out along the skin
         total = sum(g.weight for g in v.groups)
-        if total <= 0:
+        if total <= 0 or share <= 0:
             continue
-        if v.co.y > hinge.y:                        # throat and cheek behind the hinge: fade, keep the other bones
-            share *= 1 - (v.co.y - hinge.y) / THROAT_MM
-            if share <= 0:
-                continue
+        w = {idx[g.group]: g.weight for g in v.groups if g.group in idx}
+        if sum(w.values()) < 0.5 * total:           # neck, throat, chest: keep their bones, add the jaw's share
             for g in v.groups:
                 g.weight *= 1 - share
             vg["jaw"].add([v.index], total * share, "ADD")
-        else:
-            w = {idx[g.group]: g.weight for g in v.groups if g.group in idx}
+        else:                                       # the head: re-split between jaw and head/snout only
             for g in [g.group for g in v.groups if g.group not in idx]:
                 cage.vertex_groups[g].remove([v.index])
             hs = w.get("head", 0.0) + w.get("snout", 0.0)
