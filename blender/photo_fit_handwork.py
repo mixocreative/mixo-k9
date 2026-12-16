@@ -27,6 +27,10 @@ import bpy
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# passes of neighbour blur on the fit's move field before it is applied. Why: unblurred, the eye area's vertices moved by up to
+# 4 mm apart and flattened the owner's 2-3 mm eye slits (add_eyeballs then found a 74 mm "slit"); a blurred move keeps the outline
+# change and the carved detail both.
+DETAIL_PASSES = 20
 
 
 def load(name, file):
@@ -159,6 +163,10 @@ def main():
     before = judge(pts)
     fitted, hist = pf.fit(views, pts, Q, mean, marks_ids, mirror, [], H, outward=outward, cams=cams)
     fitted = 0.5 * (fitted + fitted[mirror] * (-1, 1, 1))
+    move = fitted - pts                              # the move field blurred, so the owner's small carved detail rides along whole
+    for _ in range(DETAIL_PASSES):
+        move = 0.5 * move + 0.5 * mean(move)
+    fitted = pts + move
     after = judge(fitted)
     # 3. back onto the half (Mirror keeps the half's vertices first), centre line held on x = 0
     for i, v in enumerate(cage.data.vertices):
