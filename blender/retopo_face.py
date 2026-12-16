@@ -9,6 +9,10 @@ at rest. No rig (R3).
   B <r1.blend> --python blender/retopo_face.py -- "<Breed>" --out <r2.blend> --cams <prefix>.json [--breed-id id] [--mouth]
       Prints one JSON line (the gates); saves <r2.blend> with `<Breed>_r2` (cage + Subdivision, then the
       target's detail as a Multires away from the cut), for reference/photo_sheet.py --show "<Breed>_r2".
+  B <r1.blend> --python blender/retopo_face.py -- "<Breed>" --cut-ready --out <cr.blend> --cams <prefix>.json
+      D-CUT-FIRST: the nose and lip loops only, no eye cut; `<Breed>_r1` replaced by that cage (Subdivision, no
+      detail) for the owner's mouth cut. R2 then runs on the cut file as above: it sees `k9_cut_ready` and
+      cuts the eyes only (the loops are in).
 
 What it does (one function each):
   1. eye_frame: the eye's place from the photos (the eye landmark triangulated through the photo sheet's cameras,
@@ -29,6 +33,8 @@ What it does (one function each):
   5. gates: all quads, watertight skin, symmetry, crossings (skin, each eyeball and the tongue against the skin
      and themselves), eyeball clearance to the lids at rest, the tongue in its cavity.
 Traps:
+  - R1's vertex INDICES (eye rims, neck ring) are read from vertex groups when the cage has them (stored_ids): the
+    cut-ready cage writes groups, since the owner's deleted mouth faces renumber the vertices (D-CUT-FIRST).
   - face_v2 reads its eye size from module globals (EYE_R, EYE_THETA); this file loads its OWN copy of face_v2
     and sets them there, so the v2 base's builds never see this dog's eye.
   - The target's eyes are half shut: the detail (retopo_head.add_detail) is kept off the cut's own faces (lids,
@@ -114,13 +120,57 @@ EYE_RGBA = (0.06, 0.04, 0.035, 1.0)
 DETAIL_KEEP_OUT = (0.5, 3.5)     # add_detail: mm from the cut's subdivided skin (cut_surface): none nearer, full past the second
 
 
+# R1's index lists (JSON object properties) and the vertex groups that carry them through a hand edit, in order
+# (weight k+1 / n+1: the rim's cyclic order is what fc.ring_inside walks)
+IDS_GROUPS = {"k9_r1_eye_rims": ("k9.eye.rim.L", "k9.eye.rim.R"), "k9_r1_neck_ring": ("k9.neck.ring",)}
+
+
+def stored_ids(obj, key):
+    """[[vertex id, ...], ...] R1 stored as `key`: from its vertex groups when present, else the JSON property."""
+    names = IDS_GROUPS[key]
+    if not all(n in obj.vertex_groups for n in names):
+        got = json.loads(obj[key])
+        return got if key == "k9_r1_eye_rims" else [got]
+    slot = {obj.vertex_groups[n].index: k for k, n in enumerate(names)}
+    out = [[] for _ in names]
+    for v in obj.data.vertices:
+        for g in v.groups:
+            if g.group in slot:
+                out[slot[g.group]].append((g.weight, v.index))
+    return [[i for _w, i in sorted(o)] for o in out]
+
+
+def store_ids(obj, key, lists):
+    for name, ids in zip(IDS_GROUPS[key], lists):
+        vg = obj.vertex_groups.new(name=name)
+        for k, v in enumerate(ids):
+            vg.add([int(v)], (k + 1) / (len(ids) + 1), "REPLACE")
+
+
+def carry_socket(obj, r1, n_old):
+    """A socket breed's R1 data on a new cage that kept R1's first `n_old` vertex ids (R2 and the loops only append)."""
+    slot = obj.data.attributes.new("k9_socket_slot", "INT", "POINT")
+    src = np.zeros(len(obj.data.vertices), np.int32)
+    src[:n_old] = [d.value for d in r1.data.attributes["k9_socket_slot"].data]
+    slot.data.foreach_set("value", src)
+    for side in ("L", "R"):
+        ring = [v.index for v in r1.data.vertices if any(r1.vertex_groups[g.group].name == f"socket.ear.{side}" for g in v.groups)]
+        obj.vertex_groups.new(name=f"socket.ear.{side}").add(ring, 1.0, "REPLACE")
+    for key in ("k9_r1_ears", "k9_r1_ear_part", "k9_r1_ear_y_cut"):
+        obj[key] = r1[key]
+
+
 def photo_marks(breed_id, cams_path):
     """{name: 3D point} of the photo landmarks (eye.L, nose, chin) triangulated through the cameras the photo
     sheet solved on this dog (photo_sheet.py writes them into its <prefix>.json), and those cameras."""
+    seen, views = photo_cams(breed_id, cams_path)
+    return pf.triangulate({v: views[v] for v in seen}, seen, ["eye.L", "nose", "chin"]), seen, views
+
+
+def photo_cams(breed_id, cams_path):
     views = pf.load_views(breed_id)
     got = json.load(open(cams_path))["views"]
-    seen = {v: {"cam": (np.array(c["cam"][0]), c["cam"][1], np.array(c["cam"][2]))} for v, c in got.items() if v in views and "cam" in c}
-    return pf.triangulate({v: views[v] for v in seen}, seen, ["eye.L", "nose", "chin"]), seen, views
+    return {v: {"cam": (np.array(c["cam"][0]), c["cam"][1], np.array(c["cam"][2]))} for v, c in got.items() if v in views and "cam" in c}, views
 
 
 def eye_frame(tg, marks, seen, views, breed_id):
@@ -242,11 +292,12 @@ def lip_profile(skin, p, out, zs):
     return (fc.overhang_edge(zs, depth) if len(zs) > 1 else None), hits
 
 
-def mouth_loop(cg, head_ids, skin, eye_y):
+def mouth_loop(cg, head_ids, skin, eye_y, need_band=True):
     """(loop corner R -> corner L, lower row) of the mouth. The lip line is the target's: the lower edge of
     the hanging flews on the front midline (lip_profile); the loop is the lowest front edge loop at or above it
     that runs round the muzzle to the corners (MOUTH_CORNER of the eye's depth behind the nose); the box's
-    bottom edge row stops at its corner poles. No overhang (a flush lip): LIP_SHARE of the nose-to-chin drop."""
+    bottom edge row stops at its corner poles. No overhang (a flush lip): LIP_SHARE of the nose-to-chin drop.
+    need_band=False (muzzle_loops.lip_curves' retry, which only walks the row): a row with no band under it is taken."""
     pts = np.array(cg.co)
     quads = np.array([f for f in cg.faces if f is not None])
     mid = [i for i in head_ids if abs(pts[i][0]) < 1e-3]
@@ -286,7 +337,9 @@ def mouth_loop(cg, head_ids, skin, eye_y):
                 try:
                     band, lower = fc.band_below(quads, loop, below)
                 except ValueError:
-                    continue
+                    if need_band:
+                        continue
+                    band, lower = [], []
                 chosen = True
                 break
         if chosen:
@@ -529,6 +582,72 @@ def gates(obj, quads, pieces, mirror, tg, eyes, socket=False):
     return out
 
 
+def hole_faces(faces, fpiece, socket):
+    """Vertices of the skin faces round the owner's mouth hole (D-CUT-FIRST: cut before R2), kept out of the detail like
+    the cut's own faces. Why: fitted to the target's CLOSED lips, the detail bent the border's faces and the lip rolls
+    mouth_from_cut grows from it crossed them (Beagle: 19 new crossings at rest; none when the detail came before the cut)."""
+    shown = np.isin(fpiece, (0, 1, 2, 3) if socket else (0, 1))
+    rim = {v for e, f in rv.edge_faces(faces[shown]).items() if len(f) == 1 for v in e}
+    return {int(v) for q in faces[shown].tolist() if rim.intersection(q) for v in q}
+
+
+def cut_ready(args, breed_id, r1, tg, cg, pts, quads, rims, neck, socket):
+    """D-CUT-FIRST: the R1 cage with the nose and lip loops (muzzle_loops) and NO eye cut, saved as `<Breed>_r1` for the
+    owner's mouth cut; R2 runs on the cut file afterwards. The R1 eye patches and the ring round them are left whole
+    (the loops' window skips them), so R2's cut_eye still finds its 3 x 2 patch. With no head-front photo the eye's depth
+    for the loops is the R1 eye patch's (its rims' mean y), so a breed without one gets a cut-ready
+    head too (lip loops only, muzzle_loops.add_muzzle_loops). With a head-front photo the depth is R2's own photo eye,
+    so the loops fall where R2's run put them. Prints the cut-ready gates and saves --out."""
+    skip = set()
+    for rim in rims:
+        inside, _ = fc.ring_inside(quads, rim)
+        skip |= {int(v) for f in inside for v in quads[f]} | {int(v) for v in rim}
+    seen, views = photo_cams(breed_id, args.cams)
+    eye_y, eye_from = float(pts[np.concatenate(rims)][:, 1].mean()), "r1-patch"   # no usable photo eye: the R1 eye patch
+    if "head-front" in seen:                   # the eye R2 will cut: the loops' window and mouth corners then match R2's own run
+        try:                                   # (the R1 patch is 7 mm deeper on the Beagle and walled off its lip curves)
+            marks = pf.triangulate({v: views[v] for v in seen}, seen, ["eye.L", "nose", "chin"])
+            frame, radius, _theta, _said = eye_frame(tg, marks, seen, views, breed_id)
+            eye_y, eye_from = float(seat_eye(frame, pts, quads, rims[0], radius)[0][0][1]), "photo"
+        except SystemExit:                     # the photo eye's ray misses the skin (Pomeranian, Toy Poodle): R2's own failure
+            pass
+    muzzle = ml.add_muzzle_loops(sys.modules[__name__], cg, tg, seen, views, breed_id, eye_y, skip, r1)
+    keep = [i for i, f in enumerate(cg.faces) if f is not None]
+    faces = [cg.faces[i] for i in keep]
+    fpiece = np.array([cg.piece[i] for i in keep])
+    co = np.array(cg.co)
+    mirror = rh.mirror_by_tree(co, 0.05)
+    co = rv.symmetrize(co, mirror)
+    faces = oriented(faces, fpiece, co, socket)
+    name = r1.name
+    r1.name = name + ".src"
+    obj = rh.make_object(name, co, faces, fpiece, r1)
+    store_ids(obj, "k9_r1_eye_rims", rims)
+    store_ids(obj, "k9_r1_neck_ring", [neck])
+    obj.vertex_groups.new(name="k9.muzzle.keep").add([int(v) for v in muzzle["keep"]], 1.0, "REPLACE")   # R2's detail keep-out
+    if socket:
+        carry_socket(obj, r1, len(pts))
+    obj["k9_cut_ready"] = 1
+    e_pts, tris, piece, _n = rh.evaluated(obj)
+    shown = (0, 1, 2, 3) if socket else (0, 1)
+    groups = {"head": (1,), "earL": (2,), "earR": (3,)}
+    if socket:
+        groups["headEars"] = (1, 2, 3)
+    c = rh.crossings(e_pts, tris, piece, groups)
+    if socket:
+        c["earVsHead"] = c.pop("headEars") - c["head"] - c["earL"] - c["earR"]
+    g = {"allQuads": bool(faces.shape[1] == 4), "skinOpenEdges": rv.open_edges(faces[np.isin(fpiece, shown)]),
+         "skinInvertedEdges": rv.inverted_edges(faces[np.isin(fpiece, shown)]), "crossings": c,
+         "symmetryMm": round(float(np.abs(co[mirror] * (-1, 1, 1) - co).max()), 5),
+         "headQuads": int((fpiece == 1).sum()), "muzzleNew": len(muzzle["new"]), "pad": muzzle["report"]["pad"] is not None, "eyeFrom": eye_from}
+    g["pass"] = bool(g["allQuads"] and g["skinOpenEdges"] == 0 and g["skinInvertedEdges"] == 0 and g["symmetryMm"] == 0.0
+                     and c["head"] == 0 and c.get("earVsHead", 0) == 0 and g["muzzleNew"] > 0)
+    bpy.data.objects.remove(r1)
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=args.out, compress=True)
+    print(json.dumps({"k9": "cut-ready", "breed": args.name, **g, "muzzle": muzzle["report"]}))
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
@@ -540,6 +659,7 @@ def main():
     # owner's decision (2026-12-15, D-FACE-R2): every dog is modelled mouth closed and a person cuts the mouth;
     # the automatic cut (R2b/R2c: lip line, sealed lips, cavity, tongue) stays behind this switch, not deleted
     ap.add_argument("--mouth", action="store_true", help="also cut the mouth (off by default: eyes only)")
+    ap.add_argument("--cut-ready", action="store_true", help="D-CUT-FIRST: the nose and lip loops on R1 only, no eyes")
     args = ap.parse_args(argv)
     breed_id = args.breed_id or args.name.lower().replace(" ", "-")
     r1 = bpy.data.objects[f"{args.name}_r1"]
@@ -548,8 +668,8 @@ def main():
     pts = rh.coords(me)
     quads = np.array([p.vertices[:] for p in me.polygons])
     pieces = np.array([d.value for d in me.attributes["k9_r1_piece"].data])
-    rims = json.loads(r1["k9_r1_eye_rims"])
-    neck = json.loads(r1["k9_r1_neck_ring"])
+    rims = stored_ids(r1, "k9_r1_eye_rims")
+    neck = stored_ids(r1, "k9_r1_neck_ring")[0]
     ring_c = pts[neck].mean(0)
     ring_n = np.linalg.svd(pts[neck] - ring_c)[2][2]
     ring_n = ring_n if ring_n[1] < 0 else -ring_n
@@ -566,6 +686,8 @@ def main():
 
     cg = cage_v2.Cage()
     cg.co, cg.faces, cg.piece = [np.array(p) for p in pts], [tuple(q) for q in quads.tolist()], pieces.tolist()
+    if args.cut_ready:
+        return cut_ready(args, breed_id, r1, tg, cg, pts, quads, rims, neck, socket)
     eyes = {}
     # the left eye from the photo; the right one its exact mirror (the target is not symmetric)
     marks, seen, views = photo_marks(breed_id, args.cams)
@@ -577,9 +699,14 @@ def main():
     for side, rim in ((1, rims[0]), (-1, rims[1])):
         cut_eye(cg, rim, frame if side > 0 else tuple(v * (-1, 1, 1) for v in frame), side)
     head_ids = np.unique(quads[pieces == 1]).tolist()
-    # the nose and mouth loops (D-MUZZLE-1): after the eyes, before the optional automatic mouth cut
-    muzzle = ml.add_muzzle_loops(sys.modules[__name__], cg, tg, seen, views, breed_id, eyes["centre"][1],
-                                 {v for g, m in cg.groups.items() if g.startswith(("lid.", "eye.")) for v in m}, r1)
+    # the nose and mouth loops (D-MUZZLE-1): after the eyes, before the optional automatic mouth cut; a cut-ready
+    # cage (D-CUT-FIRST) has them already, and its nostrils' keep-out comes from its group
+    if r1.get("k9_cut_ready"):
+        kept = r1.vertex_groups["k9.muzzle.keep"].index
+        muzzle = {"new": [], "keep": [v.index for v in me.vertices if any(g.group == kept for g in v.groups)], "report": "cut-ready"}
+    else:
+        muzzle = ml.add_muzzle_loops(sys.modules[__name__], cg, tg, seen, views, breed_id, eyes["centre"][1],
+                                     {v for g, m in cg.groups.items() if g.startswith(("lid.", "eye.")) for v in m}, r1)
     loop, mouth = [], None
     if args.mouth:
         loop, lower, mouth = mouth_loop(cg, head_ids, tg["skin"], eyes["centre"][1])
@@ -599,18 +726,10 @@ def main():
         for v, w in group.items():
             vg.add([int(v)], float(w), "REPLACE")
     if socket:                                                # the sockets' rings keep their ids (R2 only appends): carried from R1
-        slot = obj.data.attributes.new("k9_socket_slot", "INT", "POINT")
-        src = np.zeros(len(co), np.int32)
-        src[:len(pts)] = [d.value for d in r1.data.attributes["k9_socket_slot"].data]
-        slot.data.foreach_set("value", src)
-        for side in ("L", "R"):
-            ring = [v.index for v in r1.data.vertices if any(r1.vertex_groups[g.group].name == f"socket.ear.{side}" for g in v.groups)]
-            obj.vertex_groups.new(name=f"socket.ear.{side}").add(ring, 1.0, "REPLACE")
-        for key in ("k9_r1_ears", "k9_r1_ear_part", "k9_r1_ear_y_cut"):
-            obj[key] = r1[key]
+        carry_socket(obj, r1, len(pts))
     # what the cut made or moved: every new vertex, and the moved R1 rings (in the lid and mouth groups)
     cut = np.array(sorted((set(range(len(pts), len(co))) - set(muzzle["new"])) | set(muzzle["keep"]) |
-                          {int(v) for g, m in cg.groups.items() if g.startswith(("lid.", "eye.", "mouth.")) for v in m}))
+                          {int(v) for g, m in cg.groups.items() if g.startswith(("lid.", "eye.", "mouth.")) for v in m} | hole_faces(faces, fpiece, socket)))
     report = {"k9": "retopo-face", "breed": args.name, "mouth": mouth, "muzzle": muzzle["report"]}
     report.update(gates(obj, faces, fpiece, mirror, tg, eyes, socket))
     if not args.no_detail:

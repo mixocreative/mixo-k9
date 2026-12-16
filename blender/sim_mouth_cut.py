@@ -3,7 +3,8 @@
 Job: open a copy of a retopo r3 dog and delete the skin faces of one band along the lip line, corner to corner, the way
 the owner would select and delete them with X-mirror on. The border of the hole is then the lip line for
 mouth_from_cut.py. The band is a test shape, not the owner's: per breed LENS says where it sits.
-Run:  B <r3.blend> --python blender/sim_mouth_cut.py -- "<Breed>" --out <cut.blend>
+Run:  B <r3.blend> --python blender/sim_mouth_cut.py -- "<Breed>" --out <cut.blend> [--object <Breed>_r1]
+      (--object: the cut-ready head, D-CUT-FIRST, where the cut comes before the eyes; default <Breed>_r2)
 Traps:
   - The band is chosen symmetric in x, so the hole is exactly mirrored (the mesh is); `tidy` then makes it one simple disk.
   - The mesh keeps its Multires: deleting faces keeps the displacement of the faces left; that is what happens when the
@@ -26,7 +27,9 @@ sys.dont_write_bytecode = True
 #          that edge, kept where |x| < xc. The French Bulldog's lip band is one row of faces round the muzzle; its front is
 #          too dense to pick by a lens (a lens left a ragged 72-vertex border, which no ring can be grown from without folding).
 LENS = {"French Bulldog": dict(ring=(-174.0, 224.0), xc=34.0),
-        "Labrador": dict(knots=[(-530, 558.0), (-470, 558.0)], h=9.0, xc=38.0)}
+        "Labrador": dict(knots=[(-530, 558.0), (-470, 558.0)], h=9.0, xc=38.0),
+        # cut-ready Beagle (D-CUT-FIRST): the face row between the lip line (z 323.5) and the loop under it (319.6)
+        "Beagle": dict(ring=(-279.7, 321.6), xc=28.0)}
 NORMAL_Y = -0.15
 
 
@@ -114,8 +117,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("name")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--object", default=None)
     args = ap.parse_args(argv)
-    obj = bpy.data.objects[f"{args.name}_r2"]
+    obj = bpy.data.objects[args.object or f"{args.name}_r2"]
     me = obj.data
     co = np.array([v.co[:] for v in me.vertices])
     quads = np.array([list(p.vertices) for p in me.polygons])

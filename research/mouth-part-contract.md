@@ -4,6 +4,27 @@ Owner, 2026-12-15: "model all dogs mouth closed and human do the mouth. But make
 and knows how to rig." DECISIONS D-MOUTH-1. Each dog's head is scripted with its mouth CLOSED (R1 + R2 eyes only);
 one mouth is modelled by a person and then fitted, coloured and rigged on every dog by script.
 
+## The order: the mouth cut comes before the eyes (D-CUT-FIRST, 2026-12-16)
+
+The eye surgery (R2) and the lids (R3) fail breed by breed, and the eyes are far from the mouth, so the owner cuts
+every dog's mouth first and the eye steps run on the cut head afterwards:
+
+1. **R1** head (`retopo_head.py`, socket ears through `retopo_head_ears.py`).
+2. **Cut-ready** (`retopo_face.py --cut-ready`): the nose and lip loops (`muzzle_loops.py`) on the R1 cage, no eye cut.
+   `<Breed>_r1` is replaced by that cage (Subdivision, no detail). It stores R1's index lists (eye rims, neck ring)
+   as vertex groups `k9.eye.rim.L/R`, `k9.neck.ring` (order in the weights), and the nostrils' detail keep-out as
+   `k9.muzzle.keep`, so deleting faces (which renumbers vertices) breaks nothing. Gates: all quads, watertight, symmetry 0,
+   head crossings 0, ear vs head 0, loops present.
+3. **The owner's cut** in `.tmp/dogbuild/all_dogs_mouth_cut.blend` (`blender/all_dogs_file.py`): delete the faces inside
+   the lip line on `<Breed>_r1`, X-mirror on. Shift each collection back by its `k9_offset_x` before the next step.
+4. **R2 eyes only** (`retopo_face.py` as before): it sees `k9_cut_ready`, skips the loops, cuts the eyes; the faces round
+   the hole are kept out of the detail like the cut's own (`hole_faces`). Its skin open edges are the hole's border.
+5. **R3** lids (`rig_face_head.py`), then **`mouth_from_cut.py`** below (a socket breed's welded ears count as skin there).
+
+Proved on the Beagle (`sim_mouth_cut.py --object Beagle_r1`): every eye, blink and rest number is the old order's;
+`mouth_from_cut`'s jaw-open gate fails on the Beagle in BOTH orders (an open-jaw problem of that step, not of the order).
+The four dogs finished in the old order (French Bulldog, Labrador, Beagle, Border Collie) keep their R2/R3 heads in the file.
+
 ## The short path (owner, 2026-12-15: "If I only model the mouth opening like cut the mouth where it open borders can u do the rest")
 
 The person only cuts the opening. Open the closed head the scripts give, turn on X-mirror, select the faces inside

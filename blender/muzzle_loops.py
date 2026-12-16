@@ -335,8 +335,10 @@ def lip_curves(rf, cg, tg, head_ids, eye_y, mouth_z=None, ceil=None):
     heights are the target's flews' edge read straight in along each loop vertex's outward direction (rf.lip_profile),
     evened 1-2-1 and mirrored, as rf.lay_lip_line reads them."""
     import copy
-    trial = copy.deepcopy(cg)
-    loop, _lower, info = rf.mouth_loop(trial, head_ids, tg["skin"], eye_y)
+    try:
+        loop, _lower, info = rf.mouth_loop(copy.deepcopy(cg), head_ids, tg["skin"], eye_y)
+    except SystemExit:               # only the row's run round the muzzle is needed here, not a band under it to delete
+        loop, _lower, info = rf.mouth_loop(copy.deepcopy(cg), head_ids, tg["skin"], eye_y, need_band=False)   # (Bernese, Corgi, Dachshund)
     pts = np.array(cg.co)
     xy = pts[loop][:, :2]
     s = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))])
@@ -629,19 +631,27 @@ def symmetrize_new(cg, new, tol=2.0):
 
 
 def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
-    """Cut the nose and mouth loops into `cg` (retopo_face's Cage, after the eyes). Returns {"new": [vertex ids], ...}."""
-    f = nose_features(tg["skin"], seen, views, breed_id)
+    """Cut the nose and mouth loops into `cg` (retopo_face's Cage, after the eyes, or on the R1 cage with no eye cut for
+    the cut-ready stage, D-CUT-FIRST). Returns {"new": [vertex ids], ...}. A breed with no solved head-front camera
+    (Dachshund) gets the lip loops only: the pad is read off that photo and nothing else places it."""
+    try:
+        f = nose_features(tg["skin"], seen, views, breed_id) if "head-front" in seen else None
+    except SystemExit:               # a pad pixel misses the target (Yorkshire Terrier): the lip loops still go in
+        f = None
     pts = np.array(cg.co)
     head_ids = np.unique([v for i, q in enumerate(cg.faces) if q is not None and cg.piece[i] == 1 for v in q])
     nose_y = pts[head_ids][:, 1].min()
     ylim = nose_y + 0.75 * (eye_y - nose_y)
     allowed = head_window(cg, ylim, set(skip))
     n0 = len(cg.co)
-    report = {"pad": {k: np.round(f[k], 1).tolist() for k in ("x", "top", "bottom", "nostril")}, "passes": []}
-    proj, curves, lip = lip_curves(rf, cg, tg, head_ids.tolist(), eye_y, f["mouth_z"], f["bottom"] - 2 * LIP_SPACE)     # read before the nose rebuilds the rows it walks
-    build_nose(cg, tg["skin"], allowed, f)
-    pad = refine_pad(cg, allowed, f)
-    commas = nostril_commas(cg, allowed, pad, f)
+    report = {"pad": {k: np.round(f[k], 1).tolist() for k in ("x", "top", "bottom", "nostril")} if f else None, "passes": []}
+    proj, curves, lip = lip_curves(rf, cg, tg, head_ids.tolist(), eye_y, f["mouth_z"] if f else None,
+                                   f["bottom"] - 2 * LIP_SPACE if f else None)     # read before the nose rebuilds the rows it walks
+    commas = []
+    if f:
+        build_nose(cg, tg["skin"], allowed, f)
+        pad = refine_pad(cg, allowed, f)
+        commas = nostril_commas(cg, allowed, pad, f)
     report["lip"] = lip
     win = allowed                    # the lip curves' window: widened to the eye's depth if a short muzzle walls a curve's end off
     for c in curves:
@@ -656,7 +666,7 @@ def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
     # The nostril rings are held: dent_nostrils places them on the skin itself, and the fit drew a boxer's ring vertex 12 mm
     # across the pad onto the midline (its mirror then had no partner: symmetrize_new).
     report["fitted"] = len(fit_new(rf, cg, tg, new, src, hold={v for ring, cell, _ in commas for v in set(ring) | set(cg.faces[cell])}))
-    keep = dent_nostrils(cg, tg, commas, f)
+    keep = dent_nostrils(cg, tg, commas, f) if f else []
     symmetrize_new(cg, new)
     return {"new": new, "keep": keep, "report": report}
 

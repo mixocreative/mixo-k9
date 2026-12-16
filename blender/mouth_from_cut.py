@@ -473,6 +473,9 @@ def main():
     ap.add_argument("--skip-face-gates", action="store_true", help="skip the blink / eye-turn numbers (slow)")
     args = ap.parse_args(argv)
     obj, rig = bpy.data.objects[f"{args.name}_r2"], bpy.data.objects[f"{args.name}_rig"]
+    global SKIN
+    if obj.get("k9_r1_ears") == "socket":     # D-HEAD-EARS: the welded ears close the head's ear sockets, so they are skin too
+        SKIN = (0, 1, 2, 3)                   # (else each socket ring reads as a hole: Beagle "3 holes", D-CUT-FIRST)
     for m in obj.modifiers:
         if m.type == "MULTIRES":
             m.levels = m.render_levels = m.sculpt_levels = m.total_levels
