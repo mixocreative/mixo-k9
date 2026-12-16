@@ -43,8 +43,20 @@ def lying_arm(side):
 
 
 HIND_PAW_FLAT = -19   # deg: the hind paw bone's slope in stand, which lays its pad flat when the toe joint is at
-# stand height (15 mm). Only sit uses it so far: in beg, lie down and scratch the toe joint sits lower, and this
-# slope sank the pads 20 mm into the floor; they keep the level paw (0) until their feet are re-planted.
+# stand height (15 mm), so it goes with a planted hock ("hock" paws + planted_feet). On a hand-aimed folded leg the
+# toe joint sat lower and this slope sank the pads 20 mm into the floor.
+
+
+def lay_flat(rig, names):
+    """Gives each named paw its rest orientation (slope AND roll) at wherever its joint now is: a planted paw lies as
+    in stand. TRAP: re-aiming only the slope keeps the roll the IK or a chest twist left, and the inner pad edge sank
+    8-10 mm into the floor (scratch, look back) though the bone tip was right."""
+    for name in names:
+        pb = rig.pose.bones[name]
+        m = rig.data.bones[name].matrix_local.copy()
+        m.translation = pb.matrix.translation
+        pb.matrix = m
+        bpy.context.view_layer.update()
 
 
 def hind_folded(side, thigh=-40):
@@ -54,15 +66,23 @@ def hind_folded(side, thigh=-40):
 
 SIT_HOCK = (-90, -27)   # hock from rest (forward, down) mm: under the hip at stand toe-joint height (15), knee forward
 # TRAP: the hock and toe joint ride ~15 mm above the floor, as in stand; planting the hock at 5 sank the pad 18 mm in
-SIT_FEET = {f"{b}.{s}": (a,) for b, a in (("hind_pastern", 0), ("hind_paw", HIND_PAW_FLAT)) for s in "LR"}   # flat, toes forward
+LIE_HOCK = (-60, -30)   # lying: hock beside the hip on the floor, feet forward along the body
+
+
+def planted_feet(sides):
+    """Pastern level and paw at its stand slope, toes forward: the folded hind foot as it lies on the floor."""
+    return {f"{b}.{s}": (a,) for b, a in (("hind_pastern", 0), ("hind_paw", HIND_PAW_FLAT)) for s in sides}
+
+
+SIT_FEET = planted_feet("LR")
 SITTING = {"hips": (78, -60, "hip"), "chest": 12}   # rump down, loin curled, chest up on straight forelegs
 
 POSES = {
     "stand": {},
     "walk": {"paws": {"front.L": (-45, 30), "hind.R": (35, 25)}, "fk": {"tail.01": (0, 0, 15), "head": (8, 0, 0)}},
-    "trot": {"paws": {"front.L": (-60, 45), "front.R": (25, 0)},
+    "trot": {"paws": {"front.L": (-60, 45), "front.R": (25, 0)}, "flat": ["hind_paw.R"],
              # hind legs as aims: an IK target flipped the swing hock up and pushed the planted toes into the floor
-             "aim": {"tail.01": (165,), "tail.02": (175,), "thigh.R": (-80,), "shin.R": (-150,), "hind_pastern.R": (-70,), "hind_paw.R": (-15,),
+             "aim": {"tail.01": (165,), "tail.02": (175,), "thigh.R": (-80,), "shin.R": (-150,), "hind_pastern.R": (-70,),
                      "thigh.L": (-105,), "shin.L": (-135,), "hind_pastern.L": (-146,), "hind_paw.L": (-10,)}},
     "give_paw": {"paws": {"front.L": (-70, 60)}, "fk": {"head": (0, 18, 0)}},
     # hocks by IK onto the floor under the hip, feet flat forward (owner's circle): aims alone left the folded leg
@@ -71,12 +91,15 @@ POSES = {
             "fk": {"neck.01": (-5, 0, 0)}, "aim_after": SIT_FEET,
             "aim": {**TAIL_DOWN, **hind_folded("L"), **hind_folded("R")}},
     "lie_down": {"hips": (76, 0),   # elbows and hocks on the floor, forearms forward, tail lies flat
+                 "paws": {"hock.L": LIE_HOCK, "hock.R": LIE_HOCK}, "aim_after": SIT_FEET,
                  "aim": {**TAIL_FLAT, **hind_folded("L", -45), **hind_folded("R", -45), **lying_arm("L"), **lying_arm("R")}},
     "play_bow": {"hips": (0, 14, "hip"), "paws": {"front.L": (-80, 0), "front.R": (-80, 0)}, "fk": {"tail.01": (-25, 0, 0)}},
     "beg": {"hips": (82, -85, "hip"), "fk": {"neck.01": (45, 0, 0), "head": (20, 0, 0)},   # upright, elbows to the chest, paws hanging
+            "paws": {"hock.L": SIT_HOCK, "hock.R": SIT_HOCK}, "aim_after": SIT_FEET,
             "aim": {**TAIL_DOWN, **hind_folded("L"), **hind_folded("R"), **beg_arm("L"), **beg_arm("R")}},
-    "look_back": {"fk": {"spine.03": (0, 0, 12), "spine.04": (0, 0, 15), "neck.01": (0, 0, 30), "neck.02": (0, 0, 25)}},
-    "scratch": {**SITTING, "paws": {"front.L": (20, 0), "front.R": (20, 0)},
+    "look_back": {"flat": ["front_paw.L", "front_paw.R"],   # the chest turn rolled the front pads into the floor
+                  "fk": {"spine.03": (0, 0, 12), "spine.04": (0, 0, 15), "neck.01": (0, 0, 30), "neck.02": (0, 0, 25)}},
+    "scratch": {**SITTING, "paws": {"front.L": (20, 0), "front.R": (20, 0), "hock.R": SIT_HOCK}, "aim_after": planted_feet("R"),
                 # a dachshund's back is twice its leg: it bends into a C so the head comes back to the scratching foot
                 "sideways": {"spine.02": 6, "spine.03": 4, "neck.01": 40, "neck.02": 30, "head": 15},
                 "aim": {**TAIL_DOWN, **hind_folded("R"), "thigh.L": (15, 0.8), "shin.L": (60, 0.6), "hind_pastern.L": (45, 0.4), "hind_paw.L": (40, 0.3)}},
@@ -236,6 +259,8 @@ def pose_frozen(rig, spec):
         added.append((pb, c, empty))
     bpy.context.view_layer.update()
     apply_aim(rig, spec.get("aim_after", {}))   # bones past an IK chain, set where the IK left their parent
+    planted = [f"front_paw.{l[6:]}" for l, (dy, dz) in spec.get("paws", {}).items() if l.startswith("front.") and dz == 0]
+    lay_flat(rig, planted + spec.get("flat", []))
     frozen = {pb.name: pb.matrix.copy() for pb in rig.pose.bones}
     add_scapula_share(rig, frozen)
     lift_tail_off_floor(rig, frozen)
