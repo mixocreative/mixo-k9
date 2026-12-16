@@ -10,7 +10,9 @@ Each stroke gets loops by its part (LAYOUT):
   tube  - everything else: the outline split at its two ends (furthest apart along its long axis) into two sides, each side
           resampled to the same number of points by arc length and joined rung by rung (a Coons-style grid): the rungs are
           the part's rings seen side on, and they bend with the part (neck, tail) where straight slices would not.
-Legs and ears take their rings along the picture's up-down (AXIS); a nearer part hides the lines drawn under it (far to near:
+Front view: one half only (the dog's left), the middle parts made mirror-symmetric about the nose's line (symmetric), a
+white centre line. Paws: their own rows, toes and pads (paw). Head density per breed: HEAD_DENSITY. Parts in VIEW_AXIS take
+their rings straight across that axis; a nearer part hides the lines drawn under it (far to near:
 by part, legs by how low their paw sits), except eye, nose and mouth. Trap: rung count comes from the part's length over its width so the quads stay near square; `across` is how many quads one
 ring has across the visible side (the far side is the mirror, not drawn).
 """
@@ -23,10 +25,20 @@ from PIL import Image, ImageDraw
 
 IMAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "images")
 RING_LOOPS = (1.0, 0.7, 0.4)
+NOSE_LOOPS = (1.35, 1.0, 0.7, 0.4)      # the nose gets an extra loop outside it: the muzzle must curve into it (owner, 2026-12-17)
 RING_SPOKES = 8
 RIBBON_PX = 8
-LAYOUT = {"eye": "ring", "nose": "ring", "mouth": "ribbon", "ear": 3, "head": 6, "neck": 4, "body": 6, "leg": 3, "tail": 2}
-AXIS = {"leg": (0.0, 1.0), "ear": (0.0, 1.0)}   # image axis a part's rings run along (top to bottom); others: the outline's long axis
+LAYOUT = {"eye": "ring", "nose": "ring", "mouth": "ribbon", "ear": 3, "head": 10, "neck": 4, "body": 6, "leg": 4, "tail": 2}
+HEAD_DENSITY = {}                       # breed id -> head `across` for breeds whose head needs more (wrinkles, flews): owner's call
+# image axis a part's rings run along, per view (top to bottom unless named); others: the outline's long axis (tube).
+# Side body sliced upright: its tube grid bent where the owner's outline runs into the neck ("body didn't fit well").
+VIEW_AXIS = {"side": {"leg": (0.0, 1.0), "ear": (0.0, 1.0), "body": (1.0, 0.0)},
+             "front": {"leg": (0.0, 1.0), "ear": (0.0, 1.0), "body": (0.0, 1.0), "neck": (0.0, 1.0), "head": (0.0, 1.0)}}
+CENTRAL = ("head", "neck", "body", "nose", "mouth")   # on the midline in a front view: made mirror-symmetric
+PAW_SHARE = 0.2                         # the bottom share of a leg's height that is paw
+PAW_ROWS = 4
+PAD = (210, 70, 110)
+TOE = (255, 200, 120)
 SEE_THROUGH = ("eye", "nose", "mouth")         # drawn on the head, hide nothing under them
 COLOURS = {"eye": (40, 200, 255), "nose": (255, 60, 200), "mouth": (255, 40, 40), "ear": (255, 200, 0),
            "head": (120, 255, 120), "neck": (0, 220, 180), "body": (90, 150, 255), "leg": (255, 150, 30), "tail": (210, 120, 255)}
@@ -93,12 +105,75 @@ def sliced(outline, across, axis):
     return rungs, rails
 
 
-def ring(outline):
+def ring(outline, loops_at=RING_LOOPS):
     p = resample(outline, 48, closed=True)[:-1]
     c = p.mean(axis=0)
-    loops = [list(c + (p - c) * k) + [c + (p[0] - c) * k] for k in RING_LOOPS]
-    spokes = [[c + (p[i] - c) * RING_LOOPS[0], c + (p[i] - c) * RING_LOOPS[-1]] for i in range(0, len(p), len(p) // RING_SPOKES)]
+    loops = [list(c + (p - c) * k) + [c + (p[0] - c) * k] for k in loops_at]
+    spokes = [[c + (p[i] - c) * loops_at[0], c + (p[i] - c) * loops_at[-1]] for i in range(0, len(p), len(p) // RING_SPOKES)]
     return loops, spokes
+
+
+def symmetric(outline, mid):
+    """The outline made mirror-symmetric about the vertical line x = mid: at each height the half-width is the mean of its
+    left and right reach (owner: "sides have to be symmetrical")."""
+    p = resample(outline, 240, closed=True)[:-1]
+    ys = np.linspace(p[:, 1].min(), p[:, 1].max(), 60)[1:-1]
+    half = []
+    for y in ys:
+        xs = [a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) for a, b in zip(p, np.roll(p, -1, axis=0))
+              if (a[1] - y) * (b[1] - y) < 0]
+        if len(xs) >= 2:
+            half.append((y, 0.5 * (max(max(xs) - mid, 0) + max(mid - min(xs), 0))))
+    right = [(mid + w, y) for y, w in half]
+    return [(mid, p[:, 1].min())] + right + [(mid, p[:, 1].max())] + [(mid - w, y) for y, w in half[::-1]]
+
+
+def paw(outline, view, faces_left):
+    """Paw detail inside the bottom PAW_SHARE of a leg outline: (grid lines, toe loops, pad loops) as point lists.
+    Front view: PAW_ROWS rows and four toes side by side, each with a loop at its tip. Side view: two toes seen (the others
+    behind them) toward the nose, a toe pad under each and the big pad behind them (owner: "paw needs to show toes, and
+    paw pads")."""
+    p = np.asarray(resample(outline, 240, closed=True)[:-1])
+    bottom, top = p[:, 1].max(), p[:, 1].min()
+    ph = PAW_SHARE * (bottom - top)
+    lines, toes, pads = [], [], []
+
+    def span(y):
+        xs = [a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) for a, b in zip(p, np.roll(p, -1, axis=0)) if (a[1] - y) * (b[1] - y) < 0]
+        return (min(xs), max(xs)) if len(xs) >= 2 else None
+    ellipse = lambda cx, cy, rx, ry: [(cx + rx * np.cos(t), cy + ry * np.sin(t)) for t in np.linspace(0, 2 * np.pi, 25)]
+    for k in range(PAW_ROWS + 1):
+        y = bottom - ph + ph * k / PAW_ROWS * 0.95
+        sp = span(y)
+        if sp:
+            lines.append([(sp[0], y), (sp[1], y)])
+    if view == "front":
+        sp = span(bottom - 0.45 * ph)
+        if not sp:
+            return lines, toes, pads
+        lo, hi = sp
+        w = hi - lo
+        for k in range(4):
+            toes.append(ellipse(lo + (k + 0.5) * w / 4, bottom - 0.3 * ph, 0.11 * w, 0.28 * ph))
+            if k:
+                x = lo + k * w / 4
+                lines.append([(x, bottom - ph), (x, bottom - 0.05 * ph)])
+    else:
+        # the foot's length is read near the ground: higher up the span is the narrow ankle, which put the toes mid-leg
+        sp = span(bottom - 0.12 * ph)
+        if not sp:
+            return lines, toes, pads
+        lo, hi = sp
+        w = hi - lo
+        at = (lambda t: lo + t * w) if faces_left else (lambda t: hi - t * w)
+        for k in range(3):                             # three toes seen from the side, front of the foot
+            cx = at(0.12 + 0.2 * k)
+            toes.append(ellipse(cx, bottom - 0.28 * ph, 0.1 * w, 0.27 * ph))
+            pads.append(ellipse(cx, bottom - 0.03 * ph, 0.07 * w, 0.05 * ph))
+            x = at(0.22 + 0.2 * k)
+            lines.append([(x, bottom - 0.7 * ph), (x, bottom - 0.02 * ph)])
+        pads.append(ellipse(at(0.82), bottom - 0.06 * ph, 0.13 * w, 0.09 * ph))   # the big pad behind the toes
+    return lines, toes, pads
 
 
 def ribbon(line):
@@ -109,8 +184,17 @@ def ribbon(line):
     return [list(r) for r in rows], [[r[i] for r in rows] for i in range(len(p))]
 
 
-def imagine(breed_id, view, strokes):
+def imagine(breed_id, view, strokes, marks):
     photo = Image.open(os.path.join(IMAGES, breed_id, f"{view}.png")).convert("RGBA")
+    axis_of = VIEW_AXIS.get(view, {})
+    across_of = dict(LAYOUT, head=HEAD_DENSITY.get(breed_id, LAYOUT["head"]))
+    body = next((st["points"] for st in strokes if st["part"] == "body"), None)
+    faces_left = body is None or "nose" not in marks or marks["nose"][0] < np.mean([q[0] for q in body])
+    mid = None
+    if view == "front" and "nose" in marks:          # one half only, mirror-symmetric: the dog's left (the picture's right)
+        mid = float(marks["nose"][0])
+        strokes = [dict(st, points=symmetric(st["points"], mid)) if st["part"] in CENTRAL else st for st in strokes
+                   if st["part"] in CENTRAL or np.mean([q[0] for q in st["points"]]) >= mid]
     wire = Image.new("RGBA", photo.size, (0, 0, 0, 0))
     order = ["body", "neck", "head", "tail", "leg", "ear", "mouth", "nose", "eye"]
     # far to near: by part, and legs by how low their paw sits (lower in the picture = nearer the camera)
@@ -127,20 +211,44 @@ def imagine(breed_id, view, strokes):
             alpha[np.array(cover) > 0] = 0
             wire.putalpha(Image.fromarray(alpha))
         d = ImageDraw.Draw(wire)
-        kind = LAYOUT.get(part, 3)
+        kind = across_of.get(part, 3)
         if kind == "ring":
-            a, b = ring(pts)
+            a, b = ring(pts, NOSE_LOOPS if part == "nose" else RING_LOOPS)
         elif kind == "ribbon":
             a, b = ribbon(pts)
-        elif part in AXIS:
-            a, b = sliced(pts, kind, AXIS[part])
+        elif part in axis_of:
+            a, b = sliced(pts, kind, axis_of[part])
             a = a + [list(resample(pts, 120, closed=True))]           # the outline itself closes the grid
         else:
             a, b = tube(pts, kind)
         col = COLOURS.get(part, (255, 255, 255))
         for seg in list(a) + list(b):
             d.line([tuple(q) for q in seg], fill=col + (235,), width=2)
+        if part == "leg":                             # the paw: its own denser rows, toes and pads over the leg grid
+            bottom, top = max(q[1] for q in pts), min(q[1] for q in pts)
+            zone = Image.new("L", photo.size, 0)
+            ImageDraw.Draw(zone).polygon([tuple(q) for q in pts], fill=255)
+            zone = np.array(zone) > 0
+            zone[: int(bottom - PAW_SHARE * (bottom - top)), :] = False
+            alpha = np.array(wire)[:, :, 3]
+            alpha[zone] = 0
+            wire.putalpha(Image.fromarray(alpha))
+            d = ImageDraw.Draw(wire)
+            d.line([tuple(q) for q in resample(pts, 160, closed=True)], fill=col + (235,), width=2)
+            lines, toes, pads = paw(pts, view, faces_left)
+            for seg in lines:
+                d.line([tuple(q) for q in seg], fill=col + (235,), width=2)
+            for seg in toes:
+                d.line([tuple(q) for q in seg], fill=TOE + (255,), width=2)
+            for seg in pads:
+                d.line([tuple(q) for q in seg], fill=PAD + (255,), width=2)
         counts[part] = counts.get(part, 0) + max(len(a) - 1, 0) * max(len(b) - 1, 0)
+    if mid is not None:                               # the other half is the mirror: not drawn
+        alpha = np.array(wire)[:, :, 3]
+        alpha[:, : int(mid) - 1] = 0
+        wire.putalpha(Image.fromarray(alpha))
+        tops = [min(q[1] for q in st["points"]) for st in strokes]
+        ImageDraw.Draw(wire).line([(mid, min(tops)), (mid, photo.size[1] * 0.75)], fill=(255, 255, 255, 200), width=2)
     out = os.path.join(IMAGES, breed_id, "imagined")
     os.makedirs(out, exist_ok=True)
     wire.save(os.path.join(out, f"{view}_wire.png"))
@@ -153,8 +261,9 @@ def imagine(breed_id, view, strokes):
 def main(argv):
     breed_id, views = argv[0], argv[1:]
     drawing = json.load(open(os.path.join(IMAGES, breed_id, "drawing.json")))
+    marks = json.load(open(os.path.join(IMAGES, breed_id, "landmarks.json")))
     for view in views or [v for v in drawing if not v.startswith("_") and drawing[v]]:
-        print(f"{breed_id}/{view}: quads per part {imagine(breed_id, view, drawing[view])}")
+        print(f"{breed_id}/{view}: quads per part {imagine(breed_id, view, drawing[view], marks.get(view, {}))}")
 
 
 if __name__ == "__main__":
