@@ -1185,9 +1185,19 @@ def main(breed_id):
         cls[len(body):] = near
     stage = lambda: rh.crossings(*evaluated(bpy, obj)[:3], {k: (PART[k],) for k in ("body", "legs", "tail", "earL")})   # per part
     report["crossingsByStage"] = {"built": stage()}
+
+    def iou_now():          # every view's IoU of the subdivided cage now (frozen cameras): which stage loses the outline
+        sb, tr = evaluated(bpy, obj)[:2]
+        out = {}
+        for v in views:
+            d = pf.raster(cams[v], sb, tr, views[v]["mask"].shape)
+            out[v] = round(float((d & views[v]["mask"]).sum() / max((d | views[v]["mask"]).sum(), 1)), 3)
+        return out
+    report["iouByStage"] = {"built": iou_now()}
     report["crossingsBuiltAt"] = crossing_cells(bpy, rh, obj)
     fit_raw(bpy, obj, ids, cls, raw_pts, segs, mirror)
     report["crossingsByStage"]["rawFit"] = stage()
+    report["iouByStage"]["rawFit"] = iou_now()
     nb = [[] for _ in range(len(pts))]
     for q in Q.tolist():
         for a, b in zip(q, q[1:] + q[:1]):
@@ -1212,6 +1222,7 @@ def main(breed_id):
                                                mirror, views, cams)
     report["ears"]["thicknessP5Mm"] = thicken_ears(bpy, rh, obj, np.array(sorted(set(new[ears["L"]]))), mirror, 1.2 / 80 * H)
     report["crossingsByStage"]["photoFit"] = stage()
+    report["iouByStage"]["photoFit"] = iou_now()
     free = np.nonzero(np.isin(vpart, (PART["body"], PART["legs"], PART["tail"])))[0]
     free = np.setdiff1d(free, np.array(sorted(cage.groups["k9.neck.ring"])))      # the neck rim is the head's
     tubes = [new[r] for k in ("f", "h") for r in legs[k]] + [new[r] for r in tail]
@@ -1219,6 +1230,7 @@ def main(breed_id):
     report["untangle"] = untangle_parts(bpy, rh, obj, free, [set(x) for x in nb], mirror, rings=tubes)
     p = np.array([v.co[:] for v in obj.data.vertices])
     set_points(obj, 0.5 * (p + p[mirror] * (-1, 1, 1)))
+    report["iouByStage"]["untangle"] = iou_now()
     # 8. gates and judging
     untrusted = {"ears": "catalogue ear", "tail": "raw tail leans", "head": "D-HEAD-TMPL"}
     report.update(gates(bpy, rh, obj, tree0, H, untrusted))
