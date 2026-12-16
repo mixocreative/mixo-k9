@@ -31,7 +31,7 @@ TAIL_FLAT = {f"tail.0{i}": (178,) for i in range(1, 6)}
 
 def beg_arm(side):
     """A begging foreleg: upper arm down the chest, forearm forward, wrist and paw hanging (photos)."""
-    return {f"upper_arm.{side}": (-82, -0.1), f"forearm.{side}": (-40, -0.1), f"front_pastern.{side}": (-90,), f"front_paw.{side}": (-100,)}
+    return {f"upper_arm.{side}": (-82, 0.15), f"forearm.{side}": (-40, 0.05), f"front_pastern.{side}": (-90,), f"front_paw.{side}": (-100,)}
 
 
 def lying_arm(side):
