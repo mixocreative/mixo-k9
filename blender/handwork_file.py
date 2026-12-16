@@ -28,6 +28,7 @@ PREP = os.path.join(DOGBUILD, "prep-mm.blend")
 PHOTOS = os.path.join(HERE, "reference", "images")
 RAW_TRIS = 120_000
 OPACITY = 0.5
+OWNER_EDITING = ("dachshund",)   # files the owner has opened for hand work (2026-12-16): a rebuild goes to <id>_v2.blend
 
 
 def load(name, path):
@@ -138,15 +139,23 @@ def main(breed_id, src=None, src_obj=None):
     src = src or os.path.join(DOGBUILD, "retopo", f"{breed_id}_solved.blend")
     src_obj = src_obj or f"{name}_retopo"
     with bpy.data.libraries.load(src, link=False) as (_s, dst):
-        dst.objects = [src_obj]
+        dst.objects = src_obj.split("+")           # the fallback: "<Breed>_r1+<Breed>_body" (head and body, joined below; the neck seam is NOT welded)
+    for o in dst.objects:
+        coll.objects.link(o)
     cage = dst.objects[0]
+    if len(dst.objects) > 1:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in dst.objects:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = cage
+        bpy.ops.object.join()
     cage.name = f"{name}_cage"
     cage.data.name = f"{name}_cage"
-    coll.objects.link(cage)
     half_cage(bpy, cage)
     raw, tris = raw_object(bpy, name)
     ref.objects.link(raw)
-    for view in ("side", "front"):
+    have = np.load(os.path.join(PHOTOS, breed_id, "masks.npz")).files
+    for view in [v for v in ("side", "front") if v + ".shape" in have]:   # the Greyhound has a side photo only
         photo_empty(bpy, breed_id, view, raw, ref)
     for o in bpy.data.objects:                       # nothing else of the loaded files rides along
         if not o.users_collection:
@@ -156,6 +165,8 @@ def main(breed_id, src=None, src_obj=None):
     cage.select_set(True)
     bpy.context.view_layer.objects.active = cage
     out = os.path.join(DOGBUILD, "handwork", f"{breed_id}.blend")
+    if breed_id in OWNER_EDITING and os.path.exists(out):   # the owner works in this file: never overwrite, write _v2
+        out = out.replace(".blend", "_v2.blend")
     bpy.ops.wm.save_as_mainfile(filepath=out, compress=True, relative_remap=True)
     print(json.dumps({"k9": "handwork", "breed": breed_id, "cageFaces": len(cage.data.polygons), "rawTrisBefore": tris,
                       "rawTris": sum(len(p.vertices) - 2 for p in raw.data.polygons), "cageSource": os.path.basename(src)}))
