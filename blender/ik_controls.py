@@ -8,8 +8,9 @@ on changes no pose.
     blender -b <poses.blend> --python blender/ik_controls.py -- <rig object> <action prefix> <out.blend>
     live:   sys.path.insert(0, r"S:/ai/k9/blender"); import ik_controls; ik_controls.install(rig, "POSES_pose_")
 
-Owner, 2026-12-17: 'make all possible thing use ik according to industry standard'. Spine, neck, head, ears and
-tail stay FK, as in studio quadruped rigs (the tail tip can still be dragged with Blender's Auto IK).
+A tail-tip control (ctrl_tail, child of the pelvis) drives a 5-bone IK on the tail.
+Owner, 2026-12-17: 'make all possible thing use ik according to industry standard'. Spine, neck, head and ears
+stay FK, as in studio quadruped rigs: they are posed by turning, not by reaching for a point.
 TRAP: a 3-bone IK (to the paw) cannot hold a pose: with the foot fixed it shares the bend between knee and hock as
 it likes, and beg/scratch came back 80 deg off. Two bones with a pole have one answer, so every pose snaps exactly.
 """
@@ -23,11 +24,12 @@ from mathutils import Vector
 LEGS = {"front": ("front_pastern", "front_paw", "forearm", Vector((0, 1, 0))),   # dog elbow points back
         "hind": ("hind_pastern", "hind_paw", "shin", Vector((0, -1, 0)))}        # dog knee (stifle) points forward
 POLE_MM = 120.0      # pole distance from its joint
+TAIL = [f"tail.0{i}" for i in range(1, 6)]   # IK reaches the last one's tail; tail_root follows tail.01 (FOLLOW)
 CONTROLS = "ctrl_"
 
 
 def control_names():
-    return [f"{CONTROLS}{k}_{part}.{s}" for k in LEGS for s in "LR" for part in ("paw", "heel", "pole")]
+    return [f"{CONTROLS}{k}_{part}.{s}" for k in LEGS for s in "LR" for part in ("paw", "heel", "pole")] + [f"{CONTROLS}tail"]
 
 
 def pole_direction(joint, start, end, fallback):
@@ -55,6 +57,10 @@ def add_bones(rig):
             pole.head = m.head + pole_direction(m.head, m.parent.head, m.tail, out) * POLE_MM
             pole.tail = pole.head + Vector((0, 0, 20))
             pole.parent, pole.use_deform = eb["root"], False
+    last = eb[TAIL[-1]]
+    t = eb.get(f"{CONTROLS}tail") or eb.new(f"{CONTROLS}tail")
+    t.head, t.tail = last.tail, last.tail + (last.tail - last.head).normalized() * 20
+    t.parent, t.use_deform = eb["pelvis"], False   # the tail tip travels with the rump
     bpy.ops.object.mode_set(mode="POSE")
     for n in control_names():
         rig.pose.bones[n].rotation_mode = "QUATERNION"
@@ -94,10 +100,15 @@ def add_constraints(rig):
             pw = rig.pose.bones[f"{paw}.{s}"]
             rot = pw.constraints.get("foot") or pw.constraints.new("COPY_ROTATION")
             rot.name, rot.target, rot.subtarget = "foot", rig, f"{CONTROLS}{kind}_paw.{s}"
+    # tail: no pole (a 5-bone chain has many answers). The solver starts from the keyed FK turns, so a tip control
+    # keyed where the pose's tip already is changes nothing, and dragging it bends the tail from there.
+    pb = rig.pose.bones[TAIL[-1]]
+    ik = pb.constraints.get("IK") or pb.constraints.new("IK")
+    ik.target, ik.subtarget, ik.chain_count, ik.use_stretch = rig, f"{CONTROLS}tail", len(TAIL), False
 
 
 def our_constraints(rig):
-    names = [f"{LEGS[k][i]}.{s}" for k in LEGS for s in "LR" for i in (0, 1, 2)]
+    names = [f"{LEGS[k][i]}.{s}" for k in LEGS for s in "LR" for i in (0, 1, 2)] + [TAIL[-1]]
     return [c for n in names for c in rig.pose.bones[n].constraints if c.name in ("IK", "to paw", "foot")]
 
 
@@ -123,6 +134,9 @@ def snap_actions(rig, prefix):
                 legs.append((f"{CONTROLS}{kind}_pole.{s}", [m.name, m.parent.name], m.parent.head.copy(), m.head.copy(), m.tail.copy()))
                 for name, src in ((f"{CONTROLS}{kind}_paw.{s}", paw), (f"{CONTROLS}{kind}_heel.{s}", pastern)):
                     key_matrix(rig, name, rig.pose.bones[f"{src}.{s}"].matrix.copy())   # foot first: the heel is its child
+        tip = rig.pose.bones[f"{CONTROLS}tail"].matrix.copy()
+        tip.translation = rig.pose.bones[TAIL[-1]].tail
+        key_matrix(rig, f"{CONTROLS}tail", tip)
         for c in cons:
             c.enabled = True
         for pole, chain, hip, knee, heel in legs:
