@@ -57,7 +57,7 @@ function addButtons(kind: 'pose' | 'face', names: string[]): void {
     b.textContent = name.replace(/_/g, ' ');
     b.dataset.kind = kind;
     b.dataset.name = name;
-    b.onclick = () => { current[kind] = name; apply(); };
+    b.onclick = () => { current[kind] = name; editor?.clearHistory(); apply(); };
     box.appendChild(b);
   }
 }
@@ -121,6 +121,11 @@ SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, un
 };
 (document.getElementById('edit') as HTMLInputElement).onchange = (e) => editor?.setEnabled((e.target as HTMLInputElement).checked);
 document.getElementById('reset-bone')!.onclick = () => editor?.resetSelected();
+const undo = () => { if (editor && !editor.undo()) status.textContent = 'Nothing to undo'; };
+document.getElementById('undo')!.onclick = undo;
+window.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); undo(); }
+});
 document.getElementById('save')!.onclick = () => {
   const input = document.getElementById('pose-name') as HTMLInputElement;
   const name = input.value.trim() || `${current.pose}_fix`;

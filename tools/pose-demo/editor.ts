@@ -12,6 +12,10 @@ export interface PoseEditor {
   /** Writes every bone's local rotation and world matrix; `from` names the pose and face it started from. */
   save(name: string, from: string): Promise<string>;
   resetSelected(): void;
+  /** Puts back the bone turned by the last drag or reset; false when there is nothing left to undo. */
+  undo(): boolean;
+  /** Forgets the undo history: a pose button rebuilds the skeleton, so old steps would land on the wrong pose. */
+  clearHistory(): void;
 }
 
 /** Builds the editor over a loaded skeleton. Side effects: adds hidden dots and a gizmo to the scene. */
@@ -46,6 +50,12 @@ export function createPoseEditor(scene: Scene, skeleton: Skeleton, onSelect: (bo
   scene.setRenderingAutoClearDepthStencil(1, true);
 
   let selected: string | null = null;
+  // one entry per drag or reset: the bone and the rotation it had before, so undo can put it back
+  const history: { node: TransformNode; before: Quaternion }[] = [];
+  const remember = (node: TransformNode | undefined) => {
+    if (node?.rotationQuaternion) history.push({ node, before: node.rotationQuaternion.clone() });
+  };
+  gizmos.gizmos.rotationGizmo?.onDragStartObservable.add(() => remember(selected ? nodeOf.get(selected) : undefined));
   scene.onPointerDown = (_e, _hit) => {
     if (!dots[0]?.isVisible) return;
     const hit = scene.pick(scene.pointerX, scene.pointerY, (m) => !!m.metadata?.bone);
@@ -63,8 +73,15 @@ export function createPoseEditor(scene: Scene, skeleton: Skeleton, onSelect: (bo
     resetSelected() {
       const bone = skeleton.bones.find((b) => b.name === selected);
       const node = selected ? nodeOf.get(selected) : undefined;
+      if (bone && node) remember(node);
       if (bone && node) bone.getRestMatrix().decompose(node.scaling, node.rotationQuaternion ?? undefined, node.position);
     },
+    undo() {
+      const step = history.pop();
+      step?.node.rotationQuaternion?.copyFrom(step.before);
+      return !!step;
+    },
+    clearHistory() { history.length = 0; },
     async save(name, from) {
       // rest + local (glTF node space, x y z w) is enough to rebuild the pose; world is kept for checking positions
       const bones: Record<string, { rest: number[]; local: number[]; world: number[] }> = {};
