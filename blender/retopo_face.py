@@ -79,6 +79,7 @@ SETBACK_BEHIND = 0.9              # cut_eye: share of the margin's corner distan
 EYE_ROOM_FRONT = 1.5              # cut_eye: mm past the outer lid's radius the skin in front of the ball is kept
 EYE_PROUD = -0.5                  # mm the ball's front stands behind the target's skin point (negative: in front of it; at
                                   # +1.0, the closed lid's bulge, the photo's proud eye read as a hole)
+MOUTH_REACH_TOL = 0.15            # mouth_loop's second pass: a loop may stop this share of the nose-to-corner depth short of the corner
 MOUTH_CORNER = 1.0                # the mouth corner's depth behind the nose, share of the eye's (side photo: under the eye)
 LIP_SHARE = 0.5                   # mouth_loop: the lip line's share of the nose-to-chin drop when the target shows no overhang
 LIP_NOSE = 5.0                    # mm under the nose tip the lip probe stops
@@ -232,20 +233,32 @@ def mouth_loop(cg, head_ids, skin, eye_y):
         # trap: the "edge" found was the muzzle's underside (3 mm over the chin row), not a flews lip: take the flush rule
         lip_z = pts[nose][2] - LIP_SHARE * drop
         starts = list(front)
-    for start in sorted(starts, key=lambda i: pts[i][2]):
-        walks = []
-        for side in (1, -1):
-            nxt = max(nb[start], key=lambda j: side * pts[j][0] - 2 * abs(pts[j][2] - pts[start][2]))
-            walks.append(fc.edge_loop(quads, start, nxt, lambda v: pts[v][1] < corner_y))
-        tried.append((round(float(pts[start][2]), 1), [round(float(pts[w[-1]][1]), 1) for w in walks]))
-        if all(pts[w[-1]][1] >= corner_y for w in walks):
+    # Two passes (D-ALLDOGS-1): the strict reach first (every earlier breed ends there, same rows, same order), then, when no row
+    # reaches the corners, one that stops REACH_TOL short of them (Golden Retriever: 13 mm of 138, its box rows rise to the
+    # corners one cell too soon). A row with no quad under it is the cage's bottom row, not a lip (Cocker Spaniel: band_below
+    # raised): the next row up is tried instead of stopping the run.
+    chosen = None
+    for tol in (0.0, MOUTH_REACH_TOL * (corner_y - pts[nose][1])):
+        for start in sorted(starts, key=lambda i: pts[i][2]):
+            walks = []
+            for side in (1, -1):
+                nxt = max(nb[start], key=lambda j: side * pts[j][0] - 2 * abs(pts[j][2] - pts[start][2]))
+                walks.append(fc.edge_loop(quads, start, nxt, lambda v: pts[v][1] < corner_y - tol))
+            tried.append((round(float(pts[start][2]), 1), [round(float(pts[w[-1]][1]), 1) for w in walks]))
+            if all(pts[w[-1]][1] >= corner_y - tol for w in walks):
+                loop = walks[1][::-1] + walks[0][1:]
+                below = lambda q: pts[q][:, 2].mean() < np.mean([pts[v][2] for v in q if v in set(loop)])
+                try:
+                    band, lower = fc.band_below(quads, loop, below)
+                except ValueError:
+                    continue
+                chosen = True
+                break
+        if chosen:
             break
-    else:
+    if not chosen:
         raise SystemExit(f"mouth_loop: no front edge loop above the lip line reaches the mouth corners "
                          f"(lipZ {lip_z:.1f}, cornerY {corner_y:.1f}, nose y {pts[nose][1]:.1f}; start z -> walk end y: {tried})")
-    loop = walks[1][::-1] + walks[0][1:]
-    below = lambda q: pts[q][:, 2].mean() < np.mean([pts[v][2] for v in q if v in set(loop)])
-    band, lower = fc.band_below(quads, loop, below)
     alive = [i for i, f in enumerate(cg.faces) if f is not None]
     for f in band:
         cg.faces[alive[f]] = None

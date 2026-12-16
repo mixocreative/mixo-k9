@@ -99,6 +99,27 @@ BREEDS = {
     # the collie's semi-erect ears: the upright part, so the model's ear tip is where the photos' is (photo_ear and the camera solve read it)
     "border-collie": dict(name="Border Collie", ear="ear-erect", tail="tail-plume", target=("prep-mm.blend", "Border Collie_target"),
                           lay=("part.L", "part.R", "part"), first_out=0.012),
+    "chihuahua": dict(name="Chihuahua", ear="ear-erect", tail="tail-plume", target=("prep-mm.blend", "Chihuahua_target"),  # D-ALLDOGS-1
+                      lay=("part.L", "part.R"), first_out=0.012),
+    "cocker-spaniel": dict(name="Cocker Spaniel", ear="ear-drop", tail="tail-saber", target=("prep-mm.blend", "Cocker Spaniel_target"), lay=("part",)),
+    "corgi": dict(name="Corgi", ear="ear-erect", tail="tail-bob", target=("prep-mm.blend", "Corgi_target"),
+             lay=("part.L", "part.R"), first_out=0.012),
+    "dachshund": dict(name="Dachshund", ear="ear-drop", tail="tail-saber", target=("prep-mm.blend", "Dachshund_target"), lay=("part",)),
+    "german-shepherd": dict(name="German Shepherd", ear="ear-erect", tail="tail-saber", target=("prep-mm.blend", "German Shepherd_target"),
+                       lay=("part.L", "part.R"), first_out=0.012),
+    "golden-retriever": dict(name="Golden Retriever", ear="ear-drop", tail="tail-plume", target=("prep-mm.blend", "Golden Retriever_target"), lay=("part",)),
+    "pomeranian": dict(name="Pomeranian", ear="ear-erect", tail="tail-plume", target=("prep-mm.blend", "Pomeranian_target"),
+                       lay=("part.L", "part.R"), first_out=0.012),
+    "pug": dict(name="Pug", ear="ear-button", tail="tail-plume", target=("prep-mm.blend", "Pug_target"), lay=("part",)),
+    "shih-tzu": dict(name="Shih Tzu", ear="ear-drop", tail="tail-plume", target=("prep-mm.blend", "Shih Tzu_target"), lay=("part",)),
+    "toy-poodle": dict(name="Toy Poodle", ear="ear-drop", tail="tail-plume", target=("prep-mm.blend", "Toy Poodle_target"), lay=("part",)),
+    "bernese": dict(name="Bernese", ear="ear-drop", tail="tail-plume", target=("prep-mm.blend", "Bernese_target"), lay=("part",)),
+    "great-dane": dict(name="Great Dane", ear="ear-drop", tail="tail-saber", target=("prep-mm.blend", "Great Dane_target"), lay=("part",)),
+    "miniature-schnauzer": dict(name="Miniature Schnauzer", ear="ear-button", tail="tail-bob", target=("prep-mm.blend", "Miniature Schnauzer_target"), lay=("part",)),
+    "shiba-inu": dict(name="Shiba Inu", ear="ear-erect", tail="tail-plume", target=("prep-mm.blend", "Shiba Inu_target"),
+                      lay=("part.L", "part.R"), first_out=0.012),
+    "yorkshire-terrier": dict(name="Yorkshire Terrier", ear="ear-erect", tail="tail-plume", target=("prep-mm.blend", "Yorkshire Terrier_target"),
+                              lay=("part.L", "part.R"), first_out=0.012),
 }
 SKIN = ("trunk", "legs", "head")          # pieces the conform draws onto the target
 SHELLS = ("eyeballs", "tongue")

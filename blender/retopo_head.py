@@ -65,7 +65,8 @@ import socket_ear as so  # noqa: E402  (pure numpy: the head's ear socket and th
 # (D-HEAD-EARS): NO ear is built, the head carries the base's ear sockets and wears the catalogue ear (socket_ear.py).
 # A breed not listed is refused: the ear builders need different things from the target and the photos.
 EAR_TYPE = {"french-bulldog": "bat", "labrador": "drop", "beagle": "socket", "boxer": "socket",
-            "border-collie": "socket"}   # D-HEAD-BREEDS: boxer, collie wear a catalogue ear on the base socket (D-HEAD-EARS)
+            "border-collie": "socket",
+            "chihuahua": "socket", "cocker-spaniel": "socket", "corgi": "socket", "dachshund": "socket", "german-shepherd": "socket", "golden-retriever": "socket", "pomeranian": "socket", "pug": "socket", "shih-tzu": "socket", "toy-poodle": "socket", "bernese": "socket", "great-dane": "socket", "miniature-schnauzer": "socket", "shiba-inu": "socket", "yorkshire-terrier": "socket", "greyhound": "socket", "maltese": "socket"}   # D-HEAD-BREEDS: boxer, collie wear a catalogue ear on the base socket (D-HEAD-EARS)
 HEAD_PIECES = (2, 4, 5, 6, 7)      # k9_piece of make_dog_v2's body: head, face, eyeballs, tongue, ear parts
 NECK_N = 24                        # the v2 tube's ring count (cage_v2.N): the hole's rim must match it
 HOLE = 6                           # the neck hole: HOLE x HOLE quads, rim 4 * HOLE = NECK_N

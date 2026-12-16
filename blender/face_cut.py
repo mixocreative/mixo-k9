@@ -21,6 +21,10 @@ EYE_OPEN_PX = {"french-bulldog": (61.0, 46.0), "labrador": (76.0, 54.0),
                # D-HEAD-BREEDS: read by eye on 20 px grid crops of each head-front photo (the collie's and the boxer's are whole-dog photos)
                "beagle": (84.0, 56.0), "border-collie": (34.0, 28.0), "boxer": (34.0, 30.0)}
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))  # noqa: E402
+from breed_head_data import EYE_OPEN_PX as _MORE_OPEN  # noqa: E402  (D-ALLDOGS-1: the breeds after the Collie)
+EYE_OPEN_PX.update(_MORE_OPEN)
+
 
 def opening_mm(open_px, k, scale):
     """(half across, half up) mm of the eye's opening: `open_px` photo px, k mask px per photo px, `scale` the

@@ -268,6 +268,10 @@ PAD = {   # python reference/measure_pad.py: thresholded on the head-front photo
                        "nostril": (19, 17, 12, 15)},
 }
 
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))  # noqa: E402
+from breed_head_data import PAD as _MORE_PAD  # noqa: E402  (D-ALLDOGS-1: the breeds after the Collie)
+PAD.update(_MORE_PAD)
+
 
 def px_hit(skin, cam, k, px):
     """The target's skin point seen at photo pixel `px` through the solved orthographic camera (R rows right / up / back,
