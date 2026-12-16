@@ -7,6 +7,7 @@ Pure module, no Babylon, no DOM. Verified against Blender 5.2 (parity test below
 | --- | --- |
 | `sparseMap.ts` | A linear map child = weights over parents (CSR); `applyMap` for any per-vertex channel, `composeMaps` for levels |
 | `cage.ts` | `Cage` type, edge/vertex adjacency, Blender crease (0..1) to OpenSubdiv sharpness (`crease^2 * 10`) |
+| `limit.ts` | Limit-surface projection of the last level (Blender's Use Limit Surface), as a map |
 | `subdivide.ts` | `subdivideOnce` (Catmull-Clark, OpenSubdiv rules, semi-sharp creases) and `subdivide(cage, levels)` |
 | `exportParity.py` | Blender script that regenerates `fixtures/parity.json` |
 | `subdivide.test.ts` | Parity with Blender, plus the known unit-cube values and weight-sum = 1 |
@@ -20,16 +21,19 @@ Pure module, no Babylon, no DOM. Verified against Blender 5.2 (parity test below
   `keepCorners: false` is Blender's "All".
 - Every row of the map sums to 1, so colours and skin weights stay normalised under the same map.
 
-## Parity (Blender 5.2.0 LTS, `Use Limit Surface` OFF, creases ON, 1e-5 relative)
+## Parity (Blender 5.2.0 LTS, creases ON, 1e-5 relative; `Use Limit Surface` OFF exact, ON see below)
 9 cages x level 1 and 2, all matching: plain cube, one edge 0.3 and 1.0, a ring 0.2 and 1.0, an asymmetric chain, a
 prism with triangles, an open grid with creases (Keep Corners and All). Blender numbers level 2 differently, so the test
 matches vertices one-to-one by position. Not covered: a real head cage. The shipped breed GLBs are triangulated (no quad
 cage in the package), so `readBreedMesh` cannot give one; the cage must come from the cut head's quads.
 
 ## Not done (known gaps)
-- **Use Limit Surface** (Blender's default ON): vertices sit on the limit surface, so output differs from the plain
-  points (fixtures hold both: `levelN` OFF, `limitN` ON). Needs the limit stencil (smooth `(n^2 v + 4 sum e + sum f) / (n (n+5))`,
-  crease `(4 v + a + b) / 6`) applied to the last level; fractional creases there are OpenSubdiv patch behaviour, unverified.
+- **Use Limit Surface is on (`limit: true`, `limit.ts`), but 5 of 18 parity cases are inexact** (a fractional crease blends the crease and smooth stencils by its sharpness, still 0.06 off): the smooth stencil
+  `(n^2 v + 4 sum e + sum f) / (n (n + 5))` and crease `(4 v + a + b) / 6` match Blender 5.2 to 1e-5 on 13 of them. Off by up
+  to 0.06 (cage ~1 unit; most vertices exact): a vertex where exactly one sharp edge ends (OpenSubdiv's sharp patch), and the corner of an open
+  mesh under boundary "All" (Blender gives 21/128 where the crease stencil gives 1/6). The tests pin these with a loose bound.
+  The dog heads' modifiers never set `use_limit_surface`, so they use the default ON and boundary "All": pass
+  `{ limit: true, keepCorners: false }` to match them; closed heads with no creases are exact.
 - Vertex creases, non-uniform (Chaikin) creasing, non-manifold edges (throws), face-varying UVs.
 
 ## What wiring needs (do not do it before the owner decides)

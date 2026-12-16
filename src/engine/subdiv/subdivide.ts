@@ -2,11 +2,14 @@
 // sparse linear map from the parent vertices to the child vertices, plus the child cage (all quads).
 // Child vertex order: [parent vertices][one per edge, edge order of buildTopology][one per face].
 import { type Cage, buildTopology, edgeKey, type Topology } from './cage';
+import { limitMap } from './limit';
 import { addWeight, composeMaps, mapFromRows, type Row, type SparseMap } from './sparseMap';
 
 export interface SubdivOptions {
   /** Blender "Keep Corners" (default): a boundary vertex with one face stays put. false = "All": boundary smooths too. */
   keepCorners?: boolean;
+  /** Blender "Use Limit Surface" (its default ON): finish with the limit projection. Off = plain Catmull-Clark points. */
+  limit?: boolean;
 }
 
 export interface SubdivResult {
@@ -116,6 +119,11 @@ export function subdivide(cage: Cage, levels: number, options: SubdivOptions = {
     maps.push(step.map);
     total = total ? composeMaps(total, step.map) : step.map;
     current = step.cage;
+  }
+  if (options.limit && levels > 0) {
+    const step = limitMap(current, options);
+    maps.push(step);
+    total = composeMaps(total!, step);
   }
   const identity = mapFromRows(Array.from({ length: cage.vertexCount }, (_, v) => new Map([[v, 1]])), cage.vertexCount);
   return { cage: current, map: total ?? identity, maps };
