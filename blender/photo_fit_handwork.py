@@ -10,7 +10,8 @@ as in retopo_raw_dog (D-PHOTO-1), with:
 The owner's file is only read. The result is their file again with the half cage's vertices moved, Mirror and
 Subdivision as they were, saved as <out> (never their working file).
 
-  blender -b --factory-startup <handwork>/<id>.blend --python blender/photo_fit_handwork.py -- <id> <rigged.blend> <out.blend>
+  blender -b --factory-startup <handwork>/<id>.blend --python blender/photo_fit_handwork.py -- <id> <rigged.blend> <out.blend> [--drawing]
+--drawing: fit to the owner's drawn outlines (images/<id>/drawing.json, draw.html) in the views they drew, not the photo masks.
 Prints one PHOTOFIT json line: IoU and landmark error per view before and after.
 Traps:
   - The Mirror modifier puts the half's own vertices first: whole[:n_half] is the half, so the fitted whole is written
@@ -68,15 +69,9 @@ def mirror_map(pts):
     return np.array([key.get(tuple(np.round(p * (-1, 1, 1), 2)), i) for i, p in enumerate(pts)])
 
 
-def main():
-    breed_id, rigged, out = sys.argv[sys.argv.index("--") + 1:][:3]
-    rr = load("retopo_raw_dog", "retopo_raw_dog.py")
-    pf = load("photo_fit", "photo_fit.py")
-    cage = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith("_cage"))
-    name = cage.name[:-len("_cage")]
-    n_half = len(cage.data.vertices)
-    assert min(v.co.x for v in cage.data.vertices) > -1e-3, "the half cage has vertices on -x: whole[:n] is not the half"
-    # 1. frozen cameras on the raw dog
+def frozen_cameras(rr, pf, name, views):
+    """{view: camera} solved on the RAW dog's landmarks (prep-mm.blend) for each view in `views` (load_views shape: marks in
+    that view's pixels); a view whose solve fails is dropped from `views`. Shared with drawing_compare.py."""
     with bpy.data.libraries.load(rr.PREP) as (_s, dst):
         dst.objects = [f"{name}_target", f"{name}_rig"]
     raw, raw_rig = dst.objects
@@ -85,9 +80,8 @@ def main():
     for n in list(rb):
         if not n.endswith((".L", ".R")):
             rb[n] = tuple(p * (0, 1, 1) for p in rb[n])
-    views = pf.load_views(breed_id)
-    cams = {}
     raw_marks = rr.raw_landmarks(raw_pts, rb)
+    cams = {}
     for view, v in list(views.items()):
         try:
             cam = pf.solve_camera(view, v["marks"], raw_marks)
@@ -97,6 +91,47 @@ def main():
         except np.linalg.LinAlgError:
             pass
         del views[view]
+    return cams
+
+
+def drawn_views(views, breed_id):
+    """Only the views the owner drew on (draw.html), each one's mask replaced by the union of their drawn part outlines,
+    at the mask's size. Why: the photo masks hold fur and the bad head-34 camera; the owner's outline is the shape they want."""
+    from PIL import Image, ImageDraw
+    drawing = json.load(open(os.path.join(pf_photos(), breed_id, "drawing.json")))
+    out = {}
+    for view, v in views.items():
+        strokes = drawing.get(view) or []
+        if not strokes:
+            continue
+        rows, cols = v["mask"].shape
+        im = Image.new("1", (cols, rows), 0)
+        d = ImageDraw.Draw(im)
+        for st in strokes:
+            if len(st["points"]) > 2:
+                d.polygon([(x * v["k"], y * v["k"]) for x, y in st["points"]], fill=1)
+        out[view] = dict(v, mask=np.array(im, bool))
+    return out
+
+
+def pf_photos():
+    return os.path.join(HERE, "reference", "images")
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1:]
+    breed_id, rigged, out = args[:3]
+    use_drawing = "--drawing" in args
+    rr = load("retopo_raw_dog", "retopo_raw_dog.py")
+    pf = load("photo_fit", "photo_fit.py")
+    cage = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith("_cage"))
+    name = cage.name[:-len("_cage")]
+    n_half = len(cage.data.vertices)
+    assert min(v.co.x for v in cage.data.vertices) > -1e-3, "the half cage has vertices on -x: whole[:n] is not the half"
+    views = pf.load_views(breed_id)
+    if use_drawing:
+        views = drawn_views(views, breed_id)
+    cams = frozen_cameras(rr, pf, name, views)                       # 1. frozen cameras on the raw dog
     # 2. the owner's cage, whole, and its landmarks from the fitted skeleton
     pts, polys = whole_mesh(cage)
     Q = quad_rows(polys)
@@ -117,7 +152,7 @@ def main():
         return z / deg[:, None]
     H = float(pts[:, 2].max() - pts[:, 2].min())
     belly = np.percentile(pts[np.abs(pts[:, 0]) < 8, 2], 5)
-    outward = pts[:, 2] < belly                      # the legs below the belly
+    outward = (pts[:, 2] < belly) & (not use_drawing)  # the legs below the belly; the photo's legs are fur, the owner's outline is not
     model = {n: pts[i].mean(0) for n, i in marks_ids.items()}
     judge = lambda p: {v: {"iou": round(m["iou"], 3), "markMm": round(m["landmarkMm"], 1)}
                        for v, m in pf.measure(views, pf.smoothed(p, mean), tris, {n: p[i].mean(0) for n, i in marks_ids.items()}, cams).items()}
@@ -137,4 +172,5 @@ def main():
                                     "maxMoveMm": round(float(np.linalg.norm(fitted - pts, axis=1).max()), 1)}))
 
 
-main()
+if __name__ == "__main__":
+    main()
