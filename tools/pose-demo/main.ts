@@ -5,7 +5,7 @@ import {
   AnimationGroup, ArcRotateCamera, Color3, Color4, Engine, HemisphericLight, DirectionalLight, MeshBuilder, Scene,
   SceneLoader, SkeletonViewer, StandardMaterial, Vector3, type AbstractMesh, type Skeleton,
 } from '@babylonjs/core';
-import { createPoseEditor, type PoseEditor } from './editor';
+import { createPoseEditor, type PoseEditor, type RingSpace } from './editor';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const status = document.getElementById('status')!;
@@ -26,6 +26,7 @@ let skeleton: Skeleton | null = null;
 let meshes: AbstractMesh[] = [];
 let viewer: SkeletonViewer | null = null;
 let editor: PoseEditor | null = null;
+let floorY = 0;   // the ground's height, set from the dog's rest pose on load
 const current = { pose: 'stand', face: 'neutral' };
 
 function apply(): void {
@@ -93,7 +94,7 @@ SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, un
   camera.target = min.add(max).scale(0.5);
   camera.radius = max.subtract(min).length() * 1.3;
   const ground = MeshBuilder.CreateGround('ground', { width: 2000, height: 2000 }, scene);
-  ground.position.y = min.y;
+  ground.position.y = floorY = min.y;
   const gm = new StandardMaterial('g', scene);
   gm.diffuseColor = new Color3(0.22, 0.24, 0.26);
   ground.material = gm;
@@ -128,6 +129,10 @@ SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, un
 document.getElementById('reset-bone')!.onclick = () => editor?.resetSelected();
 // copies the picked bone's turn onto its .L/.R twin (owner: "add a way to mirror bone")
 document.getElementById('mirror-bone')!.onclick = () => { if (editor && !editor.mirrorSelected()) status.textContent = 'Pick a .L or .R bone to mirror.'; };
+(document.getElementById('ring-space') as HTMLSelectElement).onchange = (e) => editor?.setRingSpace((e.target as HTMLSelectElement).value as RingSpace);
+document.getElementById('floor')!.onclick = () => {
+  if (editor) status.textContent = `Moved the dog ${editor.dropToFloor(floorY).toFixed(1)} mm to the floor`;
+};
 const undo = () => { if (editor && !editor.undo()) status.textContent = 'Nothing to undo'; };
 document.getElementById('undo')!.onclick = undo;
 window.addEventListener('keydown', (e) => {

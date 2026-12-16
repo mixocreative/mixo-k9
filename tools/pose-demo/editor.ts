@@ -2,10 +2,15 @@
 // Claude reads back into blender/export_pose_demo.py (owner, 2026-12-17: "let me edit pose and save it so u know").
 // Saved file: tools/pose-demo/saved/<name>.json, written by the dev server (vite.config.ts savePoses).
 import {
-  Color3, GizmoManager, Matrix, MeshBuilder, Quaternion, StandardMaterial, Vector3, type Mesh, type Scene, type Skeleton, type TransformNode,
+  Color3, GizmoManager, Matrix, MeshBuilder, Quaternion, StandardMaterial, Vector3, type AbstractMesh, type Mesh, type Scene, type Skeleton,
+  type TransformNode,
 } from '@babylonjs/core';
 
-const DOT_MM = 7;   // dot size; the dachshund is ~600 mm long, so this stays clickable without hiding the body
+const DOT_MM = 7;
+const MOVABLE = 'root';   // the one bone with a move arrow: moving it carries the whole dog
+
+/** Which axes the rotate rings follow: the bone's own, the world's, or the screen's (the outer ring turns in the view). */
+export type RingSpace = 'local' | 'world' | 'view';   // dot size; the dachshund is ~600 mm long, so this stays clickable without hiding the body
 
 export interface PoseEditor {
   setEnabled(on: boolean): void;
@@ -14,7 +19,10 @@ export interface PoseEditor {
   resetSelected(): void;
   /** Gives the picked bone's .L/.R twin the same turn, mirrored left-right; false when the bone has no twin. */
   mirrorSelected(): boolean;
-  /** Puts back the bone turned by the last drag or reset; false when there is nothing left to undo. */
+  setRingSpace(space: RingSpace): void;
+  /** Moves the root up or down so the dog's lowest skin point touches floorY; returns the shift. */
+  dropToFloor(floorY: number): number;
+  /** Puts back the bone turned or moved by the last drag or reset; false when there is nothing left to undo. */
   undo(): boolean;
   /** Forgets the undo history: a pose button rebuilds the skeleton, so old steps would land on the wrong pose. */
   clearHistory(): void;
@@ -32,6 +40,17 @@ export function createPoseEditor(scene: Scene, skeleton: Skeleton, onSelect: (bo
   gizmos.usePointerToAttachGizmos = false;   // TRAP: on by default it attaches to the dog mesh on any click
   if (gizmos.gizmos.rotationGizmo) gizmos.gizmos.rotationGizmo.updateGizmoRotationToMatchAttachedMesh = true;
   gizmos.attachToNode(null);
+  const rings = gizmos.gizmos.rotationGizmo!;
+  let space: RingSpace = 'local';
+  // TRAP: customRotationQuaternion overrides the bone's own axes; it must be null again for 'local'. For 'view' it
+  // follows the camera every frame, so the ring facing you turns the bone in the screen plane.
+  scene.onBeforeRenderObservable.add(() => {
+    const cam = scene.activeCamera;
+    if (space !== 'view' || !cam) return;
+    const q = rings.customRotationQuaternion ?? new Quaternion();
+    Matrix.Invert(cam.getViewMatrix()).decompose(undefined, q);
+    rings.customRotationQuaternion = q;
+  });
 
   const mat = new StandardMaterial('bone-dot', scene);
   mat.emissiveColor = new Color3(1, 0.55, 0.1);
@@ -66,16 +85,21 @@ export function createPoseEditor(scene: Scene, skeleton: Skeleton, onSelect: (bo
 
   let selected: string | null = null;
   // one entry per drag or reset: the bone and the rotation it had before, so undo can put it back
-  const history: { node: TransformNode; before: Quaternion }[] = [];
+  const history: { node: TransformNode; before: Quaternion; at: Vector3 }[] = [];
   const remember = (node: TransformNode | undefined) => {
-    if (node?.rotationQuaternion) history.push({ node, before: node.rotationQuaternion.clone() });
+    if (node?.rotationQuaternion) history.push({ node, before: node.rotationQuaternion.clone(), at: node.position.clone() });
   };
-  gizmos.gizmos.rotationGizmo?.onDragStartObservable.add(() => remember(selected ? nodeOf.get(selected) : undefined));
+  rings.onDragStartObservable.add(() => remember(selected ? nodeOf.get(selected) : undefined));
+  // the move arrows are made on first enable; make them now so undo hears every drag, then hide them till root is picked
+  gizmos.positionGizmoEnabled = true;
+  gizmos.gizmos.positionGizmo!.onDragStartObservable.add(() => remember(nodeOf.get(MOVABLE)));
+  gizmos.positionGizmoEnabled = false;
   const enabled = () => [...dots.values()][0]?.isVisible ?? false;
   const select = (bone: string) => {
     if (selected) dots.get(selected)!.material = mat;
     selected = nodeOf.has(bone) ? bone : null;
     if (selected) dots.get(selected)!.material = picked;
+    gizmos.positionGizmoEnabled = selected === MOVABLE;
     gizmos.attachToNode(selected ? nodeOf.get(selected)! : null);
     onSelect(selected ?? '');
   };
@@ -146,9 +170,40 @@ export function createPoseEditor(scene: Scene, skeleton: Skeleton, onSelect: (bo
       node.rotationQuaternion.copyFrom(q);
       return true;
     },
+    setRingSpace(next) {
+      space = next;
+      rings.updateGizmoRotationToMatchAttachedMesh = next === 'local';
+      if (next !== 'view') rings.customRotationQuaternion = null;
+    },
+    dropToFloor(floorY) {
+      const root = nodeOf.get(MOVABLE);
+      if (!root?.rotationQuaternion) return 0;
+      skeleton.prepare(true);   // TRAP: skin positions come from the last frame's bone matrices; a move since then is missed
+      let low = Infinity;
+      for (const mesh of scene.meshes as AbstractMesh[]) {
+        if (!mesh.skeleton || !mesh.isEnabled()) continue;
+        const local = mesh.getPositionData(true, true);
+        if (!local) continue;
+        const world = mesh.computeWorldMatrix(true);
+        const p = new Vector3();
+        for (let i = 0; i < local.length; i += 3) {
+          Vector3.TransformCoordinatesFromFloatsToRef(local[i], local[i + 1], local[i + 2], world, p);
+          if (p.y < low) low = p.y;
+        }
+      }
+      if (!Number.isFinite(low)) return 0;
+      const shift = floorY - low;
+      remember(root);
+      // the root's parent carries the glTF axis flip and mm scale: turn the world shift into the parent's units
+      const parent = root.parent as TransformNode | null;
+      const toLocal = parent ? Matrix.Invert(parent.computeWorldMatrix(true)) : Matrix.Identity();
+      root.position.addInPlace(Vector3.TransformNormal(new Vector3(0, shift, 0), toLocal));
+      return shift;
+    },
     undo() {
       const step = history.pop();
       step?.node.rotationQuaternion?.copyFrom(step.before);
+      step?.node.position.copyFrom(step.at);
       return !!step;
     },
     clearHistory() { history.length = 0; },

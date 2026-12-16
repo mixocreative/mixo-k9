@@ -28,8 +28,10 @@
       <label><input type="checkbox" id="bones" /> Bones</label>
       <button id="side">Side view</button><button id="front">Front view</button><button id="top">Three-quarter view</button>
       <h2>Edit</h2>
-      <label><input type="checkbox" id="edit" /> Edit pose (click an orange dot, drag the rings)</label>
+      <label><input type="checkbox" id="edit" /> Edit pose (click an orange dot, drag the rings; pick root to move the dog)</label>
       <select id="bone-list" style="width:100%;box-sizing:border-box;margin:3px 0;padding:5px"><option value="">Pick a bone…</option></select>
+      <label>Rings turn on <select id="ring-space"><option value="local">bone axes</option><option value="world">world axes</option><option value="view">screen</option></select></label>
+      <button id="floor">Put dog on floor</button>
       <button id="undo">Undo (Ctrl+Z)</button>
       <button id="reset-bone">Reset picked bone</button>
       <button id="mirror-bone">Mirror to other side</button>
