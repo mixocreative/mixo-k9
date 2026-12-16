@@ -26,6 +26,7 @@ def export_cage(cage):
     """Apply Mirror (and any other modifier the owner added) except Subdivision; returns stats of the result."""
     for m in list(cage.modifiers):
         if m.type == "SUBSURF":
+            cage["k9_subsurf"] = [m.levels, m.render_levels]   # rig_handwork.subsurf_last puts it back after the Armature
             cage.modifiers.remove(m)
     dg = bpy.context.evaluated_depsgraph_get()
     mesh = bpy.data.meshes.new_from_object(cage.evaluated_get(dg))

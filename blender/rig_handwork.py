@@ -10,7 +10,9 @@ their share goes to `head`: mouth_from_cut gives the jaw its share from the owne
 Trap: bone heat can leave a vertex with no weight (a cage that touches itself); such a vertex takes its nearest weighted
 neighbour's row, and the run fails if any is still empty.
 """
+import heapq
 import json
+import math
 import sys
 
 import importlib.util
@@ -62,6 +64,41 @@ def heat_weights(cage, rig):
     bpy.ops.object.parent_set(type="ARMATURE_AUTO")
     for b in off:
         b.use_deform = True
+    subsurf_last(cage)
+
+
+def subsurf_last(cage):
+    """Put the owner's Subdivision back, after the Armature. TRAP: the export drops it to rig the cage, and without it the
+    rigged dog showed the bare cage (the owner read its corners as a deformed chest, 2026-12-17); before the Armature it
+    would deform the dense mesh instead of the cage."""
+    for m in [m for m in cage.modifiers if m.type == "SUBSURF"]:
+        cage.modifiers.remove(m)
+    levels, render = cage.get("k9_subsurf", [2, 2])
+    m = cage.modifiers.new("Subdivision", "SUBSURF")
+    m.levels, m.render_levels = int(levels), int(render)
+
+
+def surface_distance(me, seeds):
+    """Shortest distance along the mesh's edges from any seed vertex to every vertex (Dijkstra)."""
+    nb = [[] for _ in me.vertices]
+    for e in me.edges:
+        a, b = e.vertices
+        d = (me.vertices[a].co - me.vertices[b].co).length
+        nb[a].append((b, d))
+        nb[b].append((a, d))
+    dist = [math.inf] * len(nb)
+    heap = [(0.0, s) for s in seeds]
+    for s in seeds:
+        dist[s] = 0.0
+    while heap:
+        d, i = heapq.heappop(heap)
+        if d > dist[i]:
+            continue
+        for j, w in nb[i]:
+            if d + w < dist[j]:
+                dist[j] = d + w
+                heapq.heappush(heap, (d + w, j))
+    return dist
 
 
 def fill_empty(cage):

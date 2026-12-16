@@ -15,15 +15,20 @@ The skin's mouth weights are then split at the slot's middle: below to `jaw`, ab
   blender -b --factory-startup <eyes.blend> --python blender/mouth_parts.py -- "<Breed>" <out.blend>
 Prints one JSON line (MOUTH_PARTS). Objects made: <Breed>_teeth.upper, <Breed>_teeth.lower, <Breed>_tongue.
 """
-import heapq
+import importlib.util
 import json
 import math
+import os
 import sys
 
 import bmesh
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+
+_spec = importlib.util.spec_from_file_location("rig_handwork", os.path.join(os.path.dirname(os.path.abspath(__file__)), "rig_handwork.py"))
+RIG = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(RIG)
 
 GRID_MM = 1.5            # cavity map step (x and y)
 GAP_MAX_MM = 15.0        # a roof/floor pair further apart than this is not the mouth (e.g. a nostril)
@@ -200,29 +205,6 @@ def build_tongue(cav, hw):
     return verts, faces, rings
 
 
-def surface_distance(me, seeds):
-    """Shortest distance along the cage's edges from any seed vertex to every vertex (Dijkstra)."""
-    nb = [[] for _ in me.vertices]
-    for e in me.edges:
-        a, b = e.vertices
-        d = (me.vertices[a].co - me.vertices[b].co).length
-        nb[a].append((b, d))
-        nb[b].append((a, d))
-    dist = [math.inf] * len(nb)
-    heap = [(0.0, s) for s in seeds]
-    for s in seeds:
-        dist[s] = 0.0
-    while heap:
-        d, i = heapq.heappop(heap)
-        if d > dist[i]:
-            continue
-        for j, w in nb[i]:
-            if d + w < dist[j]:
-                dist[j] = d + w
-                heapq.heappush(heap, (d + w, j))
-    return dist
-
-
 def split_jaw(cage, rig, hinge):
     """Give the lower jaw its skin: a vertex is jaw when it is nearer the chin than the nose along the surface (the slot
     splits the skin, so the lips fall on the right side; TRAP: a level cut at the mouth line put the owner's overhanging
@@ -237,7 +219,7 @@ def split_jaw(cage, rig, hinge):
     vs, tip = cage.data.vertices, rig.data.bones["jaw"].tail_local
     nose = min((v for v in vs if abs(v.co.x) < 3), key=lambda v: v.co.y).index
     chin = min((v for v in vs if abs(v.co.x) < 3 and v.co.y < tip.y + 15), key=lambda v: v.co.z).index
-    d_up, d_lo = surface_distance(cage.data, [nose]), surface_distance(cage.data, [chin])
+    d_up, d_lo = RIG.surface_distance(cage.data, [nose]), RIG.surface_distance(cage.data, [chin])
     moved = 0
     for v in vs:
         if v.co.y > hinge.y + THROAT_MM:
