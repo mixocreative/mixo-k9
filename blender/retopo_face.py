@@ -303,6 +303,8 @@ def mouth_loop(cg, head_ids, skin, eye_y, need_band=True):
     mid = [i for i in head_ids if abs(pts[i][0]) < 1e-3]
     nose = min(mid, key=lambda i: pts[i][1])
     front = [i for i in mid if pts[i][1] < pts[nose][1] + 0.5 * (eye_y - pts[nose][1]) and pts[i][2] < pts[nose][2]]
+    if not front:   # a muzzle shorter than one cell (Pomeranian: the eye 15 mm behind the nose): any chin row in front of the eye
+        front = [i for i in mid if pts[i][1] < eye_y and pts[i][2] < pts[nose][2]]
     chin = min(front, key=lambda i: pts[i][2])
     drop = pts[nose][2] - pts[chin][2]
     # the window stops LIP_NOSE under the nose tip: the leather overhangs the philtrum like a lip (overhang_edge's trap)
@@ -639,7 +641,7 @@ def cut_ready(args, breed_id, r1, tg, cg, pts, quads, rims, neck, socket):
     g = {"allQuads": bool(faces.shape[1] == 4), "skinOpenEdges": rv.open_edges(faces[np.isin(fpiece, shown)]),
          "skinInvertedEdges": rv.inverted_edges(faces[np.isin(fpiece, shown)]), "crossings": c,
          "symmetryMm": round(float(np.abs(co[mirror] * (-1, 1, 1) - co).max()), 5),
-         "headQuads": int((fpiece == 1).sum()), "muzzleNew": len(muzzle["new"]), "pad": muzzle["report"]["pad"] is not None, "eyeFrom": eye_from}
+         "headQuads": int((fpiece == 1).sum()), "muzzleNew": len(muzzle["new"]), "pad": muzzle["report"]["pad"] is not None and "padOff" not in muzzle["report"], "eyeFrom": eye_from}
     g["pass"] = bool(g["allQuads"] and g["skinOpenEdges"] == 0 and g["skinInvertedEdges"] == 0 and g["symmetryMm"] == 0.0
                      and c["head"] == 0 and c.get("earVsHead", 0) == 0 and g["muzzleNew"] > 0)
     bpy.data.objects.remove(r1)

@@ -74,6 +74,46 @@ def mark_curve(co, faces, curve, project, allowed, closed=False):
     return out
 
 
+MARK_MIRROR = 0.05               # mm: the R1 cage's own mirror tolerance; a cut point farther from its mirror's is rebuilt
+
+
+def mirror_marks(co, marked, tol=0.5):
+    """`marked` when every marked edge's mirror is marked and cut at the mirrored point (MARK_MIRROR), else the x >= 0
+    half's marks mirrored onto the other side (an edge that is its own mirror cut at 0.5). Why (D-LOOP-MIRROR): the lip
+    curves' projection onto the mouth row breaks ties by the row's direction, which the mirror reverses, so a curve nearly
+    along an edge cuts it and its mirror at different places (Cocker Spaniel 3.7 mm, Shiba Inu 0.5): a new vertex with no
+    mirror. `tol` pairs vertices: an earlier pass's cuts are mirrored only to 0.5 mm before symmetrize_new. A set that
+    already agrees is returned as it is, so a breed that cut symmetrically cuts the same."""
+    pts = np.array(co)
+
+    def flip(v):
+        d = np.linalg.norm(pts - pts[v] * (-1, 1, 1), axis=1)
+        j = int(d.argmin())
+        return j if d[j] < tol else None
+
+    def at(e, t):
+        a, b = sorted(e)
+        return pts[a] + t * (pts[b] - pts[a])
+    mir = {e: frozenset(flip(v) for v in e) for e in marked}
+    if all(None not in m and m in marked and np.linalg.norm(at(m, marked[m]) * (-1, 1, 1) - at(e, t)) < MARK_MIRROR
+           for (e, t), m in zip(marked.items(), mir.values())):
+        return marked
+    out = {}
+    for e, t in marked.items():
+        a, b = sorted(e)
+        if pts[a][0] + pts[b][0] < -EPS:              # the x < 0 half: rebuilt from its mirror
+            continue
+        m = mir[e]
+        if None in m:
+            raise ValueError("mirror_marks: a marked edge has no mirror")
+        if m == e:
+            out[e] = 0.5
+            continue
+        out[e] = t
+        out[m] = t if flip(a) < flip(b) else 1.0 - t  # t runs from the lower id: the mirror's lower id may be b's mirror
+    return out
+
+
 def odd_faces(faces, marked):
     """Faces with an odd number of marked edges."""
     return [i for i, f in enumerate(faces) if f is not None and sum(frozenset((a, b)) in marked for a, b in zip(f, f[1:] + f[:1])) % 2]
@@ -317,6 +357,7 @@ def cut_curve(cg, curves, project, allowed, closed=False):
         marked.update(mark_curve(cg.co, cg.faces, c, project, allowed, closed))
     if not marked:
         return [], [], 0
+    marked = mirror_marks(cg.co, marked)
     extra = close_parity(cg.co, cg.faces, marked, allowed)
     marked.update({e: 0.5 for e in extra})
     _, made, kids = refine(cg.co, cg.faces, cg.piece, marked)
@@ -480,6 +521,28 @@ def build_nose(cg, skin, allowed, feat):
     return list(range(n0, len(cg.co)))
 
 
+PAD_MIDLINE = 0.5               # the landmark's skin point may stand this share of the pad's half width off x = 0 (kept: <= 0.19)
+PAD_FACING = 1.0                # a pad block deeper (y) than this share of its height (z) faces up, not to the camera
+
+
+def pad_off_block(cg, allowed, feat):
+    """None when the photo's pad can go on its block (star_of round the pad's middle), else why not. The pad is drawn in the
+    front plane and its rings are cast straight along y, so the block must face the front and hold the pad's middle seen from
+    there. Trap (D-PAD-BLOCK): a pad read off a misregistered head-front photo (German Shepherd 95 mm under the block, Corgi and
+    Great Dane above or below it) or a block on the muzzle's top (Bernese, Great Dane: 1.3-2.8 deeper than tall) put ring 1
+    outside ring 0 or 50 mm behind it, and the band folded (200-900 head crossings). Kept: Golden 0.67, Beagle 0.93, Boxer 0.96."""
+    if abs(feat["nose"][0]) > PAD_MIDLINE * feat["x"]:   # the nose landmark is on the midline: off it, the camera is off
+        return "landmark off the midline"                  # (Cocker Spaniel: 27 mm, pad half width 25; 615 head crossings)
+    zc = 0.5 * (feat["top"] + feat["bottom"])
+    _c, r0, _ = star_of(cg, allowed, zc)
+    ring = np.array([cg.co[v] for v in r0])
+    if not inside(ring[:, [0, 2]], (0.0, zc)):
+        return "middle off the block"
+    if np.ptp(ring[:, 1]) > PAD_FACING * np.ptp(ring[:, 2]):
+        return "block faces up"
+    return None
+
+
 def inside(poly, p):
     """Point-in-polygon (even-odd) for 2D `poly`."""
     x, z = p
@@ -584,6 +647,8 @@ def fit_new(rf, cg, tg, new, src, hold=()):
     # Held where it is, the loop through it stays on its cage edge and the surface keeps its R1 shape.
     thin = {v for q in faces for a, b in zip(q, np.roll(q, -1)) if np.linalg.norm(co[a] - co[b]) < SLIVER_SHARE * LIP_SPACE for v in (a, b) if v not in new}
     free = sorted((set(new) | {w for v in new for w in nb[v]}) - thin - set(hold))
+    if not free:                     # no loop went in (Pomeranian): nothing to fit
+        return []
     mirror = rh.mirror_by_tree(co, 0.05)
     obj = rh.make_object("k9_muzzle_fit", co, faces, fpiece, src)
     for _ in range(FIT_ROUNDS):
@@ -605,6 +670,55 @@ def fit_new(rf, cg, tg, new, src, hold=()):
     for v in free:
         cg.co[v] = co[v]
     return free
+
+
+UNFOLD_ROUNDS = 8
+
+
+def fold_cage(rh, obj, co, kd):
+    """Cage vertices nearest a head crossing (rh.crossing_vertices on the subdivided skin) with the cage at `co`."""
+    obj.data.vertices.foreach_set("co", co.ravel())
+    obj.data.update()
+    full, tris, piece, _ = rh.evaluated(obj)
+    return {kd.find(full[b])[1] for b in rh.crossing_vertices(full, tris, piece, (1,))}
+
+
+def unfold_fit(rf, cg, pre, fitted, src):
+    """Put the fitted vertices round every head crossing the fit left in the finished loops back where they were before
+    it (`pre`, the cage's coordinates then), with their mirrors, round after round until no crossing is the fit's.
+    Returns the vertices put back. Why (D-FIT-FOLD): the fit pulls a sparse R1 cell's corners toward a skin that turns
+    under them (Boxer's upturned pad, the Schnauzer's and Golden's lip corners, the Great Dane's flews) and one cell folds
+    over its neighbour: 200-5900 head crossings the unfitted loops do not have. Run on the finished loops (after the dents
+    and symmetrize_new), so a fit that folds nothing there is untouched (Beagle, Pug, Shih Tzu: same output)."""
+    from mathutils import kdtree
+    rh = rf.rh
+    obj, faces = probe_object(rf, cg, src, "k9_muzzle_unfold")
+    co = np.array(cg.co)
+    nb = rf.rv.neighbours(faces, len(co))
+    mirror = rh.mirror_by_tree(co, 0.05)
+    kd = kdtree.KDTree(len(co))
+    for i, p in enumerate(rh.evaluated(obj)[0][:len(co)]):     # the subdivided ids start with the cage's (fit_new's `sub`)
+        kd.insert(p, i)
+    kd.balance()
+    fit, back = set(fitted), set()
+    unfit = co.copy()
+    unfit[fitted] = pre[fitted]
+    before = fold_cage(rh, obj, unfit, kd)
+    for _ in range(UNFOLD_ROUNDS):
+        made = fold_cage(rh, obj, co, kd) - before
+        ring = (made | {w for v in made for w in nb[v]}) & fit - back
+        if not ring:
+            break
+        ring |= {int(mirror[v]) for v in ring} & fit
+        idx = sorted(ring)
+        co[idx] = pre[idx]
+        back |= ring
+    me = obj.data
+    __import__("bpy").data.objects.remove(obj)
+    __import__("bpy").data.meshes.remove(me)
+    for v in back:
+        cg.co[v] = co[v]
+    return back
 
 
 def symmetrize_new(cg, new, tol=2.0):
@@ -630,6 +744,39 @@ def symmetrize_new(cg, new, tol=2.0):
         done |= {v, u}
 
 
+def probe_object(rf, cg, src, name):
+    """(throwaway object of `cg` as the gates build it, its faces). Trap: wound as the gates wind it (rf.oriented); a face
+    wound against its neighbour makes their edge non-manifold to the subdivision, which then creases it, and the probe
+    counted 15 crossings on a Shih Tzu head the gate passes."""
+    keep = [i for i, q in enumerate(cg.faces) if q is not None]
+    fpiece = np.array([rf.PIECE.get(cg.piece[i], cg.piece[i]) if isinstance(cg.piece[i], str) else cg.piece[i] for i in keep])
+    co = np.array(cg.co)
+    faces = rf.oriented([cg.faces[i] for i in keep], fpiece, co, "k9_socket_slot" in src.data.attributes)
+    return rf.rh.make_object(name, co, faces, fpiece, src), faces
+
+
+def head_crossings(rf, cg, src):
+    """Head crossings (piece 1) of `cg`'s subdivided skin, on a throwaway object."""
+    rh = rf.rh
+    obj, _ = probe_object(rf, cg, src, "k9_muzzle_probe")
+    full, tris, piece, _ = rh.evaluated(obj)
+    me = obj.data
+    __import__("bpy").data.objects.remove(obj)
+    __import__("bpy").data.meshes.remove(me)
+    return len(rh.crossing_vertices(full, tris, piece, (1,)))
+
+
+def pad_folds(rf, cg, tg, allowed, f, src):
+    """True when the pad (build_nose, refine_pad, nostril_commas, tried on a copy) adds head crossings. Why (D-PAD-BLOCK):
+    a block that holds the pad and faces the front can still sit proud of or behind the skin the rings are cast onto
+    (Shiba Inu: ring 1 7 mm in front of ring 0, 11 crossings); the lip loops go in without it."""
+    import copy
+    trial, room = copy.deepcopy(cg), set(allowed)
+    build_nose(trial, tg["skin"], room, f)
+    nostril_commas(trial, room, refine_pad(trial, room, f), f)
+    return head_crossings(rf, trial, src) > head_crossings(rf, cg, src)
+
+
 def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
     """Cut the nose and mouth loops into `cg` (retopo_face's Cage, after the eyes, or on the R1 cage with no eye cut for
     the cut-ready stage, D-CUT-FIRST). Returns {"new": [vertex ids], ...}. A breed with no solved head-front camera
@@ -645,6 +792,11 @@ def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
     allowed = head_window(cg, ylim, set(skip))
     n0 = len(cg.co)
     report = {"pad": {k: np.round(f[k], 1).tolist() for k in ("x", "top", "bottom", "nostril")} if f else None, "passes": []}
+    off = pad_off_block(cg, allowed, f) if f else None
+    if f and not off and pad_folds(rf, cg, tg, allowed, f, src):
+        off = "pad folds the skin"
+    if off:                          # the photo's pad does not fit the cage (D-PAD-BLOCK): its mouth line is not trusted either
+        report["padOff"], f = off, None
     proj, curves, lip = lip_curves(rf, cg, tg, head_ids.tolist(), eye_y, f["mouth_z"] if f else None,
                                    f["bottom"] - 2 * LIP_SPACE if f else None)     # read before the nose rebuilds the rows it walks
     commas = []
@@ -665,9 +817,14 @@ def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
     new = list(range(n0, len(cg.co)))
     # The nostril rings are held: dent_nostrils places them on the skin itself, and the fit drew a boxer's ring vertex 12 mm
     # across the pad onto the midline (its mirror then had no partner: symmetrize_new).
-    report["fitted"] = len(fit_new(rf, cg, tg, new, src, hold={v for ring, cell, _ in commas for v in set(ring) | set(cg.faces[cell])}))
+    pre = np.array(cg.co)
+    fitted = fit_new(rf, cg, tg, new, src, hold={v for ring, cell, _ in commas for v in set(ring) | set(cg.faces[cell])})
     keep = dent_nostrils(cg, tg, commas, f) if f else []
     symmetrize_new(cg, new)
+    back = unfold_fit(rf, cg, pre, fitted, src) if fitted else set()
+    if back:
+        symmetrize_new(cg, new)
+    report["fitted"] = len(fitted) - len(back)
     return {"new": new, "keep": keep, "report": report}
 
 
