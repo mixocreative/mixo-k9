@@ -18,3 +18,6 @@ assets/
 
 __pycache__/
 *.blend1
+
+# structure_sheet.py output (regenerated from images/<id>/structure.json)
+blender/reference/images/*/structure/
