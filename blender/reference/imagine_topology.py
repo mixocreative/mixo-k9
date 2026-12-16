@@ -365,6 +365,13 @@ def imagine(breed_id, view, strokes, marks):
         ImageDraw.Draw(wire).line([(mid, min(tops)), (mid, photo.size[1] * 0.75)], fill=(255, 255, 255, 200), width=2)
     out = os.path.join(IMAGES, breed_id, "imagined")
     os.makedirs(out, exist_ok=True)
+    if chains:                                        # bones_from_photo.py places the rig from these (photo pixels)
+        bones = {n: [list(map(float, pts[i])), list(map(float, pts[i + 1]))] for names, pts in chains for i, n in enumerate(names)}
+        if "eye.L" in marks:
+            bones["_eye.L"] = list(map(float, marks["eye.L"]))
+        outline = np.concatenate([np.asarray(st["points"], float) for st in strokes])
+        bones["_bbox"] = [float(v) for v in (*outline.min(axis=0), *outline.max(axis=0))]
+        json.dump(bones, open(os.path.join(out, f"{view}_bones.json"), "w"), indent=1)
     wire.save(os.path.join(out, f"{view}_wire.png"))
     shown = photo.copy()
     shown.alpha_composite(Image.eval(wire, lambda v: v))

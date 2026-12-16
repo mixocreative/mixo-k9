@@ -127,4 +127,5 @@ def main():
                                         "groups": len(cage.vertex_groups), "unweighted": unweighted}))
 
 
-main()
+if __name__ == "__main__":
+    main()
