@@ -5,6 +5,7 @@ import {
   AnimationGroup, ArcRotateCamera, Color3, Color4, Engine, HemisphericLight, DirectionalLight, MeshBuilder, Scene,
   SceneLoader, SkeletonViewer, StandardMaterial, Vector3, type AbstractMesh, type Skeleton,
 } from '@babylonjs/core';
+import { createPoseEditor, type PoseEditor } from './editor';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const status = document.getElementById('status')!;
@@ -24,6 +25,7 @@ let groups: Record<string, AnimationGroup> = {};
 let skeleton: Skeleton | null = null;
 let meshes: AbstractMesh[] = [];
 let viewer: SkeletonViewer | null = null;
+let editor: PoseEditor | null = null;
 const current = { pose: 'stand', face: 'neutral' };
 
 function apply(): void {
@@ -98,6 +100,9 @@ SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, un
   addButtons('pose', Object.keys(groups).filter((n) => n.startsWith('pose_')).map((n) => n.slice(5)));
   addButtons('face', Object.keys(groups).filter((n) => n.startsWith('face_')).map((n) => n.slice(5)));
   apply();
+  if (skeleton) editor = createPoseEditor(scene, skeleton, (bone) => {
+    document.getElementById('picked')!.textContent = bone || 'No bone picked';
+  });
 }).catch((e) => { status.textContent = `Load failed: ${e}`; });
 
 (document.getElementById('wire') as HTMLInputElement).onchange = (e) => {
@@ -113,6 +118,15 @@ SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, un
     viewer = new SkeletonViewer(skeleton, skinned, scene, false, 3, { displayMode: SkeletonViewer.DISPLAY_LINES });
     viewer.isEnabled = true;
   }
+};
+(document.getElementById('edit') as HTMLInputElement).onchange = (e) => editor?.setEnabled((e.target as HTMLInputElement).checked);
+document.getElementById('reset-bone')!.onclick = () => editor?.resetSelected();
+document.getElementById('save')!.onclick = () => {
+  const input = document.getElementById('pose-name') as HTMLInputElement;
+  const name = input.value.trim() || `${current.pose}_fix`;
+  editor?.save(name, `${current.pose} + ${current.face}`)
+    .then((file) => { status.textContent = `Saved ${file}`; })
+    .catch((e) => { status.textContent = `Save failed: ${e.message}`; });
 };
 document.getElementById('side')!.onclick = () => frame(0, Math.PI / 2.1);
 document.getElementById('front')!.onclick = () => frame(-Math.PI / 2, Math.PI / 2.1);

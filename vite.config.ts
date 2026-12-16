@@ -1,5 +1,5 @@
 // Build and test configuration for the app (Vite + Vitest share this file).
-import { cpSync, createReadStream, existsSync, statSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
@@ -35,11 +35,38 @@ function serveBreeds(): Plugin {
   };
 }
 
+/**
+ * Dev server only: the pose demo's editor POSTs an edited pose here and it lands in tools/pose-demo/saved/<name>.json,
+ * where Claude reads it back into blender/export_pose_demo.py. Never part of a build.
+ */
+function savePoses(): Plugin {
+  const dir = path.resolve('tools/pose-demo/saved');
+  return {
+    name: 'k9-save-poses',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use(`${BASE}__pose-save`, (request, response) => {
+        const name = new URL(request.url ?? '', 'http://x').searchParams.get('name') ?? '';
+        // the name becomes a file name: letters, digits, _ and - only, so it cannot leave the folder
+        if (request.method !== 'POST' || !/^[a-z0-9_-]{1,40}$/i.test(name)) { response.statusCode = 400; response.end('Name: letters, digits, _ or - only.'); return; }
+        let body = '';
+        request.on('data', (chunk) => { body += chunk; });
+        request.on('end', () => {
+          try { JSON.parse(body); } catch { response.statusCode = 400; response.end('Not JSON.'); return; }
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(path.join(dir, `${name}.json`), body);
+          response.end(`tools/pose-demo/saved/${name}.json`);
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   // The GitHub Pages subpath (spec §01 Deployment). Trap: every asset URL is relative to this; a root-absolute
   // path like /wordmark.svg works on the dev server and 404s once deployed.
   base: BASE,
-  plugins: [react(), serveBreeds()],
+  plugins: [react(), serveBreeds(), savePoses()],
   // The catalogue the app bundles (src/catalogue/shippedCatalogue.ts). K9_CATALOGUE_ROOT swaps in a test catalogue
   // (base v2's parts: `.tmp/dogbuild/v2/catalogue`, written by blender/base_v2/export_parts_v2.py, a whole
   // catalogue with its own index.json) on the dev server and in tests only: a build always bundles catalogue/.
