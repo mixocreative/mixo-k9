@@ -52,12 +52,17 @@ BONE_LEN = 25.0                      # mm, as base v2's fit_rig
 NEAR_EYE_MM = 45.0                   # a crossing counts when its triangle lies this near an eye's centre
 # Tuned on the Labrador (crossings at half blink, both dogs 0): a few rings of skin turning with the lid and the
 # rings eased to 0 at the corners. Without them the half-weight outer ring swept into the fixed R1 skin (700-800).
-SKIN_REACH_MM = 14.0      # skin this near the outer ring turns with it, eased out (R3f: with the corner creases this plus CORNER_EASE 0.8 gives 0 crossings)
+SKIN_REACH_MM = 14.0      # skin this near the outer ring turns with it, eased out (R3f: with the corner creases this plus CORNER_EASE gives 0 crossings)
 INNER_EASE = 1.0          # the same for the rings next to the margin (rings 1 and 3, weight 1)
-CORNER_EASE = 0.8         # a lid ring's (not the margin's) weight eases to 1 - this at the corners, smoothstep over the line's half length
+CORNER_LINE = 0.2         # crease_corners: eye radii from the corner line a corner-column vertex may lie (0.6 mm missed the Collie's last one, 1.7 mm off: 16 rest crossings)
+CORNER_EASE = 1.0         # a lid ring's (not the margin's) weight eases to 1 - this at the corners, smoothstep over the line's half length
+                          # (1.0, was 0.8: past a corner the two lids' outer rings turn opposite ways and met: Beagle 20 crossings at 0.9)
 # base v2's list stops at 0.3 mm; R2 corners need more (R3d: 0 crossings from 1.5 mm, gap then 1.8 mm), tried only after it
 EXTRA_CLEAR_MM = (0.6, 1.0, 1.5, 2.5)
 KEY_CLEAR_MM = (0.05, 0.1, 0.025)   # clearances the close key's margin target is tried at, in turn
+# The lids meet halfway (face_rig_v2.set_blink below=None), not BLINK_BELOW (10 deg) under the gaze: the upper lid then
+# turned 80 deg against the lower's 60 and its corner rolled over its own margin (Beagle, Collie). Equal turns: 0.
+MEET_BELOW = None
 GATES = {"blinkGapMm": 0.1, "blinkCrossings": 0, "eyeTurnHits": 0, "restMoveMm": 1e-3}
 
 
@@ -87,7 +92,7 @@ def crease_corners(obj, geoms, weight=1.0):
         d = co - g["pivot"]
         u = d @ g["axis"]
         r = np.linalg.norm(d - np.outer(u, g["axis"]), axis=1)
-        corner |= set(np.nonzero((r < 0.6) & (np.abs(u) > g["reach"] * 0.9) & (np.abs(u) < g["reach"] * 1.3))[0].tolist())
+        corner |= set(np.nonzero((r < CORNER_LINE * g["radius"]) & (np.abs(u) > g["reach"] * 0.9) & (np.abs(u) < g["reach"] * 1.3))[0].tolist())
     attr = obj.data.attributes.get("crease_edge") or obj.data.attributes.new("crease_edge", "FLOAT", "EDGE")
     n = 0
     for e in obj.data.edges:
@@ -142,7 +147,9 @@ def weight_by_group(obj, geoms):
       - The margin keeps weight 1 to the corner (the lids must meet); the rings round it are eased, else the
         wedge of faces at each corner is sheared between a fixed corner and a fully turned margin."""
     co = fr.coords(obj.data)
-    eye_groups = {g.index for g in obj.vertex_groups if g.name.startswith(("lid.", "eye.", "eyeball"))}
+    # the socket lining (eye.socket) is NOT kept out of the reach: held still, the lid turned into it (Beagle: 120 of the
+    # blink's crossings, the lining at 0.93 eye radii against the lid at 1.15). The Labrador passed only by a wider gap.
+    eye_groups = {g.index for g in obj.vertex_groups if g.name.startswith(("lid.", "eye.", "eyeball")) and not g.name.startswith("eye.socket")}
     bare = lambda v: not any(g.group in eye_groups for g in obj.data.vertices[v].groups)
     got = {}                                              # {vertex: {bone: weight}}
     for side, g in geoms.items():
@@ -340,7 +347,7 @@ def main():
 
     both = lambda k: {**fr.blink_turns("L", k), **fr.blink_turns("R", k)}
     for clear in fr.BLINK_CLEAR_MM + EXTRA_CLEAR_MM:                          # the smallest clearance at which the closed lids do not cross
-        spread = fr.set_blink(rig, obj, fr.BLINK_BELOW, clear)
+        spread = fr.set_blink(rig, obj, MEET_BELOW, clear)
         fr.pose(rig, both(1.0))
         hits = eye_crossings(obj, centres)
         fr.pose(rig, {})
@@ -350,7 +357,7 @@ def main():
     gap = blink_gap(obj, rig, both(1.0))
     if gap > GATES["blinkGapMm"]:                 # the slit the clearance leaves: close it with the key
         for tight in KEY_CLEAR_MM:
-            fr.set_blink(rig, obj, fr.BLINK_BELOW, tight)
+            fr.set_blink(rig, obj, MEET_BELOW, tight)
             margin_deg = tuple(float(d) for d in fr.BLINK_DEG)
             fr.BLINK_DEG = bones_deg
             add_close_keys(obj, rig, bones_deg, margin_deg)

@@ -421,7 +421,7 @@ def mouth_open_gate(body, rig, names, keys):
 
 
 def set_blink(rig, body, below, clear_mm=0.0):
-    """Set BLINK_DEG (signed X turns) so both lids' margins meet `below` degrees under the gaze. Measured on
+    """Set BLINK_DEG (signed X turns) so both lids' margins meet `below` degrees under the gaze (None: halfway). Measured on
     the SUBDIVIDED margin: its points sit off the cage's lid plane (pulled by the neighbouring loops), so
     turning by the cage plane's angle left a 0.23 mm gap (1b). Both lid bones share the pivot and X axis
     (the corner line), so one frame measures both. Each lid stops clear_mm / 2 short: margins that meet exactly
@@ -440,7 +440,8 @@ def set_blink(rig, body, below, clear_mm=0.0):
         rel = np.degrees(np.arctan2(q[:, 2], q[:, 1]) - math.atan2(gaze[2], gaze[1]))
         angle[lid] = (rel + 180) % 360 - 180
     up, lo = angle["upper"].mean(), angle["lower"].mean()
-    target = -below if up > 0 else below
+    # below None: the lids meet halfway between their rest margins, so both turn the same angle (rig_face_head, D-BLINK-SMALL)
+    target = (up + lo) / 2 if below is None else (-below if up > 0 else below)
     short = math.degrees(clear_mm / 2 / min(reach))
     BLINK_DEG = (target - up + short * np.sign(up), target - lo + short * np.sign(lo))
     return float(max(np.ptp(angle["upper"]), np.ptp(angle["lower"])))
