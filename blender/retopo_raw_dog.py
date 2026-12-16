@@ -49,13 +49,14 @@ LAB = os.path.join(ROOT, ".tmp", "dogbuild", "earprint", "labrador_r2q.blend")  
 PHOTOS = os.path.join(HERE, "reference", "images")
 
 # ---- the frozen topology: the same table builds every breed (ids of body, legs and tail are equal across dogs) ----
+TOPO_VERSION = 2   # v2 (D-RETOPO-RAW-1b): hind "thigh" rings (the thigh was a missing span), free torso rings 5 -> 7 (the sagging belly)
 TOPO = {
     "torsoRing": 24,                      # = the head cage's neck rim (k9_r1_neck_ring): k 0 top middle, 1..11 the dog's left, 12 bottom
-    "torso": [("free", 3), ("front", 4), ("free", 5), ("hind", 4), ("free", 1), ("rump", 1)],   # after ring 0 (the neck rim)
+    "torso": [("free", 3), ("front", 4), ("free", 7), ("hind", 4), ("free", 1), ("rump", 1)],   # after ring 0 (the neck rim)
     "legCols": (8, 10),                   # the leg hole: torso columns 8..10 (two cells) over the 4 'front' / 'hind' rings
     "legRing": 10,                        # = the hole's rim: 2 x (3 rows + 2 columns)
     "front": [("elbow", -1), ("elbow", 0), ("elbow", 1), ("wrist", -1), ("wrist", 0), ("wrist", 1), ("paw", 0.0), ("paw", 0.45), ("paw", 0.8)],
-    "hind": [("knee", -1), ("knee", 0), ("knee", 1), ("hock", -1), ("hock", 0), ("hock", 1), ("paw", 0.0), ("paw", 0.45), ("paw", 0.8)],
+    "hind": [("thigh", 0.25), ("thigh", 0.5), ("knee", -1), ("knee", 0), ("knee", 1), ("hock", -1), ("hock", 0), ("hock", 1), ("paw", 0.0), ("paw", 0.45), ("paw", 0.8)],
     "pawCap": (3, 2),                     # grid cells closing a 10-ring
     "rumpCap": (4, 8),                    # grid cells closing the 24-ring; the tail hole is cells i 1..2, j 1..2
     "tailRing": 8,
@@ -71,17 +72,22 @@ TRUST = {"body": "raw (rays from the spine, torso-bone hits only)", "legs": "raw
          "ears": "catalogue ear (the raw ear is fused to the cheek, D-REMESH-1)", "head": "D-HEAD-TMPL head cage (not judged here)"}
 TAIL_MIRROR = [2, 1, 0, 7, 6, 5, 4, 3]   # the tail hole's rim order (rump grid cells i 1..2): index j mirrors to TAIL_MIRROR[j]
 JOINT_GAP = 0.18        # a joint's outer loops: this share of the shorter bone beside it, either side
+BEND_R = 0.02           # the radius a joint's outer loops must clear at a bend, share of height (see joint_gap)
 LEG_TURN = 0.05         # leg ring planes: the chain's tangent averaged over +- this share of the height
 LEG_STEP = 0.015        # least spacing of leg rings, share of the dog's height
 HOLE_ROW = {"front": 0.06, "hind": 0.075}   # leg hole row spacing, share of the torso's length
 FIT_ROUNDS, FIT_DAMP = 3, 0.5   # 6 x 0.7 folded the thin legs (336 -> 1804 crossings)
-UNTANGLE_ROUNDS = 25    # untangle_parts: smoothing rounds at most
+CLAMP_EARS = False     # clamp_ears tried (D-RETOPO-RAW-1b): Great Dane ear crossings 0 -> 120, so off until the clamp keeps the ear's folds
+UNTANGLE_ROUNDS = 80    # untangle_parts: smoothing rounds at most
 TAIL_R = (0.035, 0.012)  # tail radius at root and tip when the raw gives none, share of height
 TAIL_REACH = 2.5        # a tail ray's hit is kept within this many default radii of the line
 TORSO_BONES = ("pelvis", "spine.", "neck.", "scapula.")
 LEGS = {("L", "f"): ("upper_arm.L", "forearm.L", "front_pastern.L", "front_paw.L"),
         ("L", "h"): ("thigh.L", "shin.L", "hind_pastern.L", "hind_paw.L")}
-JOINTS = {"elbow": 1, "wrist": 2, "knee": 1, "hock": 2, "paw": 3}   # chain point index (0 = chain root)
+JOINTS = {"thigh": 0, "elbow": 1, "wrist": 2, "knee": 1, "hock": 2, "paw": 3}   # chain point index (0 = chain root)
+
+
+pf_ = None   # photo_fit, loaded by main() (the leg and tail sizing project through its cameras)
 
 
 def load(name, path):
@@ -267,6 +273,70 @@ def keep_radii(origin, dirs, hits, ok, fallback):
     return origin + dirs * r[:, None]
 
 
+def column(tree, y, H):
+    """(top z, belly z) of the raw on the middle line x = 0 at station y (None where a cast misses): one ray down from
+    above, one up from below."""
+    from mathutils import Vector
+    top = tree.ray_cast(Vector((0, y, 3 * H)), Vector((0, 0, -1)), 5 * H)[0]
+    bot = tree.ray_cast(Vector((0, y, -H)), Vector((0, 0, 1)), 5 * H)[0]
+    return (top[2] if top else None), (bot[2] if bot else None)
+
+
+def recentre(tree, c, H):
+    """A torso ring's centre moved to the middle of the raw's depth at its station (z only, at most 0.25 H), only when the
+    rig's spine is outside the middle 60 % of it (beagle: untouched; moving every centre made 179 body crossings). A spine
+    that sits at the surface (the Pomeranian's fur: 12 of 24 rays missed, hits 0.1 mm away) collapsed the ring."""
+    top, bot = column(tree, c[1], H)
+    if top is None or bot is None or top <= bot or bot + 0.2 * (top - bot) <= c[2] <= top - 0.2 * (top - bot):
+        return c                                    # inside the middle 60 % of the raw's depth: good as it is
+    out = np.array(c, float)
+    out[2] = c[2] + np.clip(0.5 * (top + bot) - c[2], -0.25 * H, 0.25 * H)
+    return out
+
+
+def photo_extent(pf, cam, mask, c, d, cap):
+    """(behind, ahead) mm the photo's silhouette reaches from point c along direction d (pixel march in the frozen camera;
+    None when c is not on the mask or d points into the camera). Capped at `cap` mm."""
+    R, sc, t = cam
+    uv = pf.project(cam, np.array([c, c + d * 10.0]))
+    step = uv[1] - uv[0]
+    if np.linalg.norm(step) < 1e-6:
+        return None
+    step = step / np.linalg.norm(step)
+    rows, cols = mask.shape
+    inside = lambda q: 0 <= q[0] < cols and 0 <= q[1] < rows and mask[int(q[1]), int(q[0])]
+    if not inside(uv[0]):
+        return None
+    out = []
+    for sgn in (-1, 1):
+        n = 0
+        while n < cap * sc and inside(uv[0] + sgn * step * (n + 1)):
+            n += 1
+        out.append(n / sc)
+    return out[0], out[1]
+
+
+def size_to_photo(pf, ring, c, view, axis, lim=(0.6, 1.6), shift=0.4):
+    """The ring's extent along `axis` (a unit vector) made the photo's: its range [lo, hi] mapped onto the silhouette's
+    range through c in that view, the width kept within `lim` x and the move within `shift` x of the ring's own width
+    (the leg's own side only: a silhouette that merges with the body or the other leg is clamped, not followed).
+    Returns (ring, width ratio or 1)."""
+    if view is None:
+        return ring, 1.0
+    ext = photo_extent(pf, view[0], view[1], c, axis, view[2])
+    if ext is None:
+        return ring, 1.0
+    a = (ring - c) @ axis
+    w0 = a.max() - a.min()
+    if w0 < 1e-6:
+        return ring, 1.0
+    w1 = np.clip(sum(ext), lim[0] * w0, lim[1] * w0)
+    mid1 = np.clip(0.5 * (ext[1] - ext[0]), -shift * w0, shift * w0)
+    lo = mid1 - 0.5 * w1
+    a1 = lo + (a - a.min()) / w0 * w1
+    return ring + np.outer(a1 - a, axis), w1 / w0
+
+
 def classify(points, segs):
     A, B, lab = segs
     return lab[np.argmin(seg_dist(points, A, B), axis=1)]
@@ -317,6 +387,7 @@ def build_torso(cage, ring0, path, bones, segs, tree, H):
     rings = [np.asarray(ring0)]
     for s, kind in zip(marks[1:], kinds[1:]):
         c, t = polyline_at(path, s)
+        c = recentre(tree, c, H)
         dirs = ring_dirs(t, TOPO["torsoRing"])
         hits = cast(tree, c, dirs, H)
         ok = np.isfinite(hits[:, 0])
@@ -353,7 +424,8 @@ def build_torso(cage, ring0, path, bones, segs, tree, H):
         if key not in on:
             d = unit(P[key] - rc + rt * span * (1 - 2 * abs(key[0] / w - 0.5)) * (1 - abs(2 * key[1] / h - 1)) + rt * 0.3 * span)
             hit = cast(tree, rc, [d], H)[0]
-            P[key] = hit if np.isfinite(hit[0]) and classify(hit[None], segs)[0] == "torso" else rc + d * span
+            ball = rc + d * span                     # a raw hit far from the plain bulge (the tail's root, fur) is not used: it folded the cap
+            P[key] = hit if np.isfinite(hit[0]) and classify(hit[None], segs)[0] == "torso" and np.linalg.norm(hit - ball) < 0.5 * span else ball
             if key[0] == w // 2:
                 P[key][0] = 0.0
     for key in list(P):                              # exact mirror: column i <-> w - i
@@ -365,10 +437,29 @@ def build_torso(cage, ring0, path, bones, segs, tree, H):
     return rings, loops, tail_loop, {"torsoLengthMm": round(float(L), 1), "stations": [round(float(s), 1) for s in marks]}
 
 
-def build_tube(cage, hole, centres, axes, part, tree, accept, reach, fallback, mirror=None):
+def miter(rings, centres, axes, floor=0.35):
+    """Neighbouring rings kept on their own side of the plane between them (normal = the two axes' bisector, through the
+    midpoint of their centres): where a tube bends, the inner side of a ring thicker than the spacing runs through its
+    neighbour's (the knee and hock loops crossed). A ring with points over the plane is scaled toward its centre, at most to
+    `floor` of its radius. Edits `rings` in place."""
+    for k in range(len(rings) - 1):
+        n = unit(axes[k] + axes[k + 1])
+        m = 0.5 * (centres[k] + centres[k + 1])
+        eps = 0.1 * np.linalg.norm(centres[k + 1] - centres[k])
+        for j, sgn in ((k, 1), (k + 1, -1)):
+            d = rings[j] - centres[j]
+            slack = sgn * (m - centres[j]) @ n - eps                  # how far the centre is from the plane, on its side
+            reach = sgn * (d @ n)                                       # how far each point goes toward the plane
+            t = np.where(reach > slack, np.maximum(slack / np.maximum(reach, 1e-9), floor), 1.0)
+            rings[j] = centres[j] + d * t.min()               # the whole ring scaled: per-point cuts twisted the quads (1084 leg crossings)
+
+
+def build_tube(cage, hole, centres, axes, part, tree, accept, reach, fallback, mirror=None, size=None, rim=0.5, fused=None):
     """Rings along centres/axes, each cast from its centre in the hole's directions (parallel-transported); the first
     bridged to the hole, the rest to each other. `accept(hits, centre)` -> bool per hit. `mirror` (a midline tube): the
-    ring index each index mirrors to, the ring made exactly symmetric. Returns the ring id arrays."""
+    ring index each index mirrors to, the ring made exactly symmetric. `size(k, ring points, centre, dirs)` -> ring points (the photo outlines' say on size
+    and place). The first ring is half the hole's own rim shape (projected on its plane): a ring much smaller than the
+    hole folded the bridge (the shared cause of the front-leg, rump and tail-root crossings). Returns the ring id arrays."""
     hp = np.array(cage.pts)[hole]
     d0 = hp - centres[0]
     d0 = d0 - np.outer(d0 @ axes[0], axes[0])
@@ -380,7 +471,7 @@ def build_tube(cage, hole, centres, axes, part, tree, accept, reach, fallback, m
     sense = np.sign(np.sum((np.diff(np.append(th, th[0])) + np.pi) % (2 * np.pi) - np.pi)) or 1.0
     ang = sense * 2 * np.pi * np.arange(len(hole)) / len(hole)
     dirs = np.cos(ang)[:, None] * e1 + np.sin(ang)[:, None] * e2
-    rings, prev, r_prev = [], axes[0], fallback
+    rings, prev, r_prev, made = [], axes[0], fallback, []
     for c, a in zip(centres, axes):
         dirs = transport(dirs, prev, a)
         prev = a
@@ -388,10 +479,24 @@ def build_tube(cage, hole, centres, axes, part, tree, accept, reach, fallback, m
         ok = np.isfinite(hits[:, 0])
         ok[ok] = accept(hits[ok], c)
         p = keep_radii(c, dirs, hits, ok, r_prev)
+        if size is not None:
+            p = size(len(made), p, c, dirs, a)
+        if not made:
+            p = (1 - rim) * p + rim * (hp - np.outer((hp - c) @ a, a))
         if mirror is not None:
             p = 0.5 * (p + p[mirror] * (-1, 1, 1))
         r_prev = float(np.median(np.linalg.norm(p - c, axis=1)))
-        rings.append(cage.add(p))
+        made.append(p)
+    if fused is not None:                          # rings inside the torso's silhouette (thigh, shoulder): the raw there is the body's
+        flags = [fused(c) for c in centres]       # fused flank, its hits jump from ring to ring and twist the quads (169 crossings):
+        m = next((k for k in range(1, len(made)) if not flags[k]), None)     # blend ring 0's shape into the first free ring's
+        if m:
+            d0, dm = made[0] - centres[0], made[m] - centres[m]
+            for k in range(1, m):
+                t = k / m
+                made[k] = centres[k] + (1 - t) * d0 + t * dm
+    miter(made, centres, axes)
+    rings = [cage.add(p) for p in made]
     cage.bridge(hole, rings[0], part)
     for a, b in zip(rings[:-1], rings[1:]):
         cage.bridge(a, b, part)
@@ -416,7 +521,17 @@ def leg_chain(bones, side, kind):
     return np.array([bones[names[0]][0]] + [bones[n][1] for n in names])
 
 
-def build_leg(cage, hole, bones, kind, tree, segs, H):
+def joint_gap(chain, i, H):
+    """Distance of a joint's outer loops from the joint: JOINT_GAP of the shorter bone, but at least BEND_R x tan(half the
+    bend) so the loops' planes meet beyond the tube's radius (a sharp knee with 18 mm gaps put the neighbouring rings
+    through each other); at most 0.45 of the shorter bone. A straight joint keeps JOINT_GAP."""
+    a, b = unit(chain[i] - chain[i - 1]), unit(chain[i + 1] - chain[i])
+    bend = np.arccos(np.clip(a @ b, -1, 1))
+    short = min(np.linalg.norm(chain[i] - chain[i - 1]), np.linalg.norm(chain[i + 1] - chain[i]))
+    return float(np.clip(BEND_R * H * np.tan(min(bend, 2.6) / 2), JOINT_GAP * short, 0.45 * short))
+
+
+def build_leg(cage, hole, bones, kind, tree, segs, H, ph=None):
     """Left leg `kind` ('f' / 'h') from its hole: TOPO's joint loops on the bone chain, the first ring below the hole."""
     chain = leg_chain(bones, "L", kind)
     seg = np.linalg.norm(np.diff(chain, axis=0), axis=1)
@@ -425,10 +540,10 @@ def build_leg(cage, hole, bones, kind, tree, segs, H):
     s = []
     for joint, off in plan:
         i = JOINTS[joint]
-        if joint == "paw":
+        if joint in ("paw", "thigh"):              # a share of the bone itself (the hind thigh: hip -> knee)
             s.append(cum[i] + off * seg[i])
         else:
-            s.append(cum[i] + off * JOINT_GAP * min(seg[i - 1], seg[i]))
+            s.append(cum[i] + off * joint_gap(chain, i, H))
     hc = np.array(cage.pts)[hole].mean(0)
     below = next((x for x in np.linspace(0, cum[-1], 400) if polyline_at(chain, x)[0][2] < hc[2] - 0.02 * H), 0.0)
     for i in range(len(s)):                          # frozen count: squeeze rings under the hole rather than drop them
@@ -438,20 +553,45 @@ def build_leg(cage, hole, bones, kind, tree, segs, H):
     at = [polyline_at(chain, x, LEG_TURN * H) for x in s]
     own = f"L.{kind}"
     accept = lambda p, c: (classify(p, segs) == own) & (np.linalg.norm(p - c, axis=1) < 0.12 * H)
-    rings = build_tube(cage, hole, np.array([a[0] for a in at]), np.array([a[1] for a in at]), "legs", tree, accept, 0.12 * H, 0.03 * H)
+    ex, ey = np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
+
+    def size(k, p, c, dirs, a):
+        """Below the belly the leg's own silhouette: y from the side photo; x from the front photo (front legs; the hind legs
+        are hidden there, so their x follows the y ratio). Above the belly (the thigh, the shoulder) the raw alone."""
+        if ph is None or c[2] > column(tree, c[1], H)[1] - 0.01 * H:
+            return p
+        p, r = size_to_photo(pf_, p, c, ph["side"], ey)
+        if kind == "f":
+            p, _r = size_to_photo(pf_, p, c, ph["front"], ex)
+        else:
+            p = c + (p - c) * np.array([r, 1, 1])
+        return p
+    rings = build_tube(cage, hole, np.array([a[0] for a in at]), np.array([a[1] for a in at]), "legs", tree, accept, 0.12 * H, 0.03 * H,
+                       size=size, rim=1.0, fused=lambda c: c[2] > column(tree, c[1], H)[1] - 0.01 * H)
     cap_tube(cage, rings[-1], at[-1][1], TOPO["pawCap"], "legs")
     return rings
 
 
-def build_tail(cage, hole, root, tip, tree, H):
+def build_tail(cage, hole, root, tip, tree, H, ph=None):
     """Tail rings on the photo's line root -> tip (x = 0); hits kept within TAIL_REACH default radii of the line."""
+    root = np.array(cage.pts)[hole].mean(0)        # the line starts AT the rump's hole (the photo's root sat off it: skewed bridge, 51 crossings)
     axis = unit(tip - root)
     L = np.linalg.norm(tip - root)
     cs = np.array([root + f * L * axis for f in TOPO["tail"]])
     r0 = lambda c: H * (TAIL_R[0] + (TAIL_R[1] - TAIL_R[0]) * ((c - root) @ axis) / L)
     accept = lambda p, c: np.linalg.norm(p - c, axis=1) < TAIL_REACH * r0(c)
+    perp = unit(np.array([0, -axis[2], axis[1]]))
+
+    def size(k, p, c, dirs, a):
+        """The tail's radius and centre line from the side photo (the raw tail leans and carries the fur): a circle."""
+        ext = photo_extent(pf_, ph["side"][0], ph["side"][1], c, perp, ph["side"][2]) if ph else None
+        if ext is None:
+            return p
+        r = np.clip(0.5 * sum(ext), 0.5 * r0(c), 6 * r0(c))
+        c = c + perp * (np.clip(0.5 * (ext[1] - ext[0]), -r, r) if k else 0.0)
+        return c + dirs * r
     rings = build_tube(cage, hole, cs, np.repeat(axis[None], len(cs), 0), "tail", tree, accept, TAIL_REACH * TAIL_R[0] * H, TAIL_R[0] * H,
-                       mirror=TAIL_MIRROR)
+                       mirror=TAIL_MIRROR, size=size)
     cap_tube(cage, rings[-1], axis, TOPO["tailCap"], "tail")
     return rings
 
@@ -600,6 +740,34 @@ def thicken_ears(bpy, obj, ear_ids, mirror, need, rounds=6):
     return seen
 
 
+def clamp_ears(obj, ear_ids, root, mirror, views, cams, rounds=8, step=0.08, grow=8):
+    """Ear cage vertices whose projection leaves the photo's silhouette (grown `grow` px) in any view are pulled toward the ear's
+    root by `step` of the way, round after round: the catalogue ear's tip curled under the jaw, outside every outline.
+    Returns how many were moved at all."""
+    moved = np.zeros(len(ear_ids), bool)
+    grown = {}
+    for v, d in views.items():
+        m = d["mask"].copy()
+        for _ in range(grow):
+            m = m | np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1) | np.roll(m, -1, 1)
+        grown[v] = m
+    for _ in range(rounds):
+        cage = np.array([v.co[:] for v in obj.data.vertices])
+        out = np.zeros(len(ear_ids), bool)
+        for v, m in grown.items():
+            uv = np.rint(pf_.project(cams[v], cage[ear_ids])).astype(int)
+            ok = (uv[:, 0] >= 0) & (uv[:, 0] < m.shape[1]) & (uv[:, 1] >= 0) & (uv[:, 1] < m.shape[0])
+            inside = np.zeros(len(ear_ids), bool)
+            inside[ok] = m[uv[ok, 1], uv[ok, 0]]
+            out |= ~inside
+        if not out.any():
+            break
+        moved |= out
+        cage[ear_ids[out]] += step * (root - cage[ear_ids[out]])
+        set_points(obj, 0.5 * (cage + cage[mirror] * (-1, 1, 1)))
+    return int(moved.sum())
+
+
 def untangle_parts(bpy, rh, obj, movable, nb, mirror, rounds=UNTANGLE_ROUNDS):
     """Where the subdivided body, legs or tail cross themselves, the movable cage vertices nearest the crossing and
     their neighbours take their neighbours' mean, mirrored, round after round (retopo_head.untangle does the head's
@@ -621,6 +789,7 @@ def untangle_parts(bpy, rh, obj, movable, nb, mirror, rounds=UNTANGLE_ROUNDS):
         kd.balance()
         hit = {kd.find(sub[i])[1] for i in bad}
         hit |= {n for v in hit for n in nb[v]}
+        hit |= {n for v in hit for n in nb[v]}            # two rings out: one left the fold's far side crossing
         ids = np.array([v for v in hit if mov[v]])
         if not len(ids):
             break
@@ -629,6 +798,26 @@ def untangle_parts(bpy, rh, obj, movable, nb, mirror, rounds=UNTANGLE_ROUNDS):
             cage[ids] = cage[ids] + lam * (mean - cage[ids])
         set_points(obj, 0.5 * (cage + cage[mirror] * (-1, 1, 1)))
     return seen
+
+
+def crossing_cells(bpy, rh, obj, cell=25.0, top=6):
+    """Where the dog's body, legs and tail cut themselves: the busiest `cell`-mm cells {'y,z,side': pairs} (a debugging aid
+    kept in the report: it found the shared causes of D-RETOPO-RAW-1b)."""
+    sub, tris, sp, _n = evaluated(bpy, obj)
+    out = {}
+    for name, code in (("body", PART["body"]), ("legs", PART["legs"]), ("tail", PART["tail"])):
+        t = tris[np.isin(sp[tris], (code,)).all(1)]
+        from mathutils.bvhtree import BVHTree
+        tree = BVHTree.FromPolygons([tuple(p) for p in sub], t.tolist())
+        sets = [set(x) for x in t.tolist()]
+        cnt = {}
+        for i, j in tree.overlap(tree):
+            if i < j and not sets[i] & sets[j]:
+                c = sub[t[i]].mean(0)
+                k = f"{name} y{int(round(c[1] / cell) * cell)} z{int(round(c[2] / cell) * cell)} x{'+' if c[0] > 0 else '-'}"
+                cnt[k] = cnt.get(k, 0) + 1
+        out.update(dict(sorted(cnt.items(), key=lambda kv: -kv[1])[:top]))
+    return out
 
 
 def compact(cage):
@@ -832,6 +1021,8 @@ def main(breed_id):
     rh = load("retopo_head", "retopo_head.py")
     so = rh.so
     pf = load("photo_fit", "photo_fit.py")
+    global pf_
+    pf_ = pf
     rr = load("remesh_raw_dog", "remesh_raw_dog.py")
     v2 = load("make_dog_v2", "make_dog_v2.py")
     spec = v2.BREEDS[breed_id]
@@ -896,9 +1087,11 @@ def main(breed_id):
                      bones["spine.02"][0], bones["spine.01"][0], bones["pelvis"][1], rump])
     # 2-4. torso, legs, tail (left, the right mirrored by construction of the rings and the final symmetrize)
     rings, holes, tail_hole, torso_rep = build_torso(cage, ring0, path, bones, segs, tree, H)
+    ph = {v: (cams[v], views[v]["mask"], 0.3 * H) for v in ("side", "front") if v in cams}
+    ph = ph if "side" in ph else None
     legs = {}
     for kind, leg in (("f", "front"), ("h", "hind")):
-        legs[kind] = build_leg(cage, holes[kind], bones, kind, tree, segs, H)
+        legs[kind] = build_leg(cage, holes[kind], bones, kind, tree, segs, H, ph and {"side": ph["side"], "front": ph.get("front")})
     n_left = len(cage.pts)
     pts_now = np.array(cage.pts)
     # the right legs: the left's points mirrored, bridged to the mirror hole (the torso rings are exact mirrors)
@@ -915,7 +1108,7 @@ def main(breed_id):
             if p == PART["legs"] and all(i in remap for i in q) and any(i in ids_L for i in q):
                 cage.quad([remap[i] for i in q][::-1], "legs")
         legs_R[kind] = hole_R
-    tail = build_tail(cage, tail_hole, t_root, t_tip, tree, H)
+    tail = build_tail(cage, tail_hole, t_root, t_tip, tree, H, ph)
     body_ids = len(cage.pts)
     for kind in ("f", "h"):
         cage.groups[f"k9.leg.L.{kind}.ring"] = {int(i): 1.0 for i in holes[kind]}
@@ -969,6 +1162,7 @@ def main(breed_id):
         cls[len(body):] = near
     stage = lambda: rh.crossings(*evaluated(bpy, obj)[:3], {"w": (PART["body"], PART["legs"], PART["tail"])})["w"]
     report["crossingsByStage"] = {"built": stage()}
+    report["crossingsBuiltAt"] = crossing_cells(bpy, rh, obj)
     fit_raw(bpy, obj, ids, cls, raw_pts, segs, mirror)
     report["crossingsByStage"]["rawFit"] = stage()
     nb = [[] for _ in range(len(pts))]
@@ -990,6 +1184,9 @@ def main(breed_id):
                           ears=[(np.array(sorted(set(new[ears[s]]))), s) for s in "LR"])
     set_points(obj, 0.5 * (fitted + fitted[mirror] * (-1, 1, 1)))
     report["photoFit"] = hist[-1] if hist else None
+    ear_L = np.array(sorted(set(new[ears["L"]])))
+    report["ears"]["clampedVerts"] = 0 if not CLAMP_EARS else clamp_ears(obj, ear_L, np.array([v.co[:] for v in obj.data.vertices])[sorted(set(new[rims["L"]]))].mean(0),
+                                               mirror, views, cams)
     report["ears"]["thicknessP5Mm"] = thicken_ears(bpy, obj, np.array(sorted(set(new[ears["L"]]))), mirror, 1.2 / 80 * H)
     report["crossingsByStage"]["photoFit"] = stage()
     free = np.nonzero(np.isin(vpart, (PART["body"], PART["legs"], PART["tail"])))[0]

@@ -158,3 +158,20 @@ v0.7 (2026-12-13): split into four documents; R13–R18, editor UI contract, run
 v0.6: asset iteration workflow; computed revisions; coat attachments against the exported GLB; pinned Blender; two-repo storage; goldens.
 
 v0.5: one skinned print-detail mesh; Unit Scale 1.0; posed self-intersection strategy; one requirements table; non-goals.
+
+## D-RETOPO-RAW-1b (2026-12-16): shared causes of the part crossings, topology v2
+
+`blender/retopo_raw_dog.py`, one script and one table for all breeds. TOPO_VERSION 2 (the frozen ids change: body rings, hind legs):
+hind legs get two thigh rings (the thigh was a missing span between hole and knee), the free torso rings between the legs 5 -> 7 (belly).
+- Shared causes found (report key `crossingsBuiltAt` lists the busiest 25 mm cells at the built stage): (1) a leg or tail ring much smaller than the hole it
+  is bridged to folds the bridge: the first ring is now the hole's own rim projected on its plane (legs 100 %, tail 50 %), the tail line starts at the rump
+  hole's centre; (2) rings thicker than their spacing at a bend run through each other: `joint_gap` (loops >= BEND_R x tan(half the bend) from the joint),
+  `miter` (neighbours kept on their side of the bisector plane); (3) rings above the belly (thigh, shoulder) read the fused flank, their hits jump: blended
+  from ring 0 to the first free ring. A leg ring list bug (`size` got index 0 for every ring) cost a day of "miter" noise: index from `made`, not `rings`.
+- Leg and tail ring sizes and places from the photo outlines (`photo_extent`, `size_to_photo`: side y, front x, tail circle from the side mask, frozen cameras), only
+  below the belly, width clamped 0.6-1.6 x of the raw's. Joint HEIGHTS from the photo: not done.
+- Pomeranian: torso collapsed because the rig spine sat at the fur surface (12 of 24 rays missed, hits 0.1 mm away): `recentre` moves such a station into the raw's middle
+  (beagle untouched). Head scale 0.264 is NOT a bug: it is the rig head similarity and equals Pom / Labrador height (221 / ~930 mm); camera solve diverged only for head-front.
+- Not done / still failing (see sheets): Dachshund legs 147 (front wrist loops) and tail 58, Great Dane body 146 (rump) legs 196 tail 58, Pomeranian legs 415 tail 136 ears 52, Beagle body 4;
+  ears: `clamp_ears` written but off (Great Dane ear crossings 0 -> 120), Great Dane ear p5 10.8 vs 14.9 (the gate counts rim points the thickening cannot reach);
+  IoU: side dropped > 0.03 from the raw on Beagle, Dachshund, Great Dane, Pomeranian (the photo fit pulls toward its own re-solved cameras). Untangle rounds 25 -> 80, two rings out.
