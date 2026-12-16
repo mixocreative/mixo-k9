@@ -6,6 +6,7 @@ Fixes found by measuring edge stretch in the test poses (owner, 2026-12-17: 'u f
   3. haunch/breast helpers parented to pelvis/spine hold the rump still while the thigh swings; their weight is
      handed to the limb and the body bone half each (the bones stay, the app ignores extra bones);
   4. hard steps between bones: a few rounds of neighbour averaging over the body, legs and tail root.
+  5. tail weight smoothed back onto the rump: re-trimmed after smoothing, fading in across the tail root.
 Head, ears, jaw, eyes and tongue weights are not smoothed (tuned separately); only the ear roots are re-blended:
 neck weight there goes to the head and the head-to-ear step is spread over a few rings."""
 import bpy, numpy as np, sys
@@ -53,6 +54,24 @@ def tail_tube(rig, co, to_cage):
     # TRAP: only the root (first two bones) is trimmed; past the last bone's tail the tip skin is far from the
     # chain too, and trimming it there handed the tail tip to the pelvis (a flat fin in walk).
     return names, (r > TAIL_TUBE_MM) & (seg < 2)
+
+
+TAIL_FADE = (-0.15, 0.35)   # along tail.01 (0 = its head, 1 = its tail): tail weight fades in between these
+
+
+def fade_tail_root(W, gi, rig, co, to_cage):
+    """Tail weight fades in across the tail root instead of reaching into the rump. Smoothing spread ~27% tail.01
+    onto the rump behind the root, and in sit (rump down, tail flat on the floor) that skin was dragged after the
+    tail and tore (owner screenshot, 2026-12-17). Skin at the root bends half with the pelvis, half with the tail."""
+    b = rig.data.bones["tail.01"]
+    a, e = np.array((to_cage @ b.head_local)[:]), np.array((to_cage @ b.tail_local)[:])
+    t = (co - a) @ (e - a) / ((e - a) @ (e - a))
+    keep = np.clip((t - TAIL_FADE[0]) / (TAIL_FADE[1] - TAIL_FADE[0]), 0, 1)
+    keep = keep * keep * (3 - 2 * keep)   # smoothstep: no crease where the fade starts or ends
+    for n in [g for g in gi if g.startswith("tail.")]:
+        moved = W[:, gi[n]] * (1 - keep)
+        W[:, gi["pelvis"]] += moved
+        W[:, gi[n]] -= moved
 
 
 EAR_ROOT_ROUNDS = 4   # rings of head-to-ear blend at each ear root
@@ -134,6 +153,7 @@ def main():
                 W[co[:, 0] < -2, k] = 0
             elif g.name.endswith(".R"):
                 W[co[:, 0] > 2, k] = 0
+    fade_tail_root(W, gi, rig, co, to_cage)
     blend_ear_roots(W, gi, E)
     # 1. every vertex fully owned
     W[W < 0.01] = 0
