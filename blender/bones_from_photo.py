@@ -31,6 +31,10 @@ EAR_REACH_MM = 60.0                 # weight_ears: a flap vertex lies within thi
 EAR_SLACK_MM = 10.0                 # weight_ears: how much longer than the flap's own path the tip's surface walk may be
 EAR_ROOT_BLEND_MM = 10.0            # weight_ears: the head holds the flap's first this-many mm, fading out
 CONNECT_MM = 0.5                    # a bone starting this close to its parent's end is linked to it
+FRONT_LEG = ("scapula", "upper_arm", "forearm", "front_pastern", "front_paw")
+CHEST_BONE = "spine.04"
+LEG_REACH_MM = 30.0                 # a front-leg bone keeps full weight this close to its own segment...
+LEG_FADE_MM = 20.0                  # ...fading to none this much further out (the breast sits ~50 mm off the upper arm)
 CROSS_MARGIN_MM = 4.0               # a side bone may weigh this far past the midline (clear_cross_side)
 DEPTH_RADIUS_MM = 12.0              # cage vertices within this (in the side plane) of a joint give its depth
 
@@ -143,6 +147,40 @@ def owner_bones(path, breed):
     return out
 
 
+def keep_legs_off_chest(cage, rig):
+    """Front-leg bones hold only points within LEG_REACH_MM (+ LEG_FADE_MM) of their own segment; the share they lose
+    goes to the chest bone. TRAP: bone heat gave the breast between the front legs ~0.2 of upper_arm, so lifting a leg
+    dragged it 145 mm (owner, 2026-12-17: 'breast wrongly moved with front leg'). Returns points changed."""
+    vg = {g.name: g for g in cage.vertex_groups}
+    chest = vg.get(CHEST_BONE) or cage.vertex_groups.new(name=CHEST_BONE)
+    to_rig = rig.matrix_world.inverted() @ cage.matrix_world
+    co = np.array([(to_rig @ v.co)[:] for v in cage.data.vertices])
+    changed = set()
+    for side in ("L", "R"):
+        for n in FRONT_LEG:
+            g = vg.get(f"{n}.{side}")
+            if g is None:
+                continue
+            b = rig.data.bones[g.name]
+            a, t = np.array(b.head_local), np.array(b.tail_local)
+            u = np.clip(((co - a) @ (t - a)) / ((t - a) @ (t - a)), 0, 1)
+            dist = np.linalg.norm(co - (a + u[:, None] * (t - a)), axis=1)
+            keep = np.clip(1 - (dist - LEG_REACH_MM) / LEG_FADE_MM, 0, 1)
+            for i in np.nonzero(keep < 1)[0]:
+                try:
+                    w = g.weight(int(i))
+                except RuntimeError:
+                    continue
+                lost = w * (1 - keep[i])
+                if keep[i] > 0:
+                    g.add([int(i)], w * keep[i], "REPLACE")
+                else:
+                    g.remove([int(i)])
+                chest.add([int(i)], lost, "ADD")
+                changed.add(int(i))
+    return len(changed)
+
+
 def main():
     breed, bones_json, out = sys.argv[sys.argv.index("--") + 1:][:3]
     rig = bpy.data.objects[f"{breed}_rig"]
@@ -205,13 +243,14 @@ def main():
     RIG.heat_weights(cage, rig)
     cross = clear_cross_side(cage, left, CROSS_MARGIN_MM)
     ears = weight_ears(cage, rig)
+    chest = keep_legs_off_chest(cage, rig)
     RIG.fill_empty(cage)
     RIG.tag_pieces(cage)
     unweighted = sum(1 for v in cage.data.vertices if not any(e.weight > 1e-4 for e in v.groups))
     assert unweighted == 0, f"{unweighted} cage vertices have no bone weight"
     bpy.ops.wm.save_as_mainfile(filepath=out, copy=True)
     print("BONES_FROM_PHOTO " + json.dumps({"breed": breed, "out": out, "placed": len(placed), "not_placed": missing,
-                                            "groups": len(cage.vertex_groups), "cross_side_dropped": cross, "ear_flap_verts": ears}))
+                                            "groups": len(cage.vertex_groups), "cross_side_dropped": cross, "ear_flap_verts": ears, "leg_off_chest": chest}))
 
 
 if __name__ == "__main__":
