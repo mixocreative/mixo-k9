@@ -6,7 +6,8 @@ Fixes found by measuring edge stretch in the test poses (owner, 2026-12-17: 'u f
   3. haunch/breast helpers parented to pelvis/spine hold the rump still while the thigh swings; their weight is
      handed to the limb and the body bone half each (the bones stay, the app ignores extra bones);
   4. hard steps between bones: a few rounds of neighbour averaging over the body, legs and tail root.
-Head, ears, jaw, eyes and tongue weights are left alone; they were tuned separately."""
+Head, ears, jaw, eyes and tongue weights are not smoothed (tuned separately); only the ear roots are re-blended:
+neck weight there goes to the head and the head-to-ear step is spread over a few rings."""
 import bpy, numpy as np, sys
 
 TAIL_TUBE_MM = 16.0        # a tail bone owns only points this close to the tail chain
@@ -52,6 +53,38 @@ def tail_tube(rig, co, to_cage):
     # TRAP: only the root (first two bones) is trimmed; past the last bone's tail the tip skin is far from the
     # chain too, and trimming it there handed the tail tip to the pelvis (a flat fin in walk).
     return names, (r > TAIL_TUBE_MM) & (seg < 2)
+
+
+EAR_ROOT_ROUNDS = 4   # rings of head-to-ear blend at each ear root
+
+
+def blend_ear_roots(W, gi, E):
+    """Ear roots move with the head and fade into the ear over a few rings. Two faults it fixes (owner screenshots,
+    2026-12-17): neck.02 owned part of the ear root, so turning the head tore the skin there; and the step from head
+    to ear.01 was one ring, so lifting an ear creased the skull above it."""
+    head = gi["head"]
+    for side in ("L", "R"):
+        ear = gi.get(f"ear.01.{side}")
+        if ear is None:
+            continue
+        root = W[:, ear] > 0.01
+        for n, k in gi.items():   # the root is head skin, not neck
+            if n.startswith("neck"):
+                W[root, head] += W[root, k]
+                W[root, k] = 0
+        band = root.copy()   # the root plus one ring of head around it
+        band[E[root[E[:, 0]], 1]] = True
+        band[E[root[E[:, 1]], 0]] = True
+        band &= (W[:, head] + W[:, ear]) > 0.9   # leave ear.02 flap and other bones' rows as they are
+        pair = W[:, head] + W[:, ear]
+        t = np.where(pair > 0, W[:, ear] / np.maximum(pair, 1e-9), 0)
+        for _ in range(EAR_ROOT_ROUNDS):
+            S = np.zeros(len(t)); n = np.zeros(len(t))
+            np.add.at(S, E[:, 0], t[E[:, 1]]); np.add.at(n, E[:, 0], 1)
+            np.add.at(S, E[:, 1], t[E[:, 0]]); np.add.at(n, E[:, 1], 1)
+            t = np.where(band, 0.5 * t + 0.5 * S / np.maximum(n, 1), t)
+        W[band, ear] = pair[band] * t[band]
+        W[band, head] = pair[band] * (1 - t[band])
 
 
 def main():
@@ -101,6 +134,7 @@ def main():
                 W[co[:, 0] < -2, k] = 0
             elif g.name.endswith(".R"):
                 W[co[:, 0] > 2, k] = 0
+    blend_ear_roots(W, gi, E)
     # 1. every vertex fully owned
     W[W < 0.01] = 0
     s = W.sum(1)
