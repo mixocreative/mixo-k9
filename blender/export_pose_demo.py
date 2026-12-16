@@ -95,7 +95,8 @@ POSES = {
     "lie_down": {"hips": (76, 0), "ease_tail": True,   # elbows and hocks on the floor, forearms forward, tail lies flat
                  "paws": {"hock.L": LIE_HOCK, "hock.R": LIE_HOCK}, "aim_after": SIT_FEET,
                  "aim": {**TAIL_FLAT, **hind_folded("L", -45), **hind_folded("R", -45), **lying_arm("L"), **lying_arm("R")}},
-    "play_bow": {"hips": (0, 14, "hip"), "paws": {"front.L": (-80, 0), "front.R": (-80, 0)}, "fk": {"tail.01": (-25, 0, 0)}},
+    "play_bow": {"hips": (9, 14, "hip"),   # hips dropped 9 mm: at 0 the whole dog floated 6.6 mm off the floor
+                 "paws": {"front.L": (-80, 0), "front.R": (-80, 0)}, "fk": {"tail.01": (-25, 0, 0)}},
     "beg": {"hips": (82, -85, "hip"), "fk": {"neck.01": (45, 0, 0), "head": (20, 0, 0)},   # upright, elbows to the chest, paws hanging
             "paws": {"hock.L": SIT_HOCK, "hock.R": SIT_HOCK}, "aim_after": SIT_FEET,
             "aim": {**TAIL_DOWN, **hind_folded("L"), **hind_folded("R"), **beg_arm("L"), **beg_arm("R")}},
