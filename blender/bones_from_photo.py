@@ -135,11 +135,11 @@ def weight_ears(cage, rig):
 
 
 def owner_bones(path, breed):
-    """{bone: (head, tail, roll)} in armature space from the owner's hand-edited rig (RIGGED_<breed>_rig, else
+    """{bone: (head, tail, roll)} in armature space from the owner's hand-edited rig (RIGGED_<breed>_rig or RIGGED_rig, the owner renamed it 2026-12-17; else
     <breed>_rig) in a saved .blend. TRAP: the owner edits bones in K9_RIGGED; re-placing them from the photo threw
     their work away ('i edeite bone position too why u redo them', 2026-12-17)."""
     with bpy.data.libraries.load(path) as (f, t):
-        name = next(n for n in (f"RIGGED_{breed}_rig", f"{breed}_rig") if n in f.objects)
+        name = next(n for n in (f"RIGGED_{breed}_rig", "RIGGED_rig", f"{breed}_rig") if n in f.objects)
         t.objects = [name]
     arm = t.objects[0]
     bpy.context.scene.collection.objects.link(arm)

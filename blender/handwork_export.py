@@ -17,7 +17,10 @@ import bpy
 
 
 def find_cage():
-    cages = [o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith("_cage")]
+    # TRAP: the owner's file also holds Claude's review copies (RIGGED_cage, BUILD_..., in K9_* collections); the owner's
+    # own cage is the one outside those, so skip any object whose collection starts with K9_ (2026-12-17)
+    cages = [o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith("_cage")
+             and not any(c.name.startswith("K9_") for c in o.users_collection)]
     assert len(cages) == 1, f"expected one *_cage object, found {[o.name for o in cages]}"
     return cages[0]
 
