@@ -59,7 +59,7 @@ TOPO = {
     "pawCap": (3, 2),                     # grid cells closing a 10-ring
     "rumpCap": (4, 8),                    # grid cells closing the 24-ring; the tail hole is cells i 1..2, j 1..2
     "tailRing": 8,
-    "tail": [0.22, 0.37, 0.52, 0.66, 0.8, 0.93],     # the first ring clear of the rump (0.1 sat inside it: 110 crossings)   # shares of the photo's root -> tip line
+    "tail": [0.22, 0.37, 0.52, 0.66, 0.8, 0.93],   # shares of the photo tail line; the first clear of the rump (0.1 sat inside it: 110 crossings)
     "tailCap": (2, 2),
     "earRing": 12,                        # socket_ear.RING (D-SOCKET-1)
 }

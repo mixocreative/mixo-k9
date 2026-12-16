@@ -16,7 +16,13 @@ module map, glossary, state map and recipes that §11 describes, so §11 is the 
 when either file next changes what §11 says, so the two cannot drift.
 Last checked: 2026-12-14.
 
-## No code file is near the line
+## `blender/retopo_raw_dog.py` - ~1100 lines (spike D-RETOPO-RAW-1). Not cut.
+
+One job (the raw dog's part-wise cage) with many steps. Next cut when a second consumer appears: the pure numpy
+geometry (polyline_at, coons, transport, Cage) into its own module with a selftest, and the sheet's `compose` with
+the other compose steps. Until then it stays one file so the spike reads top to bottom.
+
+## No other code file is near the line
 
 The largest source files are the stage walk (`tests/walk/stage-walk.spec.ts`) and `START-HERE.md`, both under
 300 lines. Check again at the end of each gate.
