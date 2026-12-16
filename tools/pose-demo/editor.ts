@@ -2,14 +2,14 @@
 // Claude reads back into blender/export_pose_demo.py (owner, 2026-12-17: "let me edit pose and save it so u know").
 // Saved file: tools/pose-demo/saved/<name>.json, written by the dev server (vite.config.ts savePoses).
 import {
-  Color3, GizmoManager, MeshBuilder, Quaternion, StandardMaterial, type Mesh, type Scene, type Skeleton, type TransformNode,
+  Color3, GizmoManager, MeshBuilder, StandardMaterial, type Quaternion, type Mesh, type Scene, type Skeleton, type TransformNode,
 } from '@babylonjs/core';
 
 const DOT_MM = 7;   // dot size; the dachshund is ~600 mm long, so this stays clickable without hiding the body
 
 export interface PoseEditor {
   setEnabled(on: boolean): void;
-  /** Writes every bone's local rotation and world matrix; `from` names the pose and face it started from. */
+  /** Writes every bone's posed and rest world matrix; `from` names the pose and face it started from. */
   save(name: string, from: string): Promise<string>;
   resetSelected(): void;
   /** Puts back the bone turned by the last drag or reset; false when there is nothing left to undo. */
@@ -83,17 +83,28 @@ export function createPoseEditor(scene: Scene, skeleton: Skeleton, onSelect: (bo
     },
     clearHistory() { history.length = 0; },
     async save(name, from) {
-      // rest + local (glTF node space, x y z w) is enough to rebuild the pose; world is kept for checking positions
-      const bones: Record<string, { rest: number[]; local: number[]; world: number[] }> = {};
-      for (const bone of skeleton.bones) {
-        const node = nodeOf.get(bone.name);
-        if (!node) continue;
-        node.computeWorldMatrix(true);
-        const q = node.rotationQuaternion;
-        const r = new Quaternion();
-        bone.getRestMatrix().decompose(undefined, r);
-        bones[bone.name] = { rest: [r.x, r.y, r.z, r.w], local: q ? [q.x, q.y, q.z, q.w] : [], world: Array.from(node.getWorldMatrix().asArray()) };
-      }
+      // world = posed, restWorld = the same bone at rest, both as the page has them (column-major 4x4).
+      // TRAP: the page's axes, units and origin differ from Blender's; the importer fits the mapping from restWorld,
+      // so a save without restWorld cannot be read back (blender/import_saved_pose.py).
+      const order = skeleton.bones.filter((b) => nodeOf.has(b.name));
+      const worldOf = () => {
+        order.forEach((b) => nodeOf.get(b.name)!.computeWorldMatrix(true));
+        return new Map(order.map((b) => [b.name, Array.from(nodeOf.get(b.name)!.getWorldMatrix().asArray())]));
+      };
+      const posed = worldOf();
+      const kept = order.map((b) => {
+        const node = nodeOf.get(b.name)!;
+        return { node, q: node.rotationQuaternion?.clone(), p: node.position.clone(), s: node.scaling.clone() };
+      });
+      order.forEach((b) => {
+        const node = nodeOf.get(b.name)!;
+        b.getRestMatrix().decompose(node.scaling, node.rotationQuaternion ?? undefined, node.position);
+      });
+      const rest = worldOf();
+      kept.forEach(({ node, q, p, s }) => { if (q) node.rotationQuaternion!.copyFrom(q); node.position.copyFrom(p); node.scaling.copyFrom(s); });
+      worldOf();
+      const bones: Record<string, { world: number[]; restWorld: number[] }> = {};
+      order.forEach((b) => { bones[b.name] = { world: posed.get(b.name)!, restWorld: rest.get(b.name)! }; });
       const body = JSON.stringify({ name, from, savedAt: new Date().toISOString(), bones }, null, 1);
       const response = await fetch(`${import.meta.env.BASE_URL}__pose-save?name=${encodeURIComponent(name)}`, { method: 'POST', body });
       if (!response.ok) throw new Error(await response.text());
