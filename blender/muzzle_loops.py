@@ -375,6 +375,7 @@ def lip_curves(rf, cg, tg, head_ids, eye_y, mouth_z=None, ceil=None):
 
 NOSTRIL_INSET = 0.4             # share of the way to its centre a nostril cell's ring is drawn
 INNER_SHARE = 0.75              # the inner loop's size over the pad outline's
+RING0_CAP = 0.9                 # ring 1 stays inside this share of ring 0's reach: a pad wider than the block folded every ring over the cage (Pug 830 head crossings, Shih Tzu 150)
 
 
 def star_of(cg, allowed, zc):
@@ -438,8 +439,12 @@ def build_nose(cg, skin, allowed, feat):
     ang = [np.arctan2(cg.co[v][2] - zc, cg.co[v][0]) for v in r0]
     r1, r2 = [], []
     for v, a in zip(r0, ang):
+        # trap: the pad outline can be wider than the 4-quad block (flat or small-nosed breeds); ring 1 on it would sit OUTSIDE ring 0
+        # and fold over the cage's own faces, so the outline is capped by ring 0's own distance from the pad's middle.
+        cap = RING0_CAP * float(np.hypot(cg.co[v][0], cg.co[v][2] - zc))
+        outer = min(outline_radius(feat["outline"], centre, a), cap)
         for ring, share in ((r1, 1.0), (r2, INNER_SHARE)):
-            rad = share * outline_radius(feat["outline"], centre, a)
+            rad = share * outer
             x, z = (0.0 if abs(cg.co[v][0]) < EPS else rad * np.cos(a)), zc + rad * np.sin(a)
             p = skin_at(skin, x, z)
             if p is None:
