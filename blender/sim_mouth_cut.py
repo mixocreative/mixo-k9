@@ -33,6 +33,17 @@ LENS = {"French Bulldog": dict(ring=(-174.0, 224.0), xc=34.0),
 NORMAL_Y = -0.15
 
 
+def auto_ring(co, head, lip_z, corner_y):
+    """The `ring` entry for a breed with no hand-picked one (D-DRYRUN-1): the cut-ready lip line is at `lip_z`, the loop under
+    it 4 mm lower, so the Beagle's recipe is the face row at lip_z - 2 through the frontmost midline vertex there; it is
+    kept to 0.6 of the muzzle's half width in front of the mouth corners (`corner_y`)."""
+    mid = np.nonzero(head & (np.abs(co[:, 0]) < 1e-3) & (co[:, 1] < corner_y))[0]       # the muzzle's front midline (body excluded)
+    v = mid[np.argmin(np.abs(co[mid, 2] - (lip_z - 2.0)))]   # the vertex nearest the lip line's height: a large dog's rows are 10+ mm apart
+    y, lip_z = co[v, 1], co[v, 2] + 2.0
+    xc = 0.6 * np.abs(co[head & (np.abs(co[:, 2] - co[v, 2]) < 3.0) & (co[:, 1] < corner_y), 0]).max()
+    return dict(ring=(float(y), lip_z - 2.0), xc=float(xc))
+
+
 def ring_faces(co, quads, piece, p):
     """Ids of the face ring through the midline edge nearest p["ring"] (y, z), kept where the face centre has |x| < p["xc"] and
     reached from the midline without leaving that range."""
@@ -41,7 +52,7 @@ def ring_faces(co, quads, piece, p):
         if piece[f] in (0, 1):
             for a, b in zip(q, np.roll(q, -1)):
                 by_edge.setdefault(frozenset((int(a), int(b))), []).append(f)
-    mid = [(e, fs) for e, fs in by_edge.items() if len(fs) == 2 and all(abs(co[v][0]) < 1e-6 for v in e)]
+    mid = [(e, fs) for e, fs in by_edge.items() if len(fs) == 2 and all(abs(co[v][0]) < 1e-3 for v in e)]
     edge, faces = min(mid, key=lambda m: np.linalg.norm(co[list(m[0])].mean(axis=0)[1:] - p["ring"]))
     centres = co[quads].mean(axis=1)
 
@@ -118,6 +129,8 @@ def main():
     ap.add_argument("name")
     ap.add_argument("--out", required=True)
     ap.add_argument("--object", default=None)
+    ap.add_argument("--lip-z", type=float, default=None, help="cut-ready report muzzle.lip.lipZ; with --corner-y: auto ring")
+    ap.add_argument("--corner-y", type=float, default=None, help="cut-ready report muzzle.lip.cornerY")
     args = ap.parse_args(argv)
     obj = bpy.data.objects[args.object or f"{args.name}_r2"]
     me = obj.data
@@ -125,7 +138,9 @@ def main():
     quads = np.array([list(p.vertices) for p in me.polygons])
     normals = np.array([p.normal[:] for p in me.polygons])
     piece = np.array([d.value for d in me.attributes["k9_r1_piece"].data])
-    hit = lens_faces(co, quads, piece, normals, LENS[args.name])
+    lens = LENS[args.name] if args.name in LENS and not args.lip_z else auto_ring(co, np.isin(np.arange(len(co)), quads[piece == 1]), args.lip_z, args.corner_y)
+    print("SIMCUT lens", lens)
+    hit = lens_faces(co, quads, piece, normals, lens)
     centres = co[quads].mean(axis=1)
     mirror = np.argmin(np.linalg.norm(centres[:, None] * (-1, 1, 1) - centres[None], axis=2), axis=1) if len(quads) < 5000 else None
     hit = tidy(quads, hit, centres, mirror, set(np.nonzero(piece <= 1)[0].tolist()))

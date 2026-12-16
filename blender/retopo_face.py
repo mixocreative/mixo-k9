@@ -77,6 +77,10 @@ EYE_GAZE = (0.25, -1.0, 0.0)      # the left eye's gaze before the skin's normal
 EYE_GAZE_OUT = {"labrador": 0.6}  # per breed, the gaze's outward part over EYE_GAZE's: a Labrador's eyes sit more to the side
                                   # (0.25: 69 skin crossings at the eye, 0.6: none)
 EYE_SKIN = 0.35
+EYE_PATCH_PULL = 0.8              # eye_frame: eye radii (across the gaze) the photo's eye may lie off the R1 patch before it moves onto it (passing dogs 0.3-0.7,
+                                  # failing 0.99-2.1; D-EYE-PATCH)
+EYE_FALLBACK_R = 1.6              # eye_frame, no photo eye: radius in patch edges (the passing dogs' radius over the rim's quad edge: 1.5-1.74)
+EYE_FALLBACK_H = 0.7              # eye_frame, no photo eye: opening height over width (the photo dogs 0.67-0.8)
 SOCKET_DOME = 1.2                 # cut_eye: the socket's back cap domed this share of the ball's radius behind its wall
 EYE_ROOM = 2.0                    # cut_eye: mm past the socket wall's sphere the rest of the head is kept
 EYE_ROOM_EASE = 0.25              # cut_eye: gaze cosine over which the room eases from the full (behind) to the lid's (in front)
@@ -173,20 +177,57 @@ def photo_cams(breed_id, cams_path):
     return {v: {"cam": (np.array(c["cam"][0]), c["cam"][1], np.array(c["cam"][2]))} for v, c in got.items() if v in views and "cam" in c}, views
 
 
-def eye_frame(tg, marks, seen, views, breed_id):
+def patch_centre(pts, rim):
+    """(centre, outward unit normal) of the R1 eye patch inside `rim` (cage coordinates; the left eye is +x)."""
+    c = pts[rim].mean(0)
+    n = np.linalg.svd(pts[rim] - c)[2][2]
+    return c, (n if n @ np.array((0.25, -1.0, 0.0)) > 0 else -n)
+
+
+def eye_frame(tg, marks, seen, views, breed_id, patch=None, rim_edge=None, pull=True):
     """(frame (centre, gaze, corner axis, up), radius, (theta along, up), report) of the left eye: the photo's eye
     landmark (triangulated) carried straight back onto the target's skin, the gaze forward and a little out
-    (EYE_GAZE plus EYE_SKIN of the skin's normal), the opening's size from the head-front photo's camera."""
-    point, normal = rh.eye_on_skin(tg["skin"], marks["eye.L"], seen["head-front"]["cam"][0][2])
+    (EYE_GAZE plus EYE_SKIN of the skin's normal), the opening's size from the head-front photo's camera.
+    `patch` = (centre, normal) of the R1 eye patch (R2 only; cut-ready leaves it None so its output is unchanged, D-EYE-PATCH):
+      - the photo's point is moved across the gaze onto the patch centre when it lies over EYE_PATCH_PULL radii off it:
+        the lids' rings are laid round the frame while the rim they pair with stays in the patch, and an eye 2 radii
+        off its patch folded the skin (Bernese, Corgi, Golden, Yorkshire Terrier: 76-698 head crossings, 0 on the patch);
+        (`pull` False on a head that is not cut-ready: the French Bulldog's old-order R1 patch sits 1.2 radii off its photo eye and
+        passes R2/R3 there, 115 rest crossings when moved);
+      - with no usable photo eye (no head-front camera or mark, or its ray misses the skin: Dachshund, Maltese,
+        Greyhound, Toy Poodle, Pomeranian) the eye IS the patch: the point and gaze are the patch's, the opening is
+        EYE_FALLBACK_R patch edges (`rim_edge`, mean edge of the quads at the rim) in radius, EYE_FALLBACK_H tall."""
+    try:
+        point, normal = rh.eye_on_skin(tg["skin"], marks["eye.L"], seen["head-front"]["cam"][0][2])
+        w, h = fc.opening_mm(fc.EYE_OPEN_PX[breed_id], views["head-front"]["k"], seen["head-front"]["cam"][1])
+        said = {"landmark": np.round(marks["eye.L"], 1).tolist(), "openingMm": [round(2 * w, 1), round(2 * h, 1)]}
+    except (KeyError, SystemExit):
+        if patch is None:
+            raise
+        point, normal = patch
+        w = rim_edge * EYE_FALLBACK_R / EYE_R_SHARE
+        h = EYE_FALLBACK_H * w
+        said = {"landmark": "r1-patch", "openingMm": [round(2 * w, 1), round(2 * h, 1)]}
     n = fv.unit(EYE_SKIN * normal + np.array((EYE_GAZE_OUT.get(breed_id, EYE_GAZE[0]),) + EYE_GAZE[1:]))
+    radius = EYE_R_SHARE * w
+    if patch is not None and pull and said["landmark"] != "r1-patch":
+        d = patch[0] - point
+        d = d - (d @ n) * n
+        said["offPatchR"] = round(float(np.linalg.norm(d)) / radius, 2)
+        if np.linalg.norm(d) > EYE_PATCH_PULL * radius:
+            point = point + d
+            said["pulledMm"] = round(float(np.linalg.norm(d)), 1)
     a = fv.unit(np.array((1.0, 0.0, 0.0)) - n * n[0])
     b = np.cross(n, a)
     b = b if b[2] > 0 else -b
-    w, h = fc.opening_mm(fc.EYE_OPEN_PX[breed_id], views["head-front"]["k"], seen["head-front"]["cam"][1])
-    radius = EYE_R_SHARE * w
     theta = fc.eye_angles(radius, w, h)
-    return (point - n * (radius + EYE_PROUD), n, a, b), radius, theta, {"landmark": np.round(marks["eye.L"], 1).tolist(),
-                                                                       "openingMm": [round(2 * w, 1), round(2 * h, 1)]}
+    return (point - n * (radius + EYE_PROUD), n, a, b), radius, theta, said
+
+
+def rim_edge_len(pts, quads, rim):
+    """Mean edge length (mm) of the quads that touch the eye rim: the R1 cell size the eye's fallback radius is read in."""
+    touch = quads[np.isin(quads, rim).any(1)]
+    return float(np.mean([np.linalg.norm(pts[a] - pts[b]) for f in touch for a, b in zip(f, np.roll(f, -1))]))
 
 
 def rim_row_angle(pts, quads, rim, centre, gaze):
@@ -692,8 +733,12 @@ def main():
         return cut_ready(args, breed_id, r1, tg, cg, pts, quads, rims, neck, socket)
     eyes = {}
     # the left eye from the photo; the right one its exact mirror (the target is not symmetric)
-    marks, seen, views = photo_marks(breed_id, args.cams)
-    frame, radius, theta, said = eye_frame(tg, marks, seen, views, breed_id)
+    try:
+        marks, seen, views = photo_marks(breed_id, args.cams)
+    except (KeyError, SystemExit):                        # no second camera sees the eye: eye_frame falls back on the R1 patch
+        seen, views = photo_cams(breed_id, args.cams)
+        marks = {}
+    frame, radius, theta, said = eye_frame(tg, marks, seen, views, breed_id, patch_centre(pts, rims[0]), rim_edge_len(pts, quads, rims[0]), bool(r1.get("k9_cut_ready")))
     fv.EYE_R, fv.EYE_THETA = radius, theta
     frame, row_before, slide = seat_eye(frame, pts, quads, rims[0], radius)
     eyes = {"radiusMm": round(radius, 2), "openingDeg": [round(float(np.degrees(t)), 1) for t in theta], "centre": np.round(frame[0], 1).tolist(), **said,
