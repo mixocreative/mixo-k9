@@ -120,6 +120,10 @@ BREEDS = {
                       lay=("part.L", "part.R"), first_out=0.012),
     "yorkshire-terrier": dict(name="Yorkshire Terrier", ear="ear-erect", tail="tail-plume", target=("prep-mm.blend", "Yorkshire Terrier_target"),
                               lay=("part.L", "part.R"), first_out=0.012),
+    # D-ALLDOGS-2: the Maltese's drop ears hang under its coat; the Greyhound's rose ear folds back flat (the button part is the
+    # nearest catalogue shape) and its target has no tail tag (a thin tail tucked to the hocks), so its tail part is laid as designed
+    "maltese": dict(name="Maltese", ear="ear-drop", tail="tail-plume", target=("prep-mm.blend", "Maltese_target"), lay=("part",)),
+    "greyhound": dict(name="Greyhound", ear="ear-button", tail="tail-saber", target=("prep-mm.blend", "Greyhound_target"), lay=()),
 }
 SKIN = ("trunk", "legs", "head")          # pieces the conform draws onto the target
 SHELLS = ("eyeballs", "tongue")

@@ -2,7 +2,9 @@
 hold for the breeds after the Collie. Pure data, read by those two modules (merged into their dicts at import).
 Why a module of its own: the two dicts are shared by every breed and edited by whoever builds the next one; one
 file of additions keeps their diffs apart.
-All px are head-front photo pixels, read by threshold (reference/measure_pad.py) or by eye on a 100 px grid."""
+All px are head-front photo pixels, read by threshold (reference/measure_pad.py) or by eye on a 100 px grid.
+No entry for Maltese or Greyhound (D-ALLDOGS-2): neither has a head-front photo to measure, so they get the lip loops
+only (as the Dachshund) and R2 takes the default eye opening."""
 
 # {breed: {"outline": 11 (x, y) offsets from the nose landmark, right half top to bottom, "nostril": (cx, cy, w, h)}}
 PAD = {
