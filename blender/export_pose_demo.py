@@ -29,7 +29,7 @@ POSES = {
     "trot": {"paws": {"front.L": (-60, 45), "hind.R": (-40, 35), "front.R": (25, 0), "hind.L": (30, 0)}},
     "give_paw": {"paws": {"front.L": (-90, 95)}, "fk": {"head": (0, 18, 0)}},
     "sit": {"hips": (0, -24, "shoulder"), "paws": {"front.L": (0, 0), "front.R": (0, 0)},
-            "fk": {"thigh.L": (85, 0, 0), "thigh.R": (85, 0, 0), "shin.L": (-120, 0, 0), "shin.R": (-120, 0, 0), "hind_pastern.L": (80, 0, 0), "hind_pastern.R": (80, 0, 0), "neck.01": (12, 0, 0)}},
+            "fk": {"thigh.L": (85, 0, 0), "thigh.R": (85, 0, 0), "shin.L": (-110, 0, 0), "shin.R": (-110, 0, 0), "hind_pastern.L": (55, 0, 0), "hind_pastern.R": (55, 0, 0), "neck.01": (12, 0, 0)}},
     "lie_down": {"hips": (55, 0), "paws": {"front.L": (-95, 0), "front.R": (-95, 0)}, "fk": {"thigh.L": (85, 0, 0), "thigh.R": (85, 0, 0), "shin.L": (-120, 0, 0), "shin.R": (-120, 0, 0), "hind_pastern.L": (80, 0, 0), "hind_pastern.R": (80, 0, 0)}},
     "play_bow": {"hips": (0, 14, "hip"), "paws": {"front.L": (-80, 0), "front.R": (-80, 0)}, "fk": {"tail.01": (-25, 0, 0)}},
     "beg": {"hips": (20, -50, "hip"),
