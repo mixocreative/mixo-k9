@@ -27,6 +27,9 @@ _spec.loader.exec_module(RIG)
 
 MIDLINE = ("pelvis", "spine", "neck", "head", "snout", "jaw", "tongue", "tail")
 OUTERMOST = ("ear", "eye")          # these sit outside the head in a side view: depth from the outermost skin there
+EAR_REACH_MM = 60.0                 # weight_ears: a flap vertex lies within this of its ear chain
+EAR_SLACK_MM = 10.0                 # weight_ears: how much longer than the flap's own path the tip's surface walk may be
+EAR_ROOT_BLEND_MM = 10.0            # weight_ears: the head holds the flap's first this-many mm, fading out
 CROSS_MARGIN_MM = 4.0               # a side bone may weigh this far past the midline (clear_cross_side)
 DEPTH_RADIUS_MM = 12.0              # cage vertices within this (in the side plane) of a joint give its depth
 
@@ -63,6 +66,63 @@ def clear_cross_side(cage, left, margin):
                 cage.vertex_groups[g].remove([v.index])
                 dropped += 1
     return dropped
+
+
+def weight_ears(cage, rig):
+    """Skin each ear flap to its ear.01-03 chain by hand; bone heat left part of the owner's hanging flap on the head, so a
+    lifted ear tore (2026-12-17). A vertex is on the flap when it lies past the ear root along the chain and the surface
+    walk from the ear tip reaches it about as directly as the flap would (d_tip < L - s + r + EAR_SLACK_MM); the cheek
+    under a hanging ear is near in space but only reached the long way round through the root. Flap weights blend
+    between bone centres along the chain, with the head holding the first EAR_ROOT_BLEND_MM. Ear weight is dropped from
+    every other vertex, so a lifted ear does not drag the cheek. Returns {side: flap vertex count}."""
+    me = cage.data
+    to_cage = cage.matrix_world.inverted() @ rig.matrix_world
+    co = np.array([v.co[:] for v in me.vertices])
+    vg = {g.name: g for g in cage.vertex_groups}
+    head = vg.get("head") or cage.vertex_groups.new(name="head")
+    out = {}
+    for side in ("L", "R"):
+        names = [f"ear.0{k}.{side}" for k in (1, 2, 3)]
+        if not all(n in rig.data.bones for n in names):
+            continue
+        bones = [rig.data.bones[n] for n in names]
+        pts = [np.array((to_cage @ b.head_local)[:]) for b in bones] + [np.array((to_cage @ bones[-1].tail_local)[:])]
+        seg = [np.linalg.norm(b - a) for a, b in zip(pts, pts[1:])]
+        start = np.concatenate([[0.0], np.cumsum(seg)])
+        total = start[-1]
+        # arc length s along the chain of each vertex's nearest chain point, and its distance r from the chain
+        best_r, best_s = np.full(len(co), np.inf), np.zeros(len(co))
+        for k, (a, b) in enumerate(zip(pts, pts[1:])):
+            d = b - a
+            t = np.clip((co - a) @ d / (d @ d), 0, 1)
+            r = np.linalg.norm(co - (a + t[:, None] * d), axis=1)
+            better = r < best_r
+            best_r[better], best_s[better] = r[better], start[k] + t[better] * seg[k]
+        tip = int(np.argmin(np.linalg.norm(co - pts[-1], axis=1)))
+        d_tip = np.array(RIG.surface_distance(me, [tip]))
+        flap = (best_s > 0) & (best_r < EAR_REACH_MM) & (d_tip < total - best_s + best_r + EAR_SLACK_MM)
+        groups = {n: vg.get(n) or cage.vertex_groups.new(name=n) for n in names}
+        centres = [(start[k] + start[k + 1]) / 2 for k in range(3)]
+        for i in range(len(co)):
+            v = me.vertices[i]
+            if not flap[i]:
+                for n in names:
+                    if any(g.group == groups[n].index for g in v.groups):
+                        groups[n].remove([i])
+                continue
+            for g in [g.group for g in v.groups]:
+                cage.vertex_groups[g].remove([i])
+            sv = best_s[i]
+            k = int(np.clip(np.searchsorted(centres, sv) - 1, 0, 1))
+            f = float(np.clip((sv - centres[k]) / (centres[k + 1] - centres[k]), 0, 1))
+            h = float(np.clip(1 - sv / EAR_ROOT_BLEND_MM, 0, 1))
+            if h > 0:
+                head.add([i], h, "REPLACE")
+            for n, w in ((names[k], (1 - f) * (1 - h)), (names[k + 1], f * (1 - h))):
+                if w > 0:
+                    groups[n].add([i], w, "REPLACE")
+        out[side] = int(flap.sum())
+    return out
 
 
 def main():
@@ -114,13 +174,14 @@ def main():
     cage.vertex_groups.clear()
     RIG.heat_weights(cage, rig)
     cross = clear_cross_side(cage, left, CROSS_MARGIN_MM)
+    ears = weight_ears(cage, rig)
     RIG.fill_empty(cage)
     RIG.tag_pieces(cage)
     unweighted = sum(1 for v in cage.data.vertices if not any(e.weight > 1e-4 for e in v.groups))
     assert unweighted == 0, f"{unweighted} cage vertices have no bone weight"
     bpy.ops.wm.save_as_mainfile(filepath=out, copy=True)
     print("BONES_FROM_PHOTO " + json.dumps({"breed": breed, "out": out, "placed": len(placed), "not_placed": missing,
-                                            "groups": len(cage.vertex_groups), "cross_side_dropped": cross}))
+                                            "groups": len(cage.vertex_groups), "cross_side_dropped": cross, "ear_flap_verts": ears}))
 
 
 if __name__ == "__main__":
