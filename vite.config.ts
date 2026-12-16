@@ -45,6 +45,12 @@ function savePoses(): Plugin {
     name: 'k9-save-poses',
     apply: 'serve',
     configureServer(server) {
+      // owner: "clear cache everytime for this app" - every pose-demo file (page, scripts, GLB) is fetched fresh,
+      // so a re-exported dog shows on reload without a hard refresh
+      server.middlewares.use(`${BASE}tools/pose-demo`, (_request, response, next) => {
+        response.setHeader('Cache-Control', 'no-store');
+        next();
+      });
       server.middlewares.use(`${BASE}__pose-save`, (request, response) => {
         const name = new URL(request.url ?? '', 'http://x').searchParams.get('name') ?? '';
         // the name becomes a file name: letters, digits, _ and - only, so it cannot leave the folder

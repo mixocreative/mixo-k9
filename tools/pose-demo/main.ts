@@ -126,6 +126,8 @@ SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, un
 };
 (document.getElementById('edit') as HTMLInputElement).onchange = (e) => editor?.setEnabled((e.target as HTMLInputElement).checked);
 document.getElementById('reset-bone')!.onclick = () => editor?.resetSelected();
+// copies the picked bone's turn onto its .L/.R twin (owner: "add a way to mirror bone")
+document.getElementById('mirror-bone')!.onclick = () => { if (editor && !editor.mirrorSelected()) status.textContent = 'Pick a .L or .R bone to mirror.'; };
 const undo = () => { if (editor && !editor.undo()) status.textContent = 'Nothing to undo'; };
 document.getElementById('undo')!.onclick = undo;
 window.addEventListener('keydown', (e) => {
