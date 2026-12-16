@@ -224,15 +224,25 @@ def mouth_loop(cg, head_ids, skin, eye_y):
     lip_z = edge[1] if edge else pts[nose][2] - LIP_SHARE * drop
     corner_y = pts[nose][1] + MOUTH_CORNER * (eye_y - pts[nose][1])
     nb = rv.neighbours(quads, len(pts))
-    for start in sorted((i for i in front if pts[i][2] > lip_z - 1.0), key=lambda i: pts[i][2]):
+    tried = []
+    # a pointed muzzle's cage has no row at the lip line (two rows 70 mm apart): then the lowest row that runs round to
+    # the corners stands in (the closed mouth is cut by muzzle_loops on the target's own line, not on this row)
+    starts = [i for i in front if pts[i][2] > lip_z - 1.0]
+    if not starts:
+        # trap: the "edge" found was the muzzle's underside (3 mm over the chin row), not a flews lip: take the flush rule
+        lip_z = pts[nose][2] - LIP_SHARE * drop
+        starts = list(front)
+    for start in sorted(starts, key=lambda i: pts[i][2]):
         walks = []
         for side in (1, -1):
             nxt = max(nb[start], key=lambda j: side * pts[j][0] - 2 * abs(pts[j][2] - pts[start][2]))
             walks.append(fc.edge_loop(quads, start, nxt, lambda v: pts[v][1] < corner_y))
+        tried.append((round(float(pts[start][2]), 1), [round(float(pts[w[-1]][1]), 1) for w in walks]))
         if all(pts[w[-1]][1] >= corner_y for w in walks):
             break
     else:
-        raise SystemExit("mouth_loop: no front edge loop above the lip line reaches the mouth corners")
+        raise SystemExit(f"mouth_loop: no front edge loop above the lip line reaches the mouth corners "
+                         f"(lipZ {lip_z:.1f}, cornerY {corner_y:.1f}, nose y {pts[nose][1]:.1f}; start z -> walk end y: {tried})")
     loop = walks[1][::-1] + walks[0][1:]
     below = lambda q: pts[q][:, 2].mean() < np.mean([pts[v][2] for v in q if v in set(loop)])
     band, lower = fc.band_below(quads, loop, below)

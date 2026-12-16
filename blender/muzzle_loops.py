@@ -325,7 +325,7 @@ LIP_SPACE = 4.0                 # mm between the lip line and the loops above an
 LIP_SMOOTH = 2                  # 1-2-1 passes over the lip edge's heights along the loop
 
 
-def lip_curves(rf, cg, tg, head_ids, eye_y, mouth_z=None):
+def lip_curves(rf, cg, tg, head_ids, eye_y, mouth_z=None, ceil=None):
     """(project, [three polylines in (u, z): above, on, below the flews' lower edge], info). u is the arc length along the
     front edge loop that reaches the mouth corners (rf.mouth_loop, run on a copy so nothing is cut), 0 on the midline; the
     heights are the target's flews' edge read straight in along each loop vertex's outward direction (rf.lip_profile),
@@ -351,6 +351,9 @@ def lip_curves(rf, cg, tg, head_ids, eye_y, mouth_z=None):
     z = 0.5 * (z + z[::-1])                                # the loop runs corner to corner: reversed = mirrored
     if mouth_z is not None:                                # the photo's mouth line on the midline, the target's shape along it
         z = z + mouth_z - z[mid]
+    if ceil is not None and z.max() + LIP_SPACE - ceil > LIP_SPACE / 2:   # the top curve stays under `ceil` (the pad's bottom); a pointed muzzle
+        z = z - (z.max() + LIP_SPACE - ceil)                              # is ~40 mm tall there and a curve across the pad leaves an odd face;
+                                                                          # under 2 mm over is left alone (the Beagle's 0.4 mm)
     s = 0.5 * (s - s[::-1])
 
     def project(p):
@@ -610,13 +613,19 @@ def add_muzzle_loops(rf, cg, tg, seen, views, breed_id, eye_y, skip, src):
     allowed = head_window(cg, ylim, set(skip))
     n0 = len(cg.co)
     report = {"pad": {k: np.round(f[k], 1).tolist() for k in ("x", "top", "bottom", "nostril")}, "passes": []}
-    proj, curves, lip = lip_curves(rf, cg, tg, head_ids.tolist(), eye_y, f["mouth_z"])     # read before the nose rebuilds the rows it walks
+    proj, curves, lip = lip_curves(rf, cg, tg, head_ids.tolist(), eye_y, f["mouth_z"], f["bottom"] - 2 * LIP_SPACE)     # read before the nose rebuilds the rows it walks
     build_nose(cg, tg["skin"], allowed, f)
     pad = refine_pad(cg, allowed, f)
     commas = nostril_commas(cg, allowed, pad, f)
     report["lip"] = lip
+    win = allowed                    # the lip curves' window: widened to the eye's depth if a short muzzle walls a curve's end off
     for c in curves:
-        made, kids, extra = cut_curve(cg, [c], proj, allowed)
+        try:
+            made, kids, extra = cut_curve(cg, [c], proj, win)
+        except ValueError:           # the curve ends in a face the window walls off from the others (cut_curve cuts nothing before it raises)
+            win = allowed | head_window(cg, nose_y + 0.93 * (eye_y - nose_y), set(skip))
+            made, kids, extra = cut_curve(cg, [c], proj, win)
+        allowed.update(kids)
         report["passes"].append(("lip", len(made), extra))
     new = list(range(n0, len(cg.co)))
     report["fitted"] = len(fit_new(rf, cg, tg, new, src))
