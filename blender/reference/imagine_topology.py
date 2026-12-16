@@ -38,9 +38,10 @@ CENTRAL = ("head", "neck", "body", "nose", "mouth")   # on the midline in a fron
 # the side view's skeleton, as landmark names (withers and tail_root marks sit on the skin; the spine runs inside, via spine_mid/pelvis): drawn as bones, and every sliced part gets extra rings at each joint inside it
 # (owner: "map bones to side view ... more loops to make animation not look weird")
 BONES = [("nose", "head_joint"), ("head_joint", "neck_base"), ("neck_base", "spine_mid"), ("spine_mid", "pelvis"), ("pelvis", "tail_root"),
-         ("tail_root", "tail_mid"), ("tail_mid", "tail_tip"), ("neck_base", "shoulder.L"), ("shoulder.L", "elbow.L"), ("elbow.L", "wrist.L"),
+          ("neck_base", "shoulder.L"), ("shoulder.L", "elbow.L"), ("elbow.L", "wrist.L"),
          ("wrist.L", "paw.front.L"), ("pelvis", "hip.L"), ("hip.L", "knee.L"), ("knee.L", "hock.L"), ("hock.L", "paw.hind.L")]
 JOINT_RINGS = (-0.35, 0.0, 0.35)
+TAIL_BONES = 5                          # tail.01..tail.05 in the rig (src/engine/pose/layTailOnFloor.ts names the root)
 JOINTS = ("head_joint", "neck_base", "spine_mid", "pelvis", "tail_root", "shoulder.L", "elbow.L", "wrist.L", "hip.L", "knee.L", "hock.L")        # rings at a joint, in the part's typical widths: one on it, one each side so it bends round
 PAW_SHARE = 0.2                         # the bottom share of a leg's height that is paw
 PAW_ROWS = 4
@@ -61,20 +62,53 @@ def resample(points, n, closed=False):
     return np.column_stack([np.interp(t, d, p[:, 0]), np.interp(t, d, p[:, 1])])
 
 
-def tube(outline, across):
-    """(rungs, rails) point lists of a quad grid filling a closed outline along its long axis."""
+def at_share(line, ts):
+    """Points at arc-length shares `ts` (0..1) along a polyline."""
+    line = np.asarray(line, float)
+    d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    return np.column_stack([np.interp(np.asarray(ts) * d[-1], d, line[:, k]) for k in (0, 1)])
+
+
+def sides(outline):
+    """The closed outline split at its two ends (the long axis's extremes) into two sides running end to end."""
     p = resample(outline, 240, closed=True)[:-1]
     c = p.mean(axis=0)
     axis = np.linalg.svd(p - c)[2][0]
     s = (p - c) @ axis
     i0, i1 = int(np.argmin(s)), int(np.argmax(s))
     m = len(p)
-    side_a = p[[(i0 + k) % m for k in range((i1 - i0) % m + 1)]]
-    side_b = p[[(i0 - k) % m for k in range((i0 - i1) % m + 1)]]
+    return p[[(i0 + k) % m for k in range((i1 - i0) % m + 1)]], p[[(i0 - k) % m for k in range((i0 - i1) % m + 1)]]
+
+
+def tail_chain(outline, root):
+    """TAIL_BONES + 1 joint points along the tail outline's centre line, from the end nearest `root`: the chain bends
+    with the drawn tail, so a curly tail curls (owner: "it cannot be one bone, some breeds have curly tails")."""
+    side_a, side_b = sides(outline)
+    mids = 0.5 * (at_share(side_a, np.linspace(0, 1, 201)) + at_share(side_b, np.linspace(0, 1, 201)))
+    if np.linalg.norm(mids[-1] - root) < np.linalg.norm(mids[0] - root):
+        mids = mids[::-1]
+    return at_share(mids, np.linspace(0, 1, TAIL_BONES + 1))
+
+
+def tube(outline, across, joints=()):
+    """(rungs, rails) point lists of a quad grid filling a closed outline along its long axis; each joint inside it gets
+    JOINT_RINGS rungs, placed at the share of the rung that passes nearest the joint (neck, tail, head)."""
+    side_a, side_b = sides(outline)
     length = 0.5 * (np.linalg.norm(np.diff(side_a, axis=0), axis=1).sum() + np.linalg.norm(np.diff(side_b, axis=0), axis=1).sum())
     width = np.median(np.linalg.norm(resample(side_a, 30) - resample(side_b, 30), axis=1))
     n = max(3, int(round(length / max(width / across, 1.0))))
-    a, b = resample(side_a, n + 1), resample(side_b, n + 1)
+    ts = list(np.linspace(0, 1, n + 1))
+    if joints:
+        fine = np.linspace(0, 1, 201)
+        mids = 0.5 * (at_share(side_a, fine) + at_share(side_b, fine))
+        extra = []
+        for j in joints:
+            t = fine[int(np.argmin(np.linalg.norm(mids - np.asarray(j, float), axis=1)))]
+            extra += [t + k * width / length for k in JOINT_RINGS]
+        extra = [t for t in extra if 0 < t < 1]
+        ts = sorted([t for t in ts if t in (0, 1) or all(abs(t - e) > 0.5 / n for e in extra)] + extra)
+    a, b = at_share(side_a, ts), at_share(side_b, ts)
+    n = len(ts) - 1
     rungs = [[a[k] + (b[k] - a[k]) * j / across for j in range(across + 1)] for k in range(n + 1)]
     rails = [[r[j] for r in rungs] for j in range(across + 1)]
     return rungs, rails
@@ -212,6 +246,7 @@ def imagine(breed_id, view, strokes, marks):
     # far to near: by part, and legs by how low their paw sits (lower in the picture = nearer the camera)
     depth = lambda st: (order.index(st["part"]) if st["part"] in order else 0, max(p[1] for p in st["points"]))
     counts = {}
+    tails = []
     for st in sorted(strokes, key=depth):
         part, pts = st["part"], st["points"]
         if len(pts) < 4:
@@ -235,7 +270,14 @@ def imagine(breed_id, view, strokes, marks):
             a, b = sliced(pts, kind, axis_of[part], joints)
             a = a + [list(resample(pts, 120, closed=True))]           # the outline itself closes the grid
         else:
-            a, b = tube(pts, kind)
+            inside = Image.new("L", photo.size, 0)
+            ImageDraw.Draw(inside).polygon([tuple(q) for q in pts], fill=255)
+            joints = [xy for name, xy in marks.items() if name in JOINTS and inside.getpixel((int(xy[0]), int(xy[1])))]
+            if part == "tail" and "tail_root" in marks:
+                chain = tail_chain(pts, np.asarray(marks["tail_root"], float))
+                tails.append(chain)
+                joints = list(chain[1:-1])
+            a, b = tube(pts, kind, joints)
         col = COLOURS.get(part, (255, 255, 255))
         for seg in list(a) + list(b):
             d.line([tuple(q) for q in seg], fill=col + (235,), width=2)
@@ -263,6 +305,10 @@ def imagine(breed_id, view, strokes, marks):
         for u, v in BONES:
             if u in marks and v in marks:
                 d.line([tuple(marks[u]), tuple(marks[v])], fill=(255, 255, 255, 255), width=4)
+        for chain in tails:
+            d.line([tuple(q) for q in chain], fill=(255, 255, 255, 255), width=4)
+            for x, y in chain[1:]:
+                d.ellipse([x - 6, y - 6, x + 6, y + 6], outline=(255, 255, 255, 255), width=3)
         for name in JOINTS:
             if name in marks:
                 x, y = marks[name]
