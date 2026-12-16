@@ -1,5 +1,13 @@
 {
-  "_why": "Owner kept the eyeball where the first rigged build put it (out/v4, 2026-12-17): 'u moved my initail eyeball lcoation'. add_eyeballs --pin uses this instead of searching the cage. Left eye; the right mirrors.",
-  "head": [20.62, -230.77, 282.31],
-  "tail": [26.08, -236.95, 284.35]
+  "_why": "Owner placed the left eyeball by hand in K9_RIGGED (2026-12-17 00:50: 're adjust eyebball on left'), 2.6 mm further out than the first build's. add_eyeballs --pin puts it exactly here; the right mirrors.",
+  "head": [
+    23.2,
+    -230.77,
+    282.31
+  ],
+  "tail": [
+    28.66,
+    -236.95,
+    284.35
+  ]
 }
