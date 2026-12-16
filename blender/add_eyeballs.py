@@ -28,15 +28,21 @@ RADIUS_MM = (5.0, 20.0)
 PROUD_MM = -3.0       # the ball's front sits this far from the skin round the slit (the rim); +1 bulged out of the Dachshund's head
 
 
-def find_slit(co, normals, edges, guess):
+NO_SOCKET_RADIUS_MM = 8.5   # --photo: the ball's radius (the Dachshund's from its carved slit, 2026-12-16)
+NO_SOCKET_PROUD_MM = 1.0    # --photo: the ball's front stands this far out of the skin, so it shows without a socket
+PHOTO_SEARCH_MM = 35.0     # --photo: the carved hollow is looked for this close to the photo's eye mark
+PHOTO_NEAR_MM = 8.0         # --photo: skin within this (side plane) of the mapped eye gives its depth and normal
+
+
+def find_slit(co, normals, edges, guess, search_mm=SEARCH_MM):
     """(centre, outward normal, length, rim height above the slit's floor) of the eye slit nearest `guess` on the dog's +x side."""
     nb = [[] for _ in co]
     for a, b in edges:
         nb[a].append(b)
         nb[b].append(a)
     sunk = np.array([(co[i] - co[n].mean(axis=0)) @ normals[i] if n else 0.0 for i, n in enumerate(nb)])
-    near = np.where((np.linalg.norm(co - guess, axis=1) < SEARCH_MM) & (co[:, 0] > 0))[0]
-    assert len(near) > DEEP_COUNT, f"no cage vertices within {SEARCH_MM} mm of the eye bone at {guess}"
+    near = np.where((np.linalg.norm(co - guess, axis=1) < search_mm) & (co[:, 0] > 0))[0]
+    assert len(near) > DEEP_COUNT, f"no cage vertices within {search_mm} mm of the eye bone at {guess}"
     deep = near[np.argsort(sunk[near])[:DEEP_COUNT]]
     centre = co[deep].mean(axis=0)
     rim = np.linalg.norm(co - centre, axis=1) < 15.0
@@ -64,17 +70,39 @@ def quad_ball(name, centre, radius):
     return obj
 
 
+def eye_from_photo(co, normals, bones_json):
+    """(centre on the skin, outward) of the left eye from the side photo's eye mark, for a cage with no carved socket:
+    the photo maps onto the cage by the outline boxes (as bones_from_photo), and the eye sits on the outermost skin
+    there (x > 0)."""
+    px = json.load(open(bones_json))
+    x0, y0, x1, y1 = px["_bbox"]
+    ex, ey = px["_eye.L"]
+    y = co[:, 1].min() + (ex - x0) / (x1 - x0) * np.ptp(co[:, 1])
+    z = co[:, 2].max() - (ey - y0) / (y1 - y0) * np.ptp(co[:, 2])
+    near = np.where((np.hypot(co[:, 1] - y, co[:, 2] - z) < PHOTO_NEAR_MM) & (co[:, 0] > 0))[0]
+    i = near[np.argmax(co[near, 0])]
+    n = normals[near].mean(axis=0)
+    return np.array([co[i, 0], y, z]), n / np.linalg.norm(n)
+
+
 def main():
-    breed, out = sys.argv[sys.argv.index("--") + 1:][:2]
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    breed, out = argv[:2]
+    photo = argv[argv.index("--photo") + 1] if "--photo" in argv else None
     cage, rig = bpy.data.objects[f"{breed}_cage"], bpy.data.objects[f"{breed}_rig"]
     me = cage.data
     co = np.array([v.co[:] for v in me.vertices])
     normals = np.array([v.normal[:] for v in me.vertices])
     guess = np.array(rig.data.bones["eye.L"].head_local)
-    centre, outward, length, rim_level = find_slit(co, normals, [tuple(e.vertices) for e in me.edges], guess)
-    radius = float(np.clip(RADIUS_SHARE * length, *RADIUS_MM))
+    if photo:   # owner's 2026-12-17 cage: a shallow hollow, no slit; the bone guess missed it, the photo mark lands ~2 cm behind it
+        skin, _ = eye_from_photo(co, normals, photo)
+        centre, outward, _, rim_level = find_slit(co, normals, [tuple(e.vertices) for e in me.edges], skin, PHOTO_SEARCH_MM)
+        length, radius = 0.0, NO_SOCKET_RADIUS_MM
+    else:
+        centre, outward, length, rim_level = find_slit(co, normals, [tuple(e.vertices) for e in me.edges], guess)
+        radius = float(np.clip(RADIUS_SHARE * length, *RADIUS_MM))
     # front at the rim + PROUD_MM: a ball behind the slit's floor (first try) was hidden once Subsurf closed the slit
-    ball_c = centre + outward * (rim_level + PROUD_MM - radius)
+    ball_c = centre + outward * (rim_level + (NO_SOCKET_PROUD_MM if photo else PROUD_MM) - radius)
     report = {"breed": breed, "slitCentre": [round(x, 1) for x in centre], "slitLengthMm": round(length, 1),
               "radiusMm": round(radius, 1), "rimMm": round(rim_level, 1), "outward": [round(x, 3) for x in outward]}
     bpy.context.view_layer.objects.active = rig
