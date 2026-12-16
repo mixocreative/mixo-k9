@@ -1,20 +1,28 @@
-"""Skin a hand-retopo cage (handwork_export.py output) to the shared K9 skeleton by copying weights from the old body.
+"""Skin a hand-retopo cage (handwork_export.py output) to the shared K9 skeleton, fitted to the cage first.
 
-Every dog has the same bones (owner's rule), so the old `<Breed>_body` already carries correct body weights in the
-right place; the owner's cage only needs them moved across by surface proximity. This is the body pass only:
-the mouth, eye and lid weights come after the owner's mouth cut (rig_face_head), and are not made here.
+Every dog has the same bones (owner's rule). The old `<Breed>_rig` is moved onto the owner's dog (fit_rig_to_cage: the
+old weights and joints were the old body's and missed the owner's rebuilt legs and head, 2026-12-16), then the cage is
+skinned with Blender's bone-heat weights on the fitted bones. The jaw, tongue and eye bones are left out of the heat and
+their share goes to `head`: mouth_from_cut gives the jaw its share from the owner's cut, rig_face_head the eyes and lids.
 
   blender -b --factory-startup <out>/<id>_cage.blend --python blender/rig_handwork.py -- <src.blend> "<Breed>" <out.blend>
 <src.blend> holds `<Breed>_body` and `<Breed>_rig` (e.g. .tmp/dogbuild/all_dogs_mouth_cut.blend). Prints one JSON line.
-Trap: the source body's own ears/jaw/tongue groups land on the cage head too; they go to `head` here, because the
-mouth is closed and the ears are part of the head until the owner cuts them (same rule as package_r_dog).
+Trap: bone heat can leave a vertex with no weight (a cage that touches itself); such a vertex takes its nearest weighted
+neighbour's row, and the run fails if any is still empty.
 """
 import json
 import sys
 
+import importlib.util
+import os
+
 import bpy
 
-FUSED_TO_HEAD = ("jaw", "tongue", "ear", "eye")  # bone prefixes that may not move alone on a closed, uncut, eyeless head (eye* = eye.L, eyelid.*)
+_spec = importlib.util.spec_from_file_location("fit_rig_to_cage", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fit_rig_to_cage.py"))
+FIT = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(FIT)
+
+FUSED_TO_HEAD = ("jaw", "tongue", "eye")  # not in the heat: the mouth is still closed and the head has no eyes (eye* = eye.L, eyelid.*)
 
 
 def append(src, name):
@@ -26,41 +34,55 @@ def append(src, name):
     return obj
 
 
-def transfer_weights(cage, body, k=4):
-    """Copy every vertex group of `body` onto `cage`: inverse-distance blend of the k nearest body base vertices (world).
-    Not the Data Transfer modifier: on the Multires + Armature body it put 1201 of 2486 Golden Retriever cage vertices
-    on `head` and none on any .L bone or the tail (seen 2026-12-16)."""
-    from mathutils.kdtree import KDTree
-    bw = body.matrix_world
-    tree = KDTree(len(body.data.vertices))
-    for v in body.data.vertices:
-        tree.insert(bw @ v.co, v.index)
-    tree.balance()
-    src = {g.index: g.name for g in body.vertex_groups}
-    dst = {name: cage.vertex_groups.new(name=name) for name in src.values()}
-    cw = cage.matrix_world
-    for v in cage.data.vertices:
-        acc = {}
-        hits = tree.find_n(cw @ v.co, k)
-        total = sum(1 / max(d, 1e-3) for _, _, d in hits)
-        for _, i, d in hits:
-            for e in body.data.vertices[i].groups:
-                acc[src[e.group]] = acc.get(src[e.group], 0) + e.weight / max(d, 1e-3) / total
-        for name, w in acc.items():
-            if w > 1e-4:
-                dst[name].add([v.index], w, "REPLACE")
+def fit_bones(rig, cage, body):
+    """Move the rig's joints onto the cage (fit_rig_to_cage), in edit mode, in rig space."""
+    import numpy as np
+    to_rig = rig.matrix_world.inverted()
+    cage_co = np.array([to_rig @ cage.matrix_world @ v.co for v in cage.data.vertices])
+    old_co = np.array([to_rig @ body.matrix_world @ v.co for v in body.data.vertices])
+    head_ids = {body.vertex_groups[n].index for n in ("head", "snout") if n in body.vertex_groups}
+    old_head = [old_co[v.index] for v in body.data.vertices if sum(e.weight for e in v.groups if e.group in head_ids) > 0.5]
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    FIT.fit(rig.data.edit_bones, cage_co, old_co, np.array(old_head))
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def fuse_to_head(cage, bones):
-    head = cage.vertex_groups.get("head")
-    assert head is not None, "source has no `head` group"
-    for name in [g.name for g in cage.vertex_groups if g.name.startswith(FUSED_TO_HEAD) and g.name in bones]:
-            g = cage.vertex_groups[name]
-            for v in cage.data.vertices:
-                for e in v.groups:
-                    if e.group == g.index and e.weight > 0:
-                        head.add([v.index], e.weight, "ADD")
-            cage.vertex_groups.remove(g)
+def heat_weights(cage, rig):
+    """Blender's bone-heat skin (Ctrl+P > With Automatic Weights) with the FUSED_TO_HEAD bones not deforming during it."""
+    off = [b for b in rig.data.bones if b.name.startswith(FUSED_TO_HEAD) or b.name == "root"]
+    for b in off:
+        b.use_deform = False
+    bpy.ops.object.select_all(action="DESELECT")
+    cage.select_set(True)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    for b in off:
+        b.use_deform = True
+
+
+def fill_empty(cage):
+    """A vertex the heat left empty takes its nearest weighted neighbour's weights (edge walk, breadth first)."""
+    me = cage.data
+    rows = {v.index: [(e.group, e.weight) for e in v.groups if e.weight > 1e-4] for v in me.vertices}
+    nbr = {i: [] for i in rows}
+    for e in me.edges:
+        a, b = e.vertices
+        nbr[a].append(b)
+        nbr[b].append(a)
+    empty = [i for i, r in rows.items() if not r]
+    while empty:
+        filled = [(i, next(rows[j] for j in nbr[i] if rows[j])) for i in empty if any(rows[j] for j in nbr[i])]
+        if not filled:
+            break
+        for i, r in filled:
+            rows[i] = r
+            for g, w in r:
+                cage.vertex_groups[g].add([i], w, "REPLACE")
+        empty = [i for i in empty if not rows[i]]
 
 
 def tag_pieces(cage):
@@ -91,22 +113,11 @@ def main():
         if o.parent is None:
             o.location.x += shift
     bpy.context.view_layer.update()
-    bones = {b.name for b in rig.data.bones}
+    fit_bones(rig, cage, body)
     cage.vertex_groups.clear()
-    transfer_weights(cage, body)
-    fuse_to_head(cage, bones)
-    # By name, never a list of group refs: removing one re-indexes the rest and a stale ref removes the wrong group
-    # (that lost every .L bone and the tail on the first Golden Retriever run).
-    for name in [g.name for g in cage.vertex_groups if g.name not in bones]:  # regions, lids: later passes
-        cage.vertex_groups.remove(cage.vertex_groups[name])
-    bpy.ops.object.select_all(action="DESELECT")
-    cage.select_set(True)
-    bpy.context.view_layer.objects.active = cage
-    bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    heat_weights(cage, rig)
+    fill_empty(cage)
     tag_pieces(cage)
-    arm = cage.modifiers.new("Armature", "ARMATURE")
-    arm.object = rig
-    cage.parent = rig
     bpy.data.objects.remove(body, do_unlink=True)
     bpy.data.orphans_purge(do_recursive=True)
     unweighted = sum(1 for v in cage.data.vertices if not any(e.weight > 1e-4 for e in v.groups))
