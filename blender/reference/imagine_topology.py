@@ -35,15 +35,53 @@ HEAD_DENSITY = {}                       # breed id -> head `across` for breeds w
 VIEW_AXIS = {"side": {"leg": (0.0, 1.0), "ear": (0.0, 1.0), "body": (1.0, 0.0)},
              "front": {"leg": (0.0, 1.0), "ear": (0.0, 1.0), "body": (0.0, 1.0), "neck": (0.0, 1.0), "head": (0.0, 1.0)}}
 CENTRAL = ("head", "neck", "body", "nose", "mouth")   # on the midline in a front view: made mirror-symmetric
-# the side view's skeleton, as landmark names (withers and tail_root marks sit on the skin; the spine runs inside, via spine_mid/pelvis): drawn as bones, and every sliced part gets extra rings at each joint inside it
-# (owner: "map bones to side view ... more loops to make animation not look weird")
-BONES = [("nose", "head_joint"), ("head_joint", "neck_base"), ("neck_base", "spine_mid"), ("spine_mid", "pelvis"), ("pelvis", "tail_root"),
-          ("neck_base", "shoulder.L"), ("shoulder.L", "elbow.L"), ("elbow.L", "wrist.L"),
-         ("wrist.L", "paw.front.L"), ("head_joint", "jaw_hinge"), ("jaw_hinge", "jaw_tip"), ("pelvis", "hip.L"), ("hip.L", "knee.L"), ("knee.L", "hock.L"), ("hock.L", "paw.hind.L")]
+# The side view's skeleton: every bone of the rig (RIG_BONES, as rig_handwork builds it; "root" is the ground origin, the
+# .R side mirrors .L). Each chain is (bone names, landmark path): one mark per joint, or a two-mark path split evenly into
+# the chain's bones. "outline:<part>" chains follow that part's drawn outline from the end nearest the first mark, so a curly
+# tail curls. Every joint gets JOINT_RINGS rings in the part it sits in (owner: "more loops so animation does not look weird").
+# Guard: check_rig_coverage() fails when a rig bone has no chain, so the picture cannot silently leave a bone out again.
+RIG_BONES = ("root pelvis spine.01 spine.02 spine.03 spine.04 neck.01 neck.02 head snout jaw tongue.01 tongue.02 tongue.03 "
+             "tongue.04 eye.L eye.R eyelid.upper.L eyelid.upper.R eyelid.lower.L eyelid.lower.R ear.01.L ear.02.L ear.03.L "
+             "ear.01.R ear.02.R ear.03.R scapula.L upper_arm.L forearm.L front_pastern.L front_paw.L scapula.R upper_arm.R "
+             "forearm.R front_pastern.R front_paw.R tail.01 tail.02 tail.03 tail.04 tail.05 thigh.L shin.L hind_pastern.L "
+             "hind_paw.L thigh.R shin.R hind_pastern.R hind_paw.R").split()
+CHAINS = [
+    (["pelvis"], ["pelvis", "tail_root"]),
+    (["spine.01", "spine.02", "spine.03", "spine.04"], ["pelvis", "spine_mid", "neck_base"]),
+    (["neck.01", "neck.02"], ["neck_base", "head_joint"]),
+    (["head", "snout"], ["head_joint", "stop", "nose"]),
+    (["jaw"], ["jaw_hinge", "jaw_tip"]),
+    (["tongue.01", "tongue.02", "tongue.03", "tongue.04"], ["tongue_root", "tongue_tip"]),
+    (["ear.01.L", "ear.02.L", "ear.03.L"], ["ear_root_front.L", "outline:ear"]),
+    (["tail.01", "tail.02", "tail.03", "tail.04", "tail.05"], ["tail_root", "outline:tail"]),
+    (["scapula.L", "upper_arm.L", "forearm.L", "front_pastern.L", "front_paw.L"],
+     ["neck_base", "shoulder.L", "elbow.L", "wrist.L", "paw.front.L", "toe.front.L"]),
+    (["thigh.L", "shin.L", "hind_pastern.L", "hind_paw.L"], ["hip.L", "knee.L", "hock.L", "paw.hind.L", "toe.hind.L"]),
+]
+EYE_BONES = ["eye.L", "eyelid.upper.L", "eyelid.lower.L"]       # pivot on the eye mark: drawn as a ring with its lid arcs
+INSIDE_MOUTH = ("tongue.01",)                                     # chains drawn pink: inside the closed mouth
 JOINT_RINGS = (-0.35, 0.0, 0.35)
-TONGUE_BONES = 3                        # tongue.01..tongue.03, inside the closed mouth: drawn pink
-TAIL_BONES = 5                          # tail.01..tail.05 in the rig (src/engine/pose/layTailOnFloor.ts names the root)
-JOINTS = ("jaw_hinge", "head_joint", "neck_base", "spine_mid", "pelvis", "tail_root", "shoulder.L", "elbow.L", "wrist.L", "hip.L", "knee.L", "hock.L")        # rings at a joint, in the part's typical widths: one on it, one each side so it bends round
+
+
+def check_rig_coverage():
+    drawn = {n for names, _ in CHAINS for n in names} | set(EYE_BONES) | {"root"}
+    missing = [b for b in RIG_BONES if b not in drawn and b.replace(".R", ".L") not in drawn]
+    assert not missing, f"rig bones with no chain in the picture: {missing}"
+
+
+def chain_points(names, path, marks, outlines):
+    """Joint points of one chain (len(names) + 1 of them), or None when its marks are missing."""
+    if path[-1].startswith("outline:"):
+        part = path[-1].split(":")[1]
+        if part not in outlines or path[0] not in marks:
+            return None
+        return outline_chain(outlines[part], np.asarray(marks[path[0]], float), len(names))
+    if not all(n in marks for n in path):
+        return None
+    pts = np.asarray([marks[n] for n in path], float)
+    return pts if len(pts) == len(names) + 1 else at_share(pts, np.linspace(0, 1, len(names) + 1))
+
+
 PAW_SHARE = 0.2                         # the bottom share of a leg's height that is paw
 PAW_ROWS = 4
 PAD = (210, 70, 110)
@@ -81,14 +119,14 @@ def sides(outline):
     return p[[(i0 + k) % m for k in range((i1 - i0) % m + 1)]], p[[(i0 - k) % m for k in range((i0 - i1) % m + 1)]]
 
 
-def tail_chain(outline, root):
-    """TAIL_BONES + 1 joint points along the tail outline's centre line, from the end nearest `root`: the chain bends
-    with the drawn tail, so a curly tail curls (owner: "it cannot be one bone, some breeds have curly tails")."""
+def outline_chain(outline, root, bones):
+    """bones + 1 joint points along a part outline's centre line, from the end nearest `root`: the chain bends with the
+    drawn tail or ear, so a curly tail curls (owner: "it cannot be one bone, some breeds have curly tails")."""
     side_a, side_b = sides(outline)
     mids = 0.5 * (at_share(side_a, np.linspace(0, 1, 201)) + at_share(side_b, np.linspace(0, 1, 201)))
     if np.linalg.norm(mids[-1] - root) < np.linalg.norm(mids[0] - root):
         mids = mids[::-1]
-    return at_share(mids, np.linspace(0, 1, TAIL_BONES + 1))
+    return at_share(mids, np.linspace(0, 1, bones + 1))
 
 
 def tube(outline, across, joints=()):
@@ -247,7 +285,17 @@ def imagine(breed_id, view, strokes, marks):
     # far to near: by part, and legs by how low their paw sits (lower in the picture = nearer the camera)
     depth = lambda st: (order.index(st["part"]) if st["part"] in order else 0, max(p[1] for p in st["points"]))
     counts = {}
-    tails = []
+    chains = []
+    if view == "side":
+        check_rig_coverage()
+        outlines = {st["part"]: st["points"] for st in strokes if st["part"] in ("tail", "ear")}
+        marks = dict(marks)
+        for names, path in sorted(CHAINS, key=lambda c: not c[1][-1].startswith("outline:")):   # outline chains first:
+            pts = chain_points(names, path, marks, outlines)                                    # the spine then meets the
+            if pts is not None:                                                                 # tail where it starts
+                chains.append((names, pts))
+                marks[path[0]] = list(pts[0])
+    rig_joints = [q for names, pts in chains if names[0] not in INSIDE_MOUTH for q in pts]
     for st in sorted(strokes, key=depth):
         part, pts = st["part"], st["points"]
         if len(pts) < 4:
@@ -267,18 +315,13 @@ def imagine(breed_id, view, strokes, marks):
         elif part in axis_of:
             inside = Image.new("L", photo.size, 0)
             ImageDraw.Draw(inside).polygon([tuple(q) for q in pts], fill=255)
-            joints = [xy for name, xy in marks.items() if name in JOINTS and inside.getpixel((int(xy[0]), int(xy[1])))]
+            joints = [q for q in rig_joints if inside.getpixel((int(q[0]), int(q[1])))]
             a, b = sliced(pts, kind, axis_of[part], joints)
             a = a + [list(resample(pts, 120, closed=True))]           # the outline itself closes the grid
         else:
             inside = Image.new("L", photo.size, 0)
             ImageDraw.Draw(inside).polygon([tuple(q) for q in pts], fill=255)
-            joints = [xy for name, xy in marks.items() if name in JOINTS and inside.getpixel((int(xy[0]), int(xy[1])))]
-            if part == "tail" and "tail_root" in marks:
-                chain = tail_chain(pts, np.asarray(marks["tail_root"], float))
-                tails.append(chain)
-                marks = dict(marks, tail_root=list(chain[0]))   # the spine meets the tail where its drawn outline starts
-                joints = list(chain[1:-1])
+            joints = [q for q in rig_joints if inside.getpixel((int(q[0]), int(q[1])))]
             a, b = tube(pts, kind, joints)
         col = COLOURS.get(part, (255, 255, 255))
         for seg in list(a) + list(b):
@@ -304,23 +347,16 @@ def imagine(breed_id, view, strokes, marks):
         counts[part] = counts.get(part, 0) + max(len(a) - 1, 0) * max(len(b) - 1, 0)
     if view == "side":                                # the bones over everything, joints as rings
         d = ImageDraw.Draw(wire)
-        for u, v in BONES:
-            if u in marks and v in marks:
-                d.line([tuple(marks[u]), tuple(marks[v])], fill=(255, 255, 255, 255), width=4)
-        for chain in tails:
-            d.line([tuple(q) for q in chain], fill=(255, 255, 255, 255), width=4)
-            for x, y in chain[1:]:
-                d.ellipse([x - 6, y - 6, x + 6, y + 6], outline=(255, 255, 255, 255), width=3)
-        if "tongue_root" in marks and "tongue_tip" in marks:
-            r, t = np.asarray(marks["tongue_root"], float), np.asarray(marks["tongue_tip"], float)
-            chain = [tuple(r + (t - r) * k / TONGUE_BONES) for k in range(TONGUE_BONES + 1)]
-            d.line(chain, fill=(255, 120, 170, 255), width=3)
-            for x, y in chain:
-                d.ellipse([x - 4, y - 4, x + 4, y + 4], outline=(255, 120, 170, 255), width=2)
-        for name in JOINTS:
-            if name in marks:
-                x, y = marks[name]
-                d.ellipse([x - 7, y - 7, x + 7, y + 7], outline=(255, 255, 255, 255), width=3)
+        for names, pts in chains:
+            col = (255, 120, 170, 255) if names[0] in INSIDE_MOUTH else (255, 255, 255, 255)
+            d.line([tuple(q) for q in pts], fill=col, width=3 if names[0] in INSIDE_MOUTH else 4)
+            for x, y in pts:
+                d.ellipse([x - 6, y - 6, x + 6, y + 6], outline=col, width=3)
+        if "eye.L" in marks:                          # eye and lid pivots
+            x, y = marks["eye.L"]
+            d.ellipse([x - 9, y - 9, x + 9, y + 9], outline=(255, 255, 255, 255), width=3)
+            d.arc([x - 16, y - 16, x + 16, y + 16], 200, 340, fill=(255, 255, 255, 255), width=3)
+            d.arc([x - 16, y - 16, x + 16, y + 16], 20, 160, fill=(255, 255, 255, 255), width=3)
     if mid is not None:                               # the other half is the mirror: not drawn
         alpha = np.array(wire)[:, :, 3]
         alpha[:, : int(mid) - 1] = 0
