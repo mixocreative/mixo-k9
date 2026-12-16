@@ -30,6 +30,10 @@ def export_cage(cage):
     dg = bpy.context.evaluated_depsgraph_get()
     mesh = bpy.data.meshes.new_from_object(cage.evaluated_get(dg))
     cage.modifiers.clear()
+    # Generator face tags (k9_r1_piece ...) describe the cage the owner started from, not the one they rebuilt: left on,
+    # mouth_from_cut reads leg faces as non-skin and finds 13 holes instead of the one mouth cut (Dachshund, 2026-12-16).
+    for name in [a.name for a in mesh.attributes if a.name.startswith("k9_")]:
+        mesh.attributes.remove(mesh.attributes[name])
     old = cage.data
     cage.data = mesh
     bpy.data.meshes.remove(old)

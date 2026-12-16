@@ -63,6 +63,16 @@ def fuse_to_head(cage, bones):
             cage.vertex_groups.remove(g)
 
 
+def tag_pieces(cage):
+    """Write `k9_r1_piece` (0 body, 1 head) per face: mouth_from_cut lets the jaw reach only piece-1 faces and calls
+    pieces 0 and 1 the skin. A face is head when `head` + `snout` carry over half its vertices' weight."""
+    head_ids = {cage.vertex_groups[n].index for n in ("head", "snout") if n in cage.vertex_groups}
+    share = [sum(e.weight for e in v.groups if e.group in head_ids) for v in cage.data.vertices]
+    attr = cage.data.attributes.get("k9_r1_piece") or cage.data.attributes.new("k9_r1_piece", "INT", "FACE")
+    for p in cage.data.polygons:
+        attr.data[p.index].value = int(sum(share[i] for i in p.vertices) / len(p.vertices) > 0.5)
+
+
 def main():
     src, breed, out = sys.argv[sys.argv.index("--") + 1:][:3]
     cage = next(o for o in bpy.data.objects if o.type == "MESH" and o.name.endswith("_cage"))
@@ -93,6 +103,7 @@ def main():
     cage.select_set(True)
     bpy.context.view_layer.objects.active = cage
     bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    tag_pieces(cage)
     arm = cage.modifiers.new("Armature", "ARMATURE")
     arm.object = rig
     cage.parent = rig

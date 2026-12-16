@@ -62,9 +62,18 @@ def linear(hexcolour):
 
 def read_mesh(me):
     co = fr.coords(me)
-    quads = np.array([list(p.vertices) for p in me.polygons])
-    piece = np.array([d.value for d in me.attributes["k9_r1_piece"].data])
+    # One row per face, ragged allowed: an owner's hand cage (D-HANDWORK-1) may keep a tri or 5-gon away from the
+    # mouth (Dachshund paw soles); the hole walk reads each row's own length. The allQuads gate still reports them.
+    quads = np.empty(len(me.polygons), dtype=object)
+    quads[:] = [list(p.vertices) for p in me.polygons]
+    piece = piece_of(me)
     return co, quads, piece
+
+
+def piece_of(me):
+    """k9_r1_piece per face; a hand cage has no r1 pieces, so all of it is skin piece 0."""
+    attr = me.attributes.get("k9_r1_piece")
+    return np.array([d.value for d in attr.data]) if attr else np.zeros(len(me.polygons), dtype=int)
 
 
 def skin_tree(obj):
@@ -72,7 +81,7 @@ def skin_tree(obj):
     me = fr.evaluated(obj)
     me.calc_loop_triangles()
     pts = fr.coords(me)
-    piece = np.array([d.value for d in me.attributes["k9_r1_piece"].data])
+    piece = piece_of(me)
     tris = [tuple(t.vertices) for t in me.loop_triangles if piece[t.polygon_index] in SKIN]
     return BVHTree.FromPolygons([tuple(p) for p in pts], tris), pts, tris
 
@@ -301,7 +310,7 @@ def paint(obj, tongue):
     rgb = np.tile(linear(COAT), (len(me.vertices), 1))
     for names, hexcolour in ((("eyeball.L", "eyeball.R"), LIP_DARK), (("mouth.lip.upper", "mouth.lip.lower"), LIP_DARK),
                              (("mouth.cavity.palate", "mouth.cavity.floor"), GUM)):
-        ids = [obj.vertex_groups[n].index for n in names]
+        ids = [obj.vertex_groups[n].index for n in names if n in obj.vertex_groups]  # a hand cage has no eyes yet
         for v in me.vertices:
             weight = max((g.weight for g in v.groups if g.group in ids), default=0.0)
             rgb[v.index] += (linear(hexcolour) - rgb[v.index]) * weight
