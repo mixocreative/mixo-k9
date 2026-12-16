@@ -24,7 +24,8 @@
 <body>
 <div id="side">
   <h3>View</h3>
-  <div class="row"><button data-view="side">Side</button><button data-view="front">Front</button></div>
+  <div class="row"><button data-view="side">Side</button><button data-view="front">Front</button><button data-view="head-front">Head</button></div>
+  <label><input id="mesh" type="checkbox" checked> Show my mesh</label>
   <h3>Part</h3>
   <div id="parts"></div>
   <h3>Edit</h3>
@@ -41,7 +42,7 @@
 const PARTS = [["eye","#28c8ff"],["nose","#ff3cc8"],["mouth","#ff2828"],["ear","#ffc800"],["head","#78ff78"],
                ["neck","#00c8a0"],["body","#3c78ff"],["leg","#ff8c00"],["tail","#c864ff"]];
 const id = new URLSearchParams(location.search).get("id") || "dachshund";
-let doc = {}, view = "side", part = "eye", img = new Image(), cam = {s:1, x:0, y:0}, drawing = null, pan = null, dirty = false;
+let doc = {}, view = "side", part = "eye", img = new Image(), wire = new Image(), cam = {s:1, x:0, y:0}, drawing = null, pan = null, dirty = false;
 const cv = document.getElementById("cv"), ctx = cv.getContext("2d"), stage = document.getElementById("stage");
 const status = t => document.getElementById("status").textContent = t;
 const strokes = () => (doc[view] = doc[view] || []);
@@ -72,7 +73,9 @@ function draw() {
   ctx.setTransform(cam.s, 0, 0, cam.s, cam.x, cam.y);
   ctx.globalAlpha = document.getElementById("fade").value / 100;
   if (img.complete) ctx.drawImage(img, 0, 0);
-  ctx.globalAlpha = 1; ctx.lineCap = ctx.lineJoin = "round";
+  ctx.globalAlpha = 1;
+  // the cage's own wireframe (topology_on_photo.py), when one exists for this view
+  if (document.getElementById("mesh").checked && wire.complete && wire.naturalWidth) ctx.drawImage(wire, 0, 0); ctx.lineCap = ctx.lineJoin = "round";
   for (const s of strokes().concat(drawing ? [drawing] : [])) {
     ctx.strokeStyle = colour(s.part); ctx.lineWidth = s.width / cam.s * 1.0 * cam.s / cam.s;
     ctx.lineWidth = s.width;
@@ -120,7 +123,11 @@ async function save() {
   const r = await fetch(`/api/drawing?id=${id}`, {method: "POST", body: JSON.stringify(doc)});
   if (r.ok) { dirty = false; status(`Saved ${new Date().toLocaleTimeString()}`); } else status("Save failed: nothing written");
 }
-function show(v) { view = v; mark(); img = new Image(); img.onload = fit; img.src = `/images/${id}/${v}.png`; }
+function show(v) {
+  view = v; mark(); img = new Image(); img.onload = fit; img.src = `/images/${id}/${v}.png`;
+  wire = new Image(); wire.onload = draw; wire.src = `/images/${id}/topology/${v}_wire.png`;
+}
+document.getElementById("mesh").onchange = draw;
 document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => show(b.dataset.view));
 window.addEventListener("resize", draw);
 window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });

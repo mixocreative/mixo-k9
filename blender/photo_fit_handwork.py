@@ -73,9 +73,10 @@ def mirror_map(pts):
     return np.array([key.get(tuple(np.round(p * (-1, 1, 1), 2)), i) for i, p in enumerate(pts)])
 
 
-def frozen_cameras(rr, pf, name, views):
+def frozen_cameras(rr, pf, name, views, errors=None):
     """{view: camera} solved on the RAW dog's landmarks (prep-mm.blend) for each view in `views` (load_views shape: marks in
-    that view's pixels); a view whose solve fails is dropped from `views`. Shared with drawing_compare.py."""
+    that view's pixels); a view whose solve fails is dropped from `views`. `errors` (a dict, optional) is filled with each
+    view's mean landmark miss in mm on the raw dog. Shared with drawing_compare.py, head_warp_handwork.py, topology_on_photo.py."""
     with bpy.data.libraries.load(rr.PREP) as (_s, dst):
         dst.objects = [f"{name}_target", f"{name}_rig"]
     raw, raw_rig = dst.objects
@@ -91,6 +92,10 @@ def frozen_cameras(rr, pf, name, views):
             cam = pf.solve_camera(view, v["marks"], raw_marks)
             if np.isfinite(cam[0]).all() and cam[1] > 0:
                 cams[view] = cam
+                if errors is not None:
+                    names = [n for n in v["marks"] if n in raw_marks]
+                    miss = pf.project(cam, np.array([raw_marks[n] for n in names])) - np.array([v["marks"][n] for n in names])
+                    errors[view] = float(np.linalg.norm(miss, axis=1).mean() / cam[1])
                 continue
         except np.linalg.LinAlgError:
             pass
