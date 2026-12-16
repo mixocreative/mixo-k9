@@ -32,11 +32,11 @@ POSES = {
             "fk": {"thigh.L": (85, 0, 0), "thigh.R": (85, 0, 0), "shin.L": (-120, 0, 0), "shin.R": (-120, 0, 0), "hind_pastern.L": (80, 0, 0), "hind_pastern.R": (80, 0, 0), "neck.01": (12, 0, 0)}},
     "lie_down": {"hips": (55, 0), "paws": {"front.L": (-95, 0), "front.R": (-95, 0)}, "fk": {"thigh.L": (85, 0, 0), "thigh.R": (85, 0, 0), "shin.L": (-120, 0, 0), "shin.R": (-120, 0, 0), "hind_pastern.L": (80, 0, 0), "hind_pastern.R": (80, 0, 0)}},
     "play_bow": {"hips": (0, 14, "hip"), "paws": {"front.L": (-80, 0), "front.R": (-80, 0)}, "fk": {"tail.01": (-25, 0, 0)}},
-    "beg": {"hips": (60, -62, "hip"), "paws": {"hind.L": (-60, 0), "hind.R": (-60, 0)},
-            "fk": {"upper_arm.L": (-40, 0, 0), "upper_arm.R": (-40, 0, 0), "forearm.L": (95, 0, 0), "forearm.R": (95, 0, 0), "neck.01": (25, 0, 0)}},
+    "beg": {"hips": (35, -60, "hip"),
+            "fk": {"thigh.L": (85, 0, 0), "thigh.R": (85, 0, 0), "shin.L": (-120, 0, 0), "shin.R": (-120, 0, 0), "hind_pastern.L": (80, 0, 0), "hind_pastern.R": (80, 0, 0), "upper_arm.L": (-40, 0, 0), "upper_arm.R": (-40, 0, 0), "forearm.L": (95, 0, 0), "forearm.R": (95, 0, 0), "neck.01": (30, 0, 0), "head": (15, 0, 0)}},
     "look_back": {"fk": {"spine.03": (0, 0, 12), "spine.04": (0, 0, 15), "neck.01": (0, 0, 30), "neck.02": (0, 0, 25)}},
     "scratch": {"hips": (0, -24, "shoulder"), "paws": {"front.L": (0, 0), "front.R": (0, 0)},
-                "fk": {"thigh.L": (110, 0, 20), "thigh.R": (85, 0, 0), "shin.L": (-70, 0, 0), "shin.R": (-120, 0, 0), "hind_pastern.L": (30, 0, 0), "hind_pastern.R": (80, 0, 0), "neck.01": (0, 0, 20), "head": (0, 20, 0)}},
+                "fk": {"thigh.L": (60, 0, 0), "thigh.R": (85, 0, 0), "shin.L": (-40, 0, 0), "shin.R": (-120, 0, 0), "hind_pastern.L": (20, 0, 0), "hind_pastern.R": (80, 0, 0), "neck.01": (0, 0, 20), "head": (0, 20, 0)}},
 }
 FACES = {
     "neutral": {},
