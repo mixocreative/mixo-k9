@@ -5,6 +5,7 @@ import {
   Color3, GizmoManager, MeshBuilder, StandardMaterial, type Quaternion, type Mesh, type Scene, type Skeleton, type TransformNode,
 } from '@babylonjs/core';
 
+const HELPER = /^(breast|haunch)\./;   // weight helpers, posed by their limb, never by hand
 const DOT_MM = 7;   // dot size; the dachshund is ~600 mm long, so this stays clickable without hiding the body
 
 export interface PoseEditor {
@@ -16,6 +17,10 @@ export interface PoseEditor {
   undo(): boolean;
   /** Forgets the undo history: a pose button rebuilds the skeleton, so old steps would land on the wrong pose. */
   clearHistory(): void;
+  /** Bones the owner can pick, in skeleton order (helper bones left out). */
+  readonly bones: string[];
+  /** Picks a bone by name, as clicking its dot does; '' picks nothing. */
+  select(bone: string): void;
 }
 
 /** Builds the editor over a loaded skeleton. Side effects: adds hidden dots and a gizmo to the scene. */
@@ -30,14 +35,23 @@ export function createPoseEditor(scene: Scene, skeleton: Skeleton, onSelect: (bo
   const mat = new StandardMaterial('bone-dot', scene);
   mat.emissiveColor = new Color3(1, 0.55, 0.1);
   mat.disableLighting = true;
-  const dots: Mesh[] = [];
+  const picked = new StandardMaterial('bone-dot-picked', scene);
+  picked.emissiveColor = new Color3(0.2, 0.9, 1);
+  picked.disableLighting = true;
+  const dots = new Map<string, Mesh>();
   const nodeOf = new Map<string, TransformNode>();
   for (const bone of skeleton.bones) {
     const node = bone.getTransformNode();
     if (!node) continue;
     nodeOf.set(bone.name, node);
+    // helpers follow their limb through the weights; a dot for them only hides the thigh and arm dots (owner, sit)
+    if (HELPER.test(bone.name)) continue;
     const dot = MeshBuilder.CreateSphere(`dot:${bone.name}`, { diameter: 1 }, scene);
     dot.parent = node;
+    // TRAP: at the joint, the thigh, pelvis, haunch and tail-root dots sat on one spot and the click took whichever
+    // was in front; halfway to the first child puts each dot on its own bone. A last bone keeps its joint dot.
+    const child = bone.getChildren().map((c) => c.getTransformNode()).find((n) => n);
+    if (child) dot.position.copyFrom(child.position.scale(0.5));
     // the node may carry the export's mm-to-m scale; undo it so every dot is DOT_MM across
     const s = node.absoluteScaling;
     dot.scaling.set(DOT_MM / Math.abs(s.x || 1), DOT_MM / Math.abs(s.y || 1), DOT_MM / Math.abs(s.z || 1));
@@ -45,7 +59,7 @@ export function createPoseEditor(scene: Scene, skeleton: Skeleton, onSelect: (bo
     dot.renderingGroupId = 1;   // drawn over the body so dots inside the mesh stay visible
     dot.metadata = { bone: bone.name };
     dot.isVisible = false;
-    dots.push(dot);
+    dots.set(bone.name, dot);
   }
   scene.setRenderingAutoClearDepthStencil(1, true);
 
@@ -56,19 +70,26 @@ export function createPoseEditor(scene: Scene, skeleton: Skeleton, onSelect: (bo
     if (node?.rotationQuaternion) history.push({ node, before: node.rotationQuaternion.clone() });
   };
   gizmos.gizmos.rotationGizmo?.onDragStartObservable.add(() => remember(selected ? nodeOf.get(selected) : undefined));
-  scene.onPointerDown = (_e, _hit) => {
-    if (!dots[0]?.isVisible) return;
+  const enabled = () => [...dots.values()][0]?.isVisible ?? false;
+  const select = (bone: string) => {
+    if (selected) dots.get(selected)!.material = mat;
+    selected = nodeOf.has(bone) ? bone : null;
+    if (selected) dots.get(selected)!.material = picked;
+    gizmos.attachToNode(selected ? nodeOf.get(selected)! : null);
+    onSelect(selected ?? '');
+  };
+  scene.onPointerDown = () => {
+    if (!enabled()) return;
     const hit = scene.pick(scene.pointerX, scene.pointerY, (m) => !!m.metadata?.bone);
-    if (!hit?.pickedMesh) return;
-    selected = hit.pickedMesh.metadata.bone as string;
-    gizmos.attachToNode(nodeOf.get(selected) ?? null);
-    onSelect(selected);
+    if (hit?.pickedMesh) select(hit.pickedMesh.metadata.bone as string);
   };
 
   return {
+    bones: [...dots.keys()],
+    select,
     setEnabled(on) {
       dots.forEach((d) => { d.isVisible = on; });
-      if (!on) { gizmos.attachToNode(null); selected = null; onSelect(''); }
+      if (!on) select('');
     },
     resetSelected() {
       const bone = skeleton.bones.find((b) => b.name === selected);

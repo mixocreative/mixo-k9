@@ -100,9 +100,14 @@ SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, un
   addButtons('pose', Object.keys(groups).filter((n) => n.startsWith('pose_')).map((n) => n.slice(5)));
   addButtons('face', Object.keys(groups).filter((n) => n.startsWith('face_')).map((n) => n.slice(5)));
   apply();
-  if (skeleton) editor = createPoseEditor(scene, skeleton, (bone) => {
-    document.getElementById('picked')!.textContent = bone || 'No bone picked';
-  });
+  const list = document.getElementById('bone-list') as HTMLSelectElement;
+  if (skeleton) editor = createPoseEditor(scene, skeleton, (bone) => { list.value = bone; });
+  editor?.bones.forEach((name) => list.add(new Option(name.replace(/_/g, ' '), name)));
+  list.onchange = () => {
+    const edit = document.getElementById('edit') as HTMLInputElement;
+    if (!edit.checked) { edit.checked = true; editor?.setEnabled(true); }
+    editor?.select(list.value);
+  };
 }).catch((e) => { status.textContent = `Load failed: ${e}`; });
 
 (document.getElementById('wire') as HTMLInputElement).onchange = (e) => {
