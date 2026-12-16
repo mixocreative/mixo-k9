@@ -27,6 +27,7 @@ _spec.loader.exec_module(RIG)
 
 MIDLINE = ("pelvis", "spine", "neck", "head", "snout", "jaw", "tongue", "tail")
 OUTERMOST = ("ear", "eye")          # these sit outside the head in a side view: depth from the outermost skin there
+CROSS_MARGIN_MM = 4.0               # a side bone may weigh this far past the midline (clear_cross_side)
 DEPTH_RADIUS_MM = 12.0              # cage vertices within this (in the side plane) of a joint give its depth
 
 
@@ -45,6 +46,23 @@ def depth_at(cage_co, y, z, side, outermost):
         return 0.0
     xs = near[:, 0] * side
     return side * (xs.max() if outermost else xs.mean())
+
+
+def clear_cross_side(cage, left, margin):
+    """Drop a .L bone's weight from vertices more than `margin` mm onto the right side (and .R from the left). Bone heat let
+    the left elbow pull 46 belly points on the right side (up to 4.3 mm) and the left ear the top of the head (owner's
+    Dachshund, 2026-12-17). Within the margin both sides keep their share, so the midline still blends. Returns how many
+    weights were dropped; a vertex left with none is filled by fill_empty afterwards."""
+    names = {g.index: g.name for g in cage.vertex_groups}
+    dropped = 0
+    for v in cage.data.vertices:
+        x = v.co.x * left
+        for g in [g.group for g in v.groups]:
+            n = names[g]
+            if (n.endswith(".L") and x < -margin) or (n.endswith(".R") and x > margin):
+                cage.vertex_groups[g].remove([v.index])
+                dropped += 1
+    return dropped
 
 
 def main():
@@ -95,13 +113,14 @@ def main():
     missing = [b.name for b in rig.data.bones if b.name not in placed]
     cage.vertex_groups.clear()
     RIG.heat_weights(cage, rig)
+    cross = clear_cross_side(cage, left, CROSS_MARGIN_MM)
     RIG.fill_empty(cage)
     RIG.tag_pieces(cage)
     unweighted = sum(1 for v in cage.data.vertices if not any(e.weight > 1e-4 for e in v.groups))
     assert unweighted == 0, f"{unweighted} cage vertices have no bone weight"
     bpy.ops.wm.save_as_mainfile(filepath=out, copy=True)
     print("BONES_FROM_PHOTO " + json.dumps({"breed": breed, "out": out, "placed": len(placed), "not_placed": missing,
-                                            "groups": len(cage.vertex_groups)}))
+                                            "groups": len(cage.vertex_groups), "cross_side_dropped": cross}))
 
 
 if __name__ == "__main__":
