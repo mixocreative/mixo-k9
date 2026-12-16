@@ -1,0 +1,117 @@
+"""Weight clean-up pass after the rig chain: makes every cage vertex fully owned and smooths the joints.
+Run: blender -b <in.blend> --python blender/paint_weights.py -- <Breed> <out.blend>
+Fixes found by measuring edge stretch in the test poses (owner, 2026-12-17: 'u fucking paint it'):
+  1. weights summing below 1: Blender leaves the missing share at rest, so the skin tears (sums of 0.1 were seen);
+  2. tail bones owning the body under the tail root (anus area went 100% tail.02);
+  3. haunch/breast helpers parented to pelvis/spine hold the rump still while the thigh swings; their weight is
+     handed to the limb and the body bone half each (the bones stay, the app ignores extra bones);
+  4. hard steps between bones: a few rounds of neighbour averaging over the body, legs and tail root.
+Head, ears, jaw, eyes and tongue weights are left alone; they were tuned separately."""
+import bpy, numpy as np, sys
+
+TAIL_TUBE_MM = 16.0        # a tail bone owns only points this close to the tail chain
+SMOOTH_ROUNDS = 6
+SMOOTH_SHARE = 0.5
+KEEP = ("head", "jaw", "ear.", "eye", "tongue", "lid")   # groups this pass never smooths
+
+
+def deform_groups(cage, rig):
+    return [g for g in cage.vertex_groups if g.name in rig.data.bones and rig.data.bones[g.name].use_deform]
+
+
+def weight_matrix(cage, groups):
+    idx = {g.index: k for k, g in enumerate(groups)}
+    W = np.zeros((len(cage.data.vertices), len(groups)))
+    for v in cage.data.vertices:
+        for g in v.groups:
+            if g.group in idx:
+                W[v.index, idx[g.group]] = g.weight
+    return W
+
+
+def write_matrix(cage, groups, W, rows):
+    for k, g in enumerate(groups):
+        for i in rows:
+            w = float(W[i, k])
+            if w > 1e-4:
+                g.add([int(i)], w, "REPLACE")
+            else:
+                g.remove([int(i)])
+
+
+def tail_tube(rig, co, to_cage):
+    names = [b.name for b in rig.data.bones if b.name.startswith("tail.")]
+    pts = [np.array((to_cage @ rig.data.bones[n].head_local)[:]) for n in names] + \
+          [np.array((to_cage @ rig.data.bones[names[-1]].tail_local)[:])]
+    r, seg = np.full(len(co), np.inf), np.zeros(len(co), int)
+    for k, (a, b) in enumerate(zip(pts, pts[1:])):
+        d = b - a
+        t = np.clip((co - a) @ d / (d @ d), 0, 1)
+        rk = np.linalg.norm(co - (a + t[:, None] * d), axis=1)
+        seg[rk < r], r = k, np.minimum(r, rk)
+    # TRAP: only the root (first two bones) is trimmed; past the last bone's tail the tip skin is far from the
+    # chain too, and trimming it there handed the tail tip to the pelvis (a flat fin in walk).
+    return names, (r > TAIL_TUBE_MM) & (seg < 2)
+
+
+def main():
+    breed, out = sys.argv[sys.argv.index("--") + 1:][:2]
+    rig, cage = bpy.data.objects[f"{breed}_rig"], bpy.data.objects[f"{breed}_cage"]
+    me = cage.data
+    to_cage = cage.matrix_world.inverted() @ rig.matrix_world
+    co = np.array([v.co[:] for v in me.vertices])
+    groups = deform_groups(cage, rig)
+    gi = {g.name: k for k, g in enumerate(groups)}
+    W = weight_matrix(cage, groups)
+    before_low = int((W.sum(1) < 0.99).sum())
+    # 3. helpers: half to the limb, half to the body bone
+    for side in ("L", "R"):
+        for helper, limb, body in ((f"haunch.{side}", f"thigh.{side}", "pelvis"), (f"breast.{side}", f"upper_arm.{side}", "spine.04")):
+            if helper in gi:
+                h = W[:, gi[helper]].copy()
+                W[:, gi[limb]] += h / 2
+                W[:, gi[body]] += h / 2
+                W[:, gi[helper]] = 0
+    # 2. tail bones keep only the tail tube; the rest goes to pelvis
+    tails, outside = tail_tube(rig, co, to_cage)
+    for n in tails:
+        W[outside, gi["pelvis"]] += W[outside, gi[n]]
+        W[outside, gi[n]] = 0
+    # 4. neighbour averaging on body groups only
+    keep_cols = [k for k, g in enumerate(groups) if g.name.startswith(KEEP)]
+    keep_rows = W[:, keep_cols].sum(1) > 0.02 if keep_cols else np.zeros(len(co), bool)
+    # TRAP: smoothing alone let forearm weight creep onto the belly behind the elbow (the 'breast moves with the
+    # leg' fault again); leg bones keep only the skin they already owned
+    LIMB = ("upper_arm", "forearm", "front_pastern", "front_paw", "thigh", "shin", "hind_pastern", "hind_paw")
+    limb_cols = [k for k, g in enumerate(groups) if g.name.startswith(LIMB)]
+    support = W[:, limb_cols] > 0
+    E = np.array([e.vertices[:] for e in me.edges])
+    deg = np.bincount(E.ravel(), minlength=len(co)).astype(float)
+    for _ in range(SMOOTH_ROUNDS):
+        S = np.zeros_like(W)
+        np.add.at(S, E[:, 0], W[E[:, 1]])
+        np.add.at(S, E[:, 1], W[E[:, 0]])
+        avg = S / np.maximum(deg, 1)[:, None]
+        Wn = (1 - SMOOTH_SHARE) * W + SMOOTH_SHARE * avg
+        W[~keep_rows] = Wn[~keep_rows]
+        W[:, limb_cols] *= support
+        # cross-side: a left bone never owns right-side points and back
+        for k, g in enumerate(groups):
+            if g.name.endswith(".L"):
+                W[co[:, 0] < -2, k] = 0
+            elif g.name.endswith(".R"):
+                W[co[:, 0] > 2, k] = 0
+    # 1. every vertex fully owned
+    W[W < 0.01] = 0
+    s = W.sum(1)
+    empty = s < 1e-6
+    W[empty, gi["spine.01"] if "spine.01" in gi else 0] = 1
+    W /= W.sum(1, keepdims=True)
+    write_matrix(cage, groups, W, range(len(co)))
+    bpy.ops.wm.save_as_mainfile(filepath=out)
+    print("PAINT_WEIGHTS", {"breed": breed, "out": out, "low_sum_before": before_low,
+                            "tail_points": int((~outside).sum()), "smoothed": int((~keep_rows).sum())})
+
+
+if __name__ == "__main__":
+    main()
