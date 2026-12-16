@@ -39,10 +39,11 @@ CENTRAL = ("head", "neck", "body", "nose", "mouth")   # on the midline in a fron
 # (owner: "map bones to side view ... more loops to make animation not look weird")
 BONES = [("nose", "head_joint"), ("head_joint", "neck_base"), ("neck_base", "spine_mid"), ("spine_mid", "pelvis"), ("pelvis", "tail_root"),
           ("neck_base", "shoulder.L"), ("shoulder.L", "elbow.L"), ("elbow.L", "wrist.L"),
-         ("wrist.L", "paw.front.L"), ("pelvis", "hip.L"), ("hip.L", "knee.L"), ("knee.L", "hock.L"), ("hock.L", "paw.hind.L")]
+         ("wrist.L", "paw.front.L"), ("head_joint", "jaw_hinge"), ("jaw_hinge", "jaw_tip"), ("pelvis", "hip.L"), ("hip.L", "knee.L"), ("knee.L", "hock.L"), ("hock.L", "paw.hind.L")]
 JOINT_RINGS = (-0.35, 0.0, 0.35)
+TONGUE_BONES = 3                        # tongue.01..tongue.03, inside the closed mouth: drawn pink
 TAIL_BONES = 5                          # tail.01..tail.05 in the rig (src/engine/pose/layTailOnFloor.ts names the root)
-JOINTS = ("head_joint", "neck_base", "spine_mid", "pelvis", "tail_root", "shoulder.L", "elbow.L", "wrist.L", "hip.L", "knee.L", "hock.L")        # rings at a joint, in the part's typical widths: one on it, one each side so it bends round
+JOINTS = ("jaw_hinge", "head_joint", "neck_base", "spine_mid", "pelvis", "tail_root", "shoulder.L", "elbow.L", "wrist.L", "hip.L", "knee.L", "hock.L")        # rings at a joint, in the part's typical widths: one on it, one each side so it bends round
 PAW_SHARE = 0.2                         # the bottom share of a leg's height that is paw
 PAW_ROWS = 4
 PAD = (210, 70, 110)
@@ -310,6 +311,12 @@ def imagine(breed_id, view, strokes, marks):
             d.line([tuple(q) for q in chain], fill=(255, 255, 255, 255), width=4)
             for x, y in chain[1:]:
                 d.ellipse([x - 6, y - 6, x + 6, y + 6], outline=(255, 255, 255, 255), width=3)
+        if "tongue_root" in marks and "tongue_tip" in marks:
+            r, t = np.asarray(marks["tongue_root"], float), np.asarray(marks["tongue_tip"], float)
+            chain = [tuple(r + (t - r) * k / TONGUE_BONES) for k in range(TONGUE_BONES + 1)]
+            d.line(chain, fill=(255, 120, 170, 255), width=3)
+            for x, y in chain:
+                d.ellipse([x - 4, y - 4, x + 4, y + 4], outline=(255, 120, 170, 255), width=2)
         for name in JOINTS:
             if name in marks:
                 x, y = marks[name]
