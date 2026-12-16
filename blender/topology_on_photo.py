@@ -4,7 +4,7 @@ Owner, 2026-12-16: "imagine the topology from side and front and all the images,
 then let me see, then you can rebuild from photo". The cage IS the topology: its edges are projected through each photo's
 camera (solved on the raw dog and frozen, photo_fit_handwork.frozen_cameras), hidden edges dropped by a depth buffer, and
 drawn on the untouched photo. The owner corrects on top in draw.html, which shows these as its "mesh" layer.
-  blender -b --factory-startup <file with *_cage> --python blender/topology_on_photo.py -- <id>
+  blender -b --factory-startup <file with *_cage> --python blender/topology_on_photo.py -- <id> [<outdir>]
 Writes reference/images/<id>/topology/<view>.png (photo + wireframe) and <view>_wire.png (wireframe alone, transparent).
 Traps:
   - Cameras are orthographic (photo_fit.project): depth is the point's distance along the camera's back axis, larger = nearer.
@@ -62,7 +62,8 @@ def depth_buffer(uv, depth, tris, shape):
 
 
 def main():
-    breed_id = sys.argv[sys.argv.index("--") + 1]
+    args = sys.argv[sys.argv.index("--") + 1:]
+    breed_id = args[0]
     pf = load("photo_fit", "photo_fit.py")
     rr = load("retopo_raw_dog", "retopo_raw_dog.py")
     pfh = load("photo_fit_handwork", "photo_fit_handwork.py")
@@ -77,7 +78,7 @@ def main():
     pts, polys = pfh.whole_mesh(cage)
     tris = np.array([(p[0], p[i], p[i + 1]) for p in polys for i in range(1, len(p) - 1)])
     edges = np.array(sorted({tuple(sorted((p[i], p[(i + 1) % len(p)]))) for p in polys for i in range(len(p))}))
-    outdir = os.path.join(IMAGES, breed_id, "topology")
+    outdir = args[1] if len(args) > 1 else os.path.join(IMAGES, breed_id, "topology")   # default: the folder draw.html shows
     os.makedirs(outdir, exist_ok=True)
     report = {}
     for view, cam in cams.items():

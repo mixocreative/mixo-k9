@@ -22,3 +22,4 @@ __pycache__/
 # structure_sheet.py output (regenerated from images/<id>/structure.json)
 blender/reference/images/*/structure/
 blender/reference/images/*/topology/
+blender/reference/images/*/imagined/
