@@ -54,6 +54,30 @@ def landmarks(mesh, frame, low):
     return marks.find(pts, mid_contour([(mesh, to_m)]), measure(pts)), pts
 
 
+def trace_tail(pts, root, tip, rump_y, n=9):
+    """The tail's centre line on the raw points (metres frame): n+1 joints from `root` to `tip` through the centres of
+    the surface slices across the root-tip line, using only points behind the buttock (rump_y), where nothing but tail
+    is. The warp alone carries the source dog's tail shape (the Labrador got the Beagle's up-curl): the tail is not a
+    landmark. None when the tip is not behind the buttock (a tail curled over the back): keep the warped one then."""
+    root, tip = np.asarray(root, float), np.asarray(tip, float)
+    if tip[1] <= rump_y:
+        return None
+    axis = tip - root
+    width = 0.12 * np.linalg.norm(axis)
+    near = pts[(pts[:, 1] > rump_y) & (np.abs(pts[:, 0]) < width)]
+    t = (near - root) @ axis / (axis @ axis)
+    line = [root]
+    for lo in np.linspace(0, 1, 13)[1:-1]:   # not the first slice: by the root it cuts the rump too
+        cut = near[(t >= lo) & (t < lo + 1 / 12)]
+        if len(cut) > 8:
+            line.append(cut.mean(0) * [0, 1, 1])
+    line.append(tip)
+    line = np.array(line)
+    seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    at = np.linspace(0, seg[-1], n + 1)
+    return np.array([[0.0, np.interp(a, seg, line[:, 1]), np.interp(a, seg, line[:, 2])] for a in at])
+
+
 def main():
     src_json, breed, out = sys.argv[sys.argv.index("--") + 1:][:3]
     spec = json.load(open(src_json, encoding="utf-8"))
@@ -81,13 +105,21 @@ def main():
                     else v for k, v in node.items()}
         return node
 
+    chains = walk(spec["chains"])
+    if "tail.tip" in t_marks:
+        root_m = (np.array(chains["tail"]["joints"][0]) - [0, 0, t_low]) * M
+        tail = trace_tail(t_pts, root_m, np.array(t_marks["tail.tip"]) * [0, 1, 1], t_marks["rump"][1])
+        if tail is not None:
+            chains["tail"]["joints"] = [[0.0, round(float(q[1] / M), 3), round(float(q[2] / M + t_low), 3)]
+                                        for q in tail]
+    print("MARKS", {k: [round(float(x), 3) for x in v] for k, v in t_marks.items() if k in ("tail.tip", "rump")})
     res = {"_about": f"Warped from {os.path.basename(src_json)} by joints_by_warp.py onto {os.path.basename(t_path)}"
                      " (landmark thin-plate warp). Not read by eye: check the renders.",
            "raw": t_path.replace("\\", "/"),
            "mm_per_unit": round(spec["mm_per_unit"] * WITHERS_MM[breed] / WITHERS_MM[src_breed]
                                 * (s_pts[:, 2].max() / t_pts[:, 2].max()), 1),
            "floor_z": round(float(t_low), 3),
-           "chains": walk(spec["chains"]), "head": walk(spec["head"])}
+           "chains": chains, "head": walk(spec["head"])}
     json.dump(res, open(out, "w", encoding="utf-8"), indent=1)
     print("JOINTS", breed, res["mm_per_unit"], "marks", len(s_marks), len(t_marks))
 

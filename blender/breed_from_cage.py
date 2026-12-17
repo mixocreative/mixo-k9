@@ -344,7 +344,8 @@ FIT_KEEP = ("head", "snout", "jaw", "tongue.", "ear.", "neck")   # never pulled:
 FIT_STRICT = ("jaw",)   # lips close on the teeth: only near raw surface facing the same way, else they pull in through
 
 
-GIRTH_SKIP = FIT_KEEP + ("eye", "eyelid", "MCH", "breast", "haunch", "tail_root", "root")
+GIRTH_SKIP = ("head", "snout", "jaw", "tongue.", "ear.", "eye", "eyelid", "MCH", "breast", "haunch", "tail_root", "root")
+# the neck is held out of the surface fit (folds behind the ears) but not out of the girth: a labrador neck is thick
 
 
 def match_girth(rig, cage, raw):
@@ -387,10 +388,9 @@ def match_girth(rig, cage, raw):
     back = cm.inverted().to_3x3()
     moves = np.zeros((len(cp), 3))
     for v in cage.data.vertices:
-        keep = sum(e.weight for e in v.groups if gnames[e.group].startswith(FIT_KEEP))
         w = [(e.weight, gnames[e.group]) for e in v.groups if gnames[e.group] in ratio and e.weight > 0]
         tot = sum(x for x, _ in w)
-        if tot <= 0 or keep >= 0.5:
+        if tot <= 0:
             continue
         move = np.zeros(3)
         for x, n in w:
@@ -399,7 +399,19 @@ def match_girth(rig, cage, raw):
             t = np.clip((cp[v.index] - A[k]) @ ab / (ab @ ab), 0, 1)
             c = A[k] + t * ab
             move += x / tot * (cp[v.index] - c) * (ratio[n] - 1)
-        moves[v.index] = move * (1 - 2 * keep) * min(1.0, tot)
+        moves[v.index] = move * min(1.0, tot)
+    keep = np.array([sum(e.weight for e in v.groups if gnames[e.group].startswith(GIRTH_SKIP[:5]))
+                     for v in cage.data.vertices])
+    free = np.clip(1 - 2 * keep, 0, 1)
+    nb = [[] for _ in cage.data.vertices]
+    for e in cage.data.edges:
+        a, b = e.vertices
+        nb[a].append(b)
+        nb[b].append(a)
+    for _ in range(6):   # fade into the held head over a few rings: a hard edge left a line round the neck
+        free = np.minimum(free, np.array([0.5 * free[i] + 0.5 * free[nb[i]].mean() if nb[i] else free[i]
+                                          for i in range(len(free))]))
+    moves *= free[:, None]
     for layer in vertex_layers(cage):
         for v in cage.data.vertices:
             layer[v.index].co += back @ Vector(moves[v.index])
