@@ -1,0 +1,23 @@
+{
+  "_about": "Beagle joint targets on blender/reference/raw/hy2mv-beagle-seed1234.glb, in the raw mesh's own units after glTF import (y = length, head at -y; z = up; x = width, dog's left at +x), read by eye from 0.1-unit grid renders (2026-12-17). Legs give .L only; .R mirrors x. Chains list every joint from the first head to the last tail. mm_per_unit sets real size (withers ~310 mm, a 38 cm beagle on the same scale as the dachshund).",
+  "raw": "S:/ai/k9/blender/reference/raw/hy2mv-beagle-seed1234.glb",
+  "mm_per_unit": 270,
+  "floor_z": -0.84,
+  "chains": {
+    "spine": {"bones": ["spine.01", "spine.02", "spine.03", "spine.04"], "from": [0, 0.70, 0.18], "to": [0, -0.38, 0.22]},
+    "pelvis": {"bones": ["pelvis"], "from": [0, 0.70, 0.18], "to": [0, 0.86, 0.26]},
+    "neck": {"bones": ["neck.01", "neck.02"], "from": [0, -0.38, 0.22], "to": [0, -0.60, 0.52]},
+    "front": {"bones": ["scapula", "upper_arm", "forearm", "front_pastern", "front_paw"],
+              "joints": [[0.12, -0.32, 0.22], [0.20, -0.47, -0.03], [0.17, -0.36, -0.26], [0.14, -0.42, -0.66],
+                         [0.13, -0.43, -0.78], [0.13, -0.52, -0.83]]},
+    "hind": {"bones": ["thigh", "shin", "hind_pastern", "hind_paw"],
+             "joints": [[0.20, 0.74, 0.04], [0.24, 0.62, -0.27], [0.27, 0.93, -0.50], [0.29, 0.88, -0.78],
+                        [0.29, 0.79, -0.83]]},
+    "tail": {"bones": ["tail.01", "tail.02", "tail.03", "tail.04", "tail.05", "tail.06", "tail.07", "tail.08", "tail.09"],
+             "joints": [[0, 0.86, 0.26], [0, 0.92, 0.33], [0, 0.96, 0.42], [0, 0.97, 0.51], [0, 0.96, 0.60],
+                        [0, 0.94, 0.68], [0, 0.91, 0.75], [0, 0.88, 0.81], [0, 0.86, 0.85], [0, 0.85, 0.87]]},
+    "ear": {"bones": ["ear.01", "ear.02", "ear.03"], "from": [0.17, -0.66, 0.57], "to": [0.22, -0.66, 0.18]}
+  },
+  "head": {"nose": [0, -0.99, 0.43], "eye.L": [0.08, -0.80, 0.53], "ear.01.L": [0.17, -0.66, 0.57],
+           "chin": [0, -0.88, 0.30]}
+}
