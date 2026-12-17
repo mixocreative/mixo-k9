@@ -102,6 +102,45 @@ function followHelpers(): void {
   });
 }
 
+// corrective shape key: [morph target, bone whose bend drives it, clip where it is full]; mirrors the owner's
+// Blender driver on POSES_cage (fix_tail_sit = tail.01 bend / its bend in sit, clamped 0..1)
+const FIXES: [string, string, string][] = [['fix_tail_sit', 'tail.01', 'pose_sit']];
+
+/** Sets each corrective morph from its bone's bend every frame, so a tail turned by hand fills the tail root too.
+ *  The bend axis and full amount are read from the bone's key in the named clip, so no axis convention is assumed.
+ *  Side effect: writes the morph targets' influence. */
+function driveFixes(): void {
+  const targets = meshes.flatMap((m) => {
+    const mgr = m.morphTargetManager;
+    return mgr ? Array.from({ length: mgr.numTargets }, (_, i) => mgr.getTarget(i)) : [];
+  });
+  const rest = new Quaternion();
+  const drives = FIXES.flatMap(([morph, boneName, clip]) => {
+    const target = targets.find((t) => t.name === morph);
+    const bone = skeleton?.bones.find((b) => b.name === boneName);
+    const node = bone?.getTransformNode();
+    const key = groups[clip]?.targetedAnimations.find((a) => a.target === node && a.animation.targetProperty === 'rotationQuaternion');
+    const full: Quaternion | undefined = key?.animation.getKeys()[0]?.value;
+    if (!target || !bone || !node || !full) return [];
+    bone.getRestMatrix().decompose(undefined, rest);
+    const restInv = Quaternion.Inverse(rest);
+    const d = restInv.multiply(full);
+    if (d.w < 0) d.scaleInPlace(-1);
+    const axis = new Vector3(d.x, d.y, d.z).normalize();
+    const angle = 2 * Math.acos(Math.min(1, d.w));
+    return [{ target, node, restInv, axis, angle }];
+  });
+  scene.onAfterAnimationsObservable.add(() => {
+    for (const k of drives) {
+      const d = k.restInv.multiply(k.node.rotationQuaternion ?? Quaternion.Identity());
+      if (d.w < 0) d.scaleInPlace(-1);
+      // signed bend about the sit axis: a tail raised the other way leaves the fix off
+      const bend = 2 * Math.atan2(Vector3.Dot(new Vector3(d.x, d.y, d.z), k.axis), d.w);
+      k.target.influence = Math.max(0, Math.min(1, bend / k.angle));
+    }
+  });
+}
+
 function frame(alpha: number, beta: number): void {
   camera.alpha = alpha;
   camera.beta = beta;
@@ -141,6 +180,7 @@ SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, un
   addButtons('face', Object.keys(groups).filter((n) => n.startsWith('face_')).map((n) => n.slice(5)));
   apply();
   followHelpers();
+  driveFixes();
   const list = document.getElementById('bone-list') as HTMLSelectElement;
   if (skeleton) editor = createPoseEditor(scene, skeleton, (bone) => { list.value = bone; });
   editor?.bones.forEach((name) => list.add(new Option(name.replace(/_/g, ' '), name)));
