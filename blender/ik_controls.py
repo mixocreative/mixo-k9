@@ -17,6 +17,8 @@ it likes, and beg/scratch came back 80 deg off. Two bones with a pole have one a
 import math
 import sys
 
+import re
+
 import bpy
 from mathutils import Vector
 
@@ -24,7 +26,10 @@ from mathutils import Vector
 LEGS = {"front": ("front_pastern", "front_paw", "forearm", Vector((0, 1, 0))),   # dog elbow points back
         "hind": ("hind_pastern", "hind_paw", "shin", Vector((0, -1, 0)))}        # dog knee (stifle) points forward
 POLE_MM = 120.0      # pole distance from its joint
-TAIL = [f"tail.0{i}" for i in range(1, 6)]   # IK reaches the last one's tail; tail_root follows tail.01 (FOLLOW)
+def tail_bones(rig):
+    """tail.01 .. tail.NN in chain order; five on the master rig, nine after tail_split.py. IK reaches the last one's
+    tail; tail_root follows tail.01 (FOLLOW)."""
+    return sorted(b.name for b in rig.data.bones if re.match(r"tail\.\d\d$", b.name))
 CONTROLS = "ctrl_"
 
 
@@ -57,7 +62,7 @@ def add_bones(rig):
             pole.head = m.head + pole_direction(m.head, m.parent.head, m.tail, out) * POLE_MM
             pole.tail = pole.head + Vector((0, 0, 20))
             pole.parent, pole.use_deform = eb["root"], False
-    last = eb[TAIL[-1]]
+    last = eb[tail_bones(rig)[-1]]
     t = eb.get(f"{CONTROLS}tail") or eb.new(f"{CONTROLS}tail")
     t.head, t.tail = last.tail, last.tail + (last.tail - last.head).normalized() * 20
     t.parent, t.use_deform = eb["pelvis"], False   # the tail tip travels with the rump
@@ -100,15 +105,15 @@ def add_constraints(rig):
             pw = rig.pose.bones[f"{paw}.{s}"]
             rot = pw.constraints.get("foot") or pw.constraints.new("COPY_ROTATION")
             rot.name, rot.target, rot.subtarget = "foot", rig, f"{CONTROLS}{kind}_paw.{s}"
-    # tail: no pole (a 5-bone chain has many answers). The solver starts from the keyed FK turns, so a tip control
+    # tail: no pole (a many-bone chain has many answers). The solver starts from the keyed FK turns, so a tip control
     # keyed where the pose's tip already is changes nothing, and dragging it bends the tail from there.
-    pb = rig.pose.bones[TAIL[-1]]
+    pb = rig.pose.bones[tail_bones(rig)[-1]]
     ik = pb.constraints.get("IK") or pb.constraints.new("IK")
-    ik.target, ik.subtarget, ik.chain_count, ik.use_stretch = rig, f"{CONTROLS}tail", len(TAIL), False
+    ik.target, ik.subtarget, ik.chain_count, ik.use_stretch = rig, f"{CONTROLS}tail", len(tail_bones(rig)), False
 
 
 def our_constraints(rig):
-    names = [f"{LEGS[k][i]}.{s}" for k in LEGS for s in "LR" for i in (0, 1, 2)] + [TAIL[-1]]
+    names = [f"{LEGS[k][i]}.{s}" for k in LEGS for s in "LR" for i in (0, 1, 2)] + [tail_bones(rig)[-1]]
     return [c for n in names for c in rig.pose.bones[n].constraints if c.name in ("IK", "to paw", "foot")]
 
 
@@ -135,7 +140,7 @@ def snap_actions(rig, prefix):
                 for name, src in ((f"{CONTROLS}{kind}_paw.{s}", paw), (f"{CONTROLS}{kind}_heel.{s}", pastern)):
                     key_matrix(rig, name, rig.pose.bones[f"{src}.{s}"].matrix.copy())   # foot first: the heel is its child
         tip = rig.pose.bones[f"{CONTROLS}tail"].matrix.copy()
-        tip.translation = rig.pose.bones[TAIL[-1]].tail
+        tip.translation = rig.pose.bones[tail_bones(rig)[-1]].tail
         key_matrix(rig, f"{CONTROLS}tail", tip)
         for c in cons:
             c.enabled = True
