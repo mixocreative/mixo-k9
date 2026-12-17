@@ -426,6 +426,8 @@ def bake_subsurf_keeping_keys(obj):
     others = [m for m in obj.modifiers if m.type != "SUBSURF" and m.show_viewport]
     for m in others:
         m.show_viewport = False
+    for m in subs:   # TRAP: the owner keeps Subsurf off in the viewport for speed; the bake reads the viewport result
+        m.show_viewport, m.levels = m.show_render, m.render_levels
     blocks = obj.data.shape_keys.key_blocks
     def subdivided(key_name):
         for kb in blocks:
