@@ -324,6 +324,69 @@ FIT_KEEP = ("head", "snout", "jaw", "tongue.", "ear.", "neck")   # never pulled:
 FIT_STRICT = ("jaw",)   # lips close on the teeth: only near raw surface facing the same way, else they pull in through
 
 
+GIRTH_SKIP = FIT_KEEP + ("eye", "eyelid", "MCH", "breast", "haunch", "tail_root", "root")
+
+
+def match_girth(rig, cage, raw):
+    """Thickens or thins the cage bone by bone so each body part has the raw dog's girth: per deform bone, the median
+    distance of the raw surface from the bone (raw points nearest that bone, beside it) over the cage's; each cage
+    vertex then scales away from its bones by its weighted ratio (0.6..2.5). The bone moves only lengthen the old dog,
+    and the surface fit cannot inflate a dachshund into a labrador (it stayed skinny, 2026-12-17).
+    Head, ears and tongue (FIT_KEEP) stay. Returns {bone: ratio}."""
+    to_rig = rig.matrix_world.inverted()
+    segs = {b.name: (np.array(b.head_local), np.array(b.tail_local)) for b in rig.data.bones
+            if b.use_deform and not b.name.startswith(GIRTH_SKIP)}
+    names = list(segs)
+    A = np.array([segs[n][0] for n in names])
+    B = np.array([segs[n][1] for n in names])
+
+    def nearest(pts):
+        """For each point: (bone index, closest point on that bone, along-share)."""
+        ab = B - A
+        t = np.clip(((pts[:, None] - A) * ab).sum(2) / (ab * ab).sum(1), 0, 1)
+        c = A + t[..., None] * ab
+        d = np.linalg.norm(pts[:, None] - c, axis=2)
+        i = d.argmin(1)
+        return i, c[np.arange(len(pts)), i], t[np.arange(len(pts)), i], d[np.arange(len(pts)), i]
+
+    rm = to_rig @ raw.matrix_world
+    rv = raw.data.vertices
+    step = max(1, len(rv) // 40000)
+    rp = np.array([list(rm @ rv[k].co) for k in range(0, len(rv), step)])
+    ri, _, rt, rd = nearest(rp)
+    cm = to_rig @ cage.matrix_world
+    cp = np.array([list(cm @ v.co) for v in cage.data.vertices])
+    ci, _, ct, cd = nearest(cp)
+    ratio = {}
+    for k, n in enumerate(names):
+        r = rd[(ri == k) & (rt > 0.1) & (rt < 0.9)]
+        c = cd[(ci == k) & (ct > 0.1) & (ct < 0.9)]
+        if len(r) > 20 and len(c) > 4:
+            ratio[n] = float(np.clip(np.median(r) / max(np.median(c), 1e-6), 0.6, 2.5))
+    gnames = {g.index: g.name for g in cage.vertex_groups}
+    back = cm.inverted().to_3x3()
+    moves = np.zeros((len(cp), 3))
+    for v in cage.data.vertices:
+        keep = sum(e.weight for e in v.groups if gnames[e.group].startswith(FIT_KEEP))
+        w = [(e.weight, gnames[e.group]) for e in v.groups if gnames[e.group] in ratio and e.weight > 0]
+        tot = sum(x for x, _ in w)
+        if tot <= 0 or keep >= 0.5:
+            continue
+        move = np.zeros(3)
+        for x, n in w:
+            k = names.index(n)
+            ab = B[k] - A[k]
+            t = np.clip((cp[v.index] - A[k]) @ ab / (ab @ ab), 0, 1)
+            c = A[k] + t * ab
+            move += x / tot * (cp[v.index] - c) * (ratio[n] - 1)
+        moves[v.index] = move * (1 - 2 * keep) * min(1.0, tot)
+    for layer in vertex_layers(cage):
+        for v in cage.data.vertices:
+            layer[v.index].co += back @ Vector(moves[v.index])
+    cage.data.update()
+    return {n: round(r, 2) for n, r in ratio.items()}
+
+
 def fit_surface(cage, raw, held=None, rounds=8, reach_mm=30.0, smooth=4):
     """Pulls the cage so its SUBDIVIDED surface lies on the raw mesh: each round reads the subdivided position of every
     cage vertex (Blender keeps the cage vertices first in the subdivided mesh), finds the nearest raw point facing the
@@ -464,9 +527,10 @@ def main():
     retarget_poses(rig, cage, old_poses)
     if "--fit" in args:
         raw = load_raw(spec, rig, frame)
+        print("BREED girth", match_girth(rig, cage, raw))
         zones = eye_zones(cage, meshes)
         held = np.max([z[2] for z in zones], axis=0) if zones else None
-        gap, total = fit_surface(cage, raw, held)   # teeth and tongue stay on their bones (placed by the head landmarks)
+        gap, total = fit_surface(cage, raw, held, rounds=12, reach_mm=30.0 * max(1.0, spec["mm_per_unit"] / 270))   # reach grows with the dog; teeth and tongue stay on their bones (placed by the head landmarks)
         print("BREED eyes moved mm", settle_eyes(rig, cage, zones, total))
         print("BREED fit gap mm", round(gap, 2))
         bpy.data.objects.remove(raw)
