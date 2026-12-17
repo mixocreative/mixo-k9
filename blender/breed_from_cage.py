@@ -206,7 +206,21 @@ def bone_moves(rig, spec, frame):
             o.x *= flip if name.endswith(".L") else 1
             src.append(list(o) + [1.0])
             dst.append(list(raw_point((flip * raw[0], raw[1], raw[2]), spec, frame)))
-    A = np.linalg.lstsq(np.array(src), np.array(dst), rcond=None)[0].T   # 3x4
+    # a blend of the best similarity (Umeyama: one uniform scale, keeps the sculpt's proportions) and the full affine
+    # (lands eyes, ears and chin). TRAP: the full affine fits the landmarks closer but stretches the head unevenly against the neck (a crease behind
+    # the ears) and pulls the lids open off the eyeballs; the similarity alone leaves the head small and the fit folds
+    # the skin behind it onto the bigger skull (both tried 2026-12-17)
+    P, Q = np.array(src)[:, :3], np.array(dst)
+    pc, qc = P.mean(0), Q.mean(0)
+    U, S, Vt = np.linalg.svd((Q - qc).T @ (P - pc))
+    D = np.diag([1, 1, np.sign(np.linalg.det(U @ Vt))])
+    R = U @ D @ Vt
+    k = np.trace(np.diag(S) @ D) / ((P - pc) ** 2).sum()
+    t = qc - k * R @ pc
+    S_ = np.hstack([k * R, t[:, None]])
+    Pa = np.hstack([P, np.ones((len(P), 1))])
+    F = np.linalg.lstsq(Pa, Q, rcond=None)[0].T   # full affine, 3x4
+    A = HEAD_AFFINE * F + (1 - HEAD_AFFINE) * S_
     M_head = Matrix([list(A[0]), list(A[1]), list(A[2]), [0, 0, 0, 1]])
     res = np.linalg.norm(np.array(src) @ A.T - np.array(dst), axis=1)
     spec["_head_err"] = float(res.max())
@@ -304,7 +318,8 @@ def load_raw(spec, rig, frame):
     return raw
 
 
-FIT_KEEP = ("head", "snout", "jaw", "tongue.", "ear.")   # never pulled: the whole head keeps the owner's sculpt, placed by
+HEAD_AFFINE = 0.5   # 0 = similarity, 1 = full affine (see bone_moves)
+FIT_KEEP = ("head", "snout", "jaw", "tongue.", "ear.", "neck")   # never pulled: the whole head keeps the owner's sculpt, placed by
 # the head landmarks. Pulled onto the raw, lids flattened off the eyes and ears crumpled onto the cheeks (2026-12-17)
 FIT_STRICT = ("jaw",)   # lips close on the teeth: only near raw surface facing the same way, else they pull in through
 
