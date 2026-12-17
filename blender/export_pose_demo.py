@@ -387,6 +387,35 @@ def owner_shape_keys(cage, path, cage_name):
     return [kb.name for kb in keys.key_blocks[1:]] if keys else []
 
 
+def own_poses(rig, prefix):
+    """Reads the poses keyed on this file's own rig (the owner's dachshund.blend, opened as a throwaway copy): each
+    action named prefix+<pose> evaluated with its IK and helper constraints. Then makes the rig plain for the GLB:
+    every constraint and driver removed, the ctrl_ and MCH- bones deleted, every action dropped (so the baked clips get
+    clean pose_* names). Returns {pose: frozen}. Side effect: all of the above; never save the file afterwards."""
+    poses = {}
+    for act in [a for a in bpy.data.actions if a.name.startswith(prefix)]:
+        rig.animation_data.action = act
+        if act.slots:
+            rig.animation_data.action_slot = act.slots[0]
+        bpy.context.scene.frame_set(1)
+        bpy.context.view_layer.update()
+        poses[act.name[len(prefix):]] = {pb.name: pb.matrix.copy() for pb in rig.pose.bones}
+    rig.animation_data.action = None
+    for pb in rig.pose.bones:
+        for c in list(pb.constraints):
+            pb.constraints.remove(c)
+    for d in list(rig.animation_data.drivers):
+        rig.animation_data.drivers.remove(d)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for eb in [b for b in rig.data.edit_bones if b.name.startswith(("ctrl_", "MCH-"))]:
+        rig.data.edit_bones.remove(eb)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for a in list(bpy.data.actions):
+        bpy.data.actions.remove(a)
+    return poses
+
+
 def bake_subsurf_keeping_keys(obj):
     """The glTF exporter drops shape keys when it applies a Subsurf, so for a mesh with shape keys this applies the
     Subsurf itself: one subdivided mesh for the rest shape, and each key re-subdivided from its own shape.
@@ -425,9 +454,17 @@ def main():
     if "--from" in args:   # --from <owner.blend> <rig object> <action prefix>: the owner's Blender poses win
         i = args.index("--from")
         frm, args = args[i + 1:i + 4], args[:i] + args[i + 4:]
+    own = None
+    if "--own" in args:   # --own <action prefix>: this file is the owner's; its rig's own poses win (see own_poses)
+        i = args.index("--own")
+        own, args = args[i + 1], args[:i] + args[i + 2:]
     breed, out = args[:2]
     library = args[2] if len(args) > 2 else None   # optional .blend that keeps the baked actions for Blender's pose library
     rig = bpy.data.objects[f"{breed}_rig"]
+    if own:
+        taken = own_poses(rig, own)
+        print("POSE_DEMO own poses", sorted(taken))
+        bake_subsurf_keeping_keys(bpy.data.objects[f"{breed}_cage"])
     if frm:
         taken = owner_poses(rig, *frm)
         print("POSE_DEMO owner poses", sorted(taken))
