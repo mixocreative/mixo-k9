@@ -358,6 +358,67 @@ def owner_poses(rig, path, rig_name, prefix):
     return poses
 
 
+def owner_shape_keys(cage, path, cage_name):
+    """Copies the owner's corrective shape keys (e.g. fix_tail_sit) from cage_name in path onto our cage by vertex
+    index, so the GLB carries them as morph targets; the page drives them (tools/pose-demo FIXES).
+    Refuses a mesh whose vertex count or rest positions differ (another topology). Side effect: adds keys to cage."""
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        dst.objects = [cage_name]
+    theirs = dst.objects[0]   # TRAP: keep this handle; the owner's file uses our names too (2026-12-17 incident)
+    keys = theirs.data.shape_keys
+    n = len(cage.data.vertices)
+    assert len(theirs.data.vertices) == n, f"{cage_name} has {len(theirs.data.vertices)} vertices, ours {n}"
+    if keys:
+        basis = keys.reference_key
+        off = max((basis.data[i].co - cage.data.vertices[i].co).length for i in range(n))
+        assert off < 0.5, f"{cage_name} rest shape is {off:.1f} mm from ours"
+        if not cage.data.shape_keys:
+            cage.shape_key_add(name="Basis", from_mix=False)
+        for kb in keys.key_blocks:
+            if kb == basis:
+                continue
+            new = cage.shape_key_add(name=kb.name, from_mix=False)
+            for i in range(n):
+                new.data[i].co = cage.data.vertices[i].co + (kb.data[i].co - basis.data[i].co)
+    rig = theirs.parent
+    bpy.data.objects.remove(theirs)
+    if rig and rig.users == 0:
+        bpy.data.objects.remove(rig)
+    return [kb.name for kb in keys.key_blocks[1:]] if keys else []
+
+
+def bake_subsurf_keeping_keys(obj):
+    """The glTF exporter drops shape keys when it applies a Subsurf, so for a mesh with shape keys this applies the
+    Subsurf itself: one subdivided mesh for the rest shape, and each key re-subdivided from its own shape.
+    Side effect: replaces obj.data and removes its SUBSURF modifiers; vertex groups carry over through the subdivision."""
+    subs = [m for m in obj.modifiers if m.type == "SUBSURF"]
+    if not obj.data.shape_keys or not subs:
+        return
+    others = [m for m in obj.modifiers if m.type != "SUBSURF" and m.show_viewport]
+    for m in others:
+        m.show_viewport = False
+    blocks = obj.data.shape_keys.key_blocks
+    def subdivided(key_name):
+        for kb in blocks:
+            kb.value = 1.0 if kb.name == key_name else 0.0
+        bpy.context.view_layer.update()
+        return bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()),
+                                               preserve_all_data_layers=True, depsgraph=bpy.context.evaluated_depsgraph_get())
+    base = subdivided(None)
+    shapes = {kb.name: subdivided(kb.name) for kb in blocks[1:]}
+    obj.shape_key_clear()
+    obj.data = base
+    for m in subs:
+        obj.modifiers.remove(m)
+    for m in others:
+        m.show_viewport = True
+    obj.shape_key_add(name="Basis", from_mix=False)
+    for name, me in shapes.items():
+        kb = obj.shape_key_add(name=name, from_mix=False)
+        kb.data.foreach_set("co", [c for v in me.vertices for c in v.co])
+        bpy.data.meshes.remove(me)
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     taken, frm = {}, None
@@ -370,6 +431,9 @@ def main():
     if frm:
         taken = owner_poses(rig, *frm)
         print("POSE_DEMO owner poses", sorted(taken))
+        cage = bpy.data.objects[f"{breed}_cage"]   # ours: this runs on the build file, not the owner's
+        print("POSE_DEMO owner shape keys", owner_shape_keys(cage, frm[0], frm[1].replace("_rig", "_cage")))
+        bake_subsurf_keeping_keys(cage)
     for pb in rig.pose.bones:   # drivers do not travel in a GLB; the auto-scapula is a Blender-side helper
         for path in ("rotation_euler", "rotation_quaternion"):
             pb.driver_remove(path)
