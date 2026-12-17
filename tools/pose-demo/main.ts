@@ -147,7 +147,9 @@ function frame(alpha: number, beta: number): void {
 }
 
 // TRAP: the GLB is re-exported in place; without the stamp the browser kept showing the old poses (owner, 2026-12-17)
-SceneLoader.ImportMeshAsync('', './', `dachshund.glb?v=${Date.now()}`, scene, undefined, '.glb').then((result) => {
+// ?dog=beagle loads beagle.glb (breed_from_cage builds, exported with export_pose_demo --own <Breed>_pose_)
+const dog = (new URLSearchParams(location.search).get('dog') ?? 'dachshund').replace(/[^a-z-]/g, '');
+SceneLoader.ImportMeshAsync('', './', `${dog}.glb?v=${Date.now()}`, scene, undefined, '.glb').then((result) => {
   meshes = result.meshes;
   skeleton = result.skeletons[0] ?? null;
   groups = Object.fromEntries(result.animationGroups.map((g) => [g.name, g]));
