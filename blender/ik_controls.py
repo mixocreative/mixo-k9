@@ -180,11 +180,69 @@ def place_pole(rig, pole, chain, want, hip, knee, heel):
     rig.pose.bones[pole].keyframe_insert("location", frame=1)
 
 
+LEG_BONES = ("upper_arm", "forearm", "front_pastern", "front_paw", "thigh", "shin", "hind_pastern", "hind_paw")
+GROUPS = (("Controls", True), ("Body (turn these)", True), ("Leg bones (moved by IK)", False), ("Helpers (automatic)", False))
+
+
+def bone_group(name):
+    if name.startswith(CONTROLS):
+        return "Controls"
+    if name.startswith("MCH-") or name.split(".")[0] in ("breast", "haunch") or name == "tail_root":
+        return "Helpers (automatic)"
+    return "Leg bones (moved by IK)" if name.split(".")[0] in LEG_BONES else "Body (turn these)"
+
+
+def tidy(rig):
+    """Studio layout for the bone display: four bone collections (the IK-driven leg bones and the automatic helpers
+    hidden), and every control drawn as its own ring or diamond (WGT-* objects in an excluded K9_WIDGETS collection).
+    Owner, 2026-12-17: a control drawn on top of its bone could not be selected, and MCH-breast on breast looked
+    like a second pair of breast bones."""
+    arm = rig.data
+    cols = {}
+    for name, visible in GROUPS:
+        cols[name] = arm.collections.get(name) or arm.collections.new(name)
+        cols[name].is_visible = visible
+    for b in arm.bones:
+        for c in list(b.collections):
+            c.unassign(b)
+        cols[bone_group(b.name)].assign(b)
+        b.hide = False
+    for c in [c for c in arm.collections_all if c.name not in cols]:
+        arm.collections.remove(c)
+    wcol = bpy.data.collections.get("K9_WIDGETS") or bpy.data.collections.new("K9_WIDGETS")
+    if wcol.name not in bpy.context.scene.collection.children:
+        bpy.context.scene.collection.children.link(wcol)
+    bpy.context.view_layer.layer_collection.children[wcol.name].exclude = True
+
+    def widget(name, verts, edges):
+        me = bpy.data.meshes.get(name) or bpy.data.meshes.new(name)
+        me.clear_geometry()
+        me.from_pydata(verts, edges, [])
+        ob = bpy.data.objects.get(name) or bpy.data.objects.new(name, me)
+        if ob.name not in wcol.objects:
+            wcol.objects.link(ob)
+        return ob
+
+    def ring(name, r, n=24):   # round the bone's own axis (bone Y), radius in mm
+        return widget(name, [(r * math.cos(2 * math.pi * i / n), 0, r * math.sin(2 * math.pi * i / n)) for i in range(n)],
+                      [(i, (i + 1) % n) for i in range(n)])
+    d = 8
+    shapes = {"paw": ring("WGT-paw", 24), "heel": ring("WGT-heel", 14), "tail": ring("WGT-tail", 12),
+              "pole": widget("WGT-pole", [(d, 0, 0), (-d, 0, 0), (0, d, 0), (0, -d, 0), (0, 0, d), (0, 0, -d)],
+                             [(0, 2), (2, 1), (1, 3), (3, 0), (0, 4), (4, 1), (1, 5), (5, 0), (2, 4), (4, 3), (3, 5), (5, 2)])}
+    for pb in rig.pose.bones:
+        if pb.name.startswith(CONTROLS):
+            pb.custom_shape = shapes["tail" if pb.name == f"{CONTROLS}tail" else pb.name.split("_")[2].split(".")[0]]
+            pb.use_custom_shape_bone_size = False   # widget sizes are in mm, not bone lengths
+
+
 def install(rig, prefix):
     """Adds the bones and constraints and snaps every pose action. Side effects: edits the rig and the actions."""
     add_bones(rig)
     add_constraints(rig)
-    return snap_actions(rig, prefix)
+    report = snap_actions(rig, prefix)
+    tidy(rig)
+    return report
 
 
 if __name__ == "__main__":
