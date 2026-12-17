@@ -101,6 +101,63 @@ def chin_to_head(rig, body):
     return changed
 
 
+MOUTH_BAND_MM = 8.0  # jaw_weights: skin this far above or below the jaw line is upper or lower outright
+JAW_FADE_MM = 25.0   # jaw_weights: behind the hinge the jaw's share fades out over this much (cheek, throat)
+
+
+def jaw_weights(rig, body):
+    """Gives the lower jaw, lower lip and mouth floor to `jaw`. The owner models the mouth as a closed pocket (lip rolls
+    in to the palate and floor, which meet at the throat), so upper and lower are told apart by growing two regions over
+    the surface at once, from the snout top and from the chin: each vertex goes to the nearer by edge path. TRAP: by
+    height alone the lower lip's top (318 mm) sits above the upper lip's edge (317 mm) and the lips would swap.
+    The jaw's share is taken from the other bones, so the rows still sum to 1. Returns points given to the jaw."""
+    import heapq
+    hinge = rig.matrix_world @ rig.data.bones["jaw"].head_local
+    co = [body.matrix_world @ v.co for v in body.data.vertices]
+    nb = [[] for _ in co]
+    for e in body.data.edges:
+        a, b = e.vertices
+        d = (co[a] - co[b]).length
+        nb[a].append((b, d))
+        nb[b].append((a, d))
+    ears = {g.index for g in body.vertex_groups if g.name.startswith("ear.")}
+    on_ear = [any(e.group in ears and e.weight > 0.1 for e in v.groups) for v in body.data.vertices]
+    front = [i for i, p in enumerate(co) if p.y < hinge.y - 10 and not on_ear[i]]   # ear tips hang to chin height
+    # the mouth line's height: the jaw bone runs along it (placed by the head landmarks); skin clearly above or below
+    # it is decided outright, the lips and the pocket between are grown into. Seeds from the lowest and highest points
+    # alone let the chin climb the cheek round the mouth corner and take the nose.
+    tail = rig.matrix_world @ rig.data.bones["jaw"].tail_local
+    def line_z(y):
+        return hinge.z + (tail.z - hinge.z) * (y - hinge.y) / (tail.y - hinge.y)
+    dist, owner, heap = [float("inf")] * len(co), [None] * len(co), []
+    for i in front:
+        dz = co[i].z - line_z(co[i].y)
+        if abs(dz) > MOUTH_BAND_MM:
+            dist[i], owner[i] = 0.0, dz < 0
+            heap.append((0.0, i))
+    heapq.heapify(heap)
+    while heap:
+        d, i = heapq.heappop(heap)
+        if d > dist[i]:
+            continue
+        for j, w in nb[i]:
+            if d + w < dist[j]:
+                dist[j], owner[j] = d + w, owner[i]
+                heapq.heappush(heap, (d + w, j))
+    jaw = body.vertex_groups.get("jaw") or body.vertex_groups.new(name="jaw")
+    given = 0
+    for i, p in enumerate(co):
+        w = min(1.0, max(0.0, (hinge.y + JAW_FADE_MM - p.y) / JAW_FADE_MM)) if owner[i] and not on_ear[i] else 0.0
+        if w <= 0:
+            continue
+        for e in body.data.vertices[i].groups:
+            if e.group != jaw.index:
+                e.weight *= 1 - w
+        jaw.add([i], w, "REPLACE")
+        given += 1
+    return given
+
+
 def skin_body(rig, body):
     """Bone heat on the half mesh, cross-side weights cleared, ears and chest cleaned, empties filled."""
     sub = next((m for m in body.modifiers if m.type == "SUBSURF"), None)
@@ -116,6 +173,7 @@ def skin_body(rig, body):
     report = {"cross_side_dropped": BFP.clear_cross_side(body, left, BFP.CROSS_MARGIN_MM),
               "ear_flap_verts": BFP.weight_ears(body, rig), "leg_off_chest": BFP.keep_legs_off_chest(body, rig)}
     report["chin_to_head"] = chin_to_head(rig, body)
+    report["jaw"] = jaw_weights(rig, body)
     BFP.RIG.fill_empty(body)
     empty = sum(1 for v in body.data.vertices if not any(e.weight > 1e-4 for e in v.groups))
     assert empty == 0, f"{empty} vertices have no bone weight"
