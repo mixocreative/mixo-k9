@@ -145,6 +145,26 @@ def retarget_poses(rig, cage, old):
         pb.matrix_basis = Matrix()
 
 
+def reground(rig, cage, old):
+    """After the girth step and the fit changed the skin, raises or lowers each pose's root bones again so its lowest
+    point is where the old dog's was (a thicker belly sank lie down 35 mm)."""
+    roots = [pb for pb in rig.pose.bones if pb.parent is None and not pb.constraints and pb.name in old["rest"]]
+    for name in old["pose"]:
+        act = bpy.data.actions[name]
+        rig.animation_data.action = act
+        if act.slots:
+            rig.animation_data.action_slot = act.slots[0]
+        bpy.context.scene.frame_set(1)
+        drop = old["low"][name] - lowest_point(rig, cage)
+        for pb in roots:
+            pb.matrix = Matrix.Translation((0, 0, drop)) @ pb.matrix
+            bpy.context.view_layer.update()
+            pb.keyframe_insert("location", frame=1)
+    rig.animation_data.action = None
+    for pb in rig.pose.bones:
+        pb.matrix_basis = Matrix()
+
+
 def raw_point(p, spec, frame):
     """A joint in raw units -> rig space (mm)."""
     x, y, z = p
@@ -534,6 +554,7 @@ def main():
         print("BREED eyes moved mm", settle_eyes(rig, cage, zones, total))
         print("BREED fit gap mm", round(gap, 2))
         bpy.data.objects.remove(raw)
+        reground(rig, cage, old_poses)
     report = ik_controls.install(rig, f"{breed}_pose_")
     print("BREED", {"head_fit_mm": round(spec["_head_err"], 1), "rig": rig.name, "meshes": [o.name for o in meshes], "actions": len(actions), "ik": report})
     bpy.ops.wm.save_as_mainfile(filepath=out)
