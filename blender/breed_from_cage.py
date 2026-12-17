@@ -68,6 +68,8 @@ def bake_fk(rig, cage, actions):
         rig.animation_data.action = act
         if act.slots:
             rig.animation_data.action_slot = act.slots[0]
+        for pb in rig.pose.bones:   # TRAP: a face action keys only the jaw; unreset, it kept the last body pose (head to the sky)
+            pb.matrix_basis = Matrix()
         bpy.context.scene.frame_set(1)
         bpy.context.view_layer.update()
         poses[act.name] = {pb.name: rig.convert_space(pose_bone=pb, matrix=pb.matrix, from_space="POSE",
