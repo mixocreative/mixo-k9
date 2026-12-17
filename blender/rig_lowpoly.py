@@ -101,8 +101,33 @@ def chin_to_head(rig, body):
     return changed
 
 
-MOUTH_BAND_MM = 8.0  # jaw_weights: skin this far above or below the jaw line is upper or lower outright
+MOUTH_BAND_MM = 8.0  # jaw_weights: skin this far above the jaw line is upper outright
+FLEW_DROP_MM = 18.0  # jaw_weights: the upper lip (flews) hangs this far under the jaw line; only skin lower is jaw outright
 JAW_FADE_MM = 25.0   # jaw_weights: behind the hinge the jaw's share fades out over this much (cheek, throat)
+
+
+POCKET_MM = 25.0     # facing_inside: a point whose normal meets the skin again this close faces into the mouth
+FACING = 0.3         # facing_inside: |normal z| below this is a side wall, left to the region growth
+
+
+def facing_inside(body, on_ear):
+    """{vertex: normal z} for the points that face into a hollow of the skin (the mouth pocket, the gap under the
+    flews): a ray out along the normal meets the skin (both halves) within POCKET_MM. Ears do not count as skin here,
+    or the cheek under a hanging ear would read as inside the mouth."""
+    from mathutils.bvhtree import BVHTree
+    me = body.data
+    verts = [v.co.copy() for v in me.vertices] + [Vector((-v.co.x, v.co.y, v.co.z)) for v in me.vertices]
+    n = len(me.vertices)
+    polys = [p.vertices[:] for p in me.polygons if not all(on_ear[i] for i in p.vertices)]
+    tree = BVHTree.FromPolygons(verts, polys + [[i + n for i in reversed(p)] for p in polys])
+    out = {}
+    for v in me.vertices:
+        if on_ear[v.index] or abs(v.normal.z) < FACING:
+            continue
+        hit = tree.ray_cast(v.co + v.normal * 0.5, v.normal, POCKET_MM)
+        if hit[0] is not None:
+            out[v.index] = v.normal.z
+    return out
 
 
 def jaw_weights(rig, body):
@@ -129,12 +154,18 @@ def jaw_weights(rig, body):
     tail = rig.matrix_world @ rig.data.bones["jaw"].tail_local
     def line_z(y):
         return hinge.z + (tail.z - hinge.z) * (y - hinge.y) / (tail.y - hinge.y)
+    inside = facing_inside(body, on_ear)
     dist, owner, heap = [float("inf")] * len(co), [None] * len(co), []
     for i in front:
         dz = co[i].z - line_z(co[i].y)
-        if abs(dz) > MOUTH_BAND_MM:
-            dist[i], owner[i] = 0.0, dz < 0
-            heap.append((0.0, i))
+        if i in inside:   # in the mouth: the palate faces down (head), the floor and tongue bed face up (jaw)
+            lower = inside[i] > 0
+        elif dz > MOUTH_BAND_MM or dz < -FLEW_DROP_MM:
+            lower = dz < 0
+        else:
+            continue
+        dist[i], owner[i] = 0.0, lower
+        heap.append((0.0, i))
     heapq.heapify(heap)
     while heap:
         d, i = heapq.heappop(heap)
@@ -144,10 +175,15 @@ def jaw_weights(rig, body):
             if d + w < dist[j]:
                 dist[j], owner[j] = d + w, owner[i]
                 heapq.heappush(heap, (d + w, j))
+    return give_jaw(body, {i: min(1.0, max(0.0, (hinge.y + JAW_FADE_MM - p.y) / JAW_FADE_MM))
+                           for i, p in enumerate(co) if owner[i] and not on_ear[i]})
+
+
+def give_jaw(body, weights):
+    """Writes {vertex: jaw weight}, taking the jaw's share from the other bones so each row still sums to 1."""
     jaw = body.vertex_groups.get("jaw") or body.vertex_groups.new(name="jaw")
     given = 0
-    for i, p in enumerate(co):
-        w = min(1.0, max(0.0, (hinge.y + JAW_FADE_MM - p.y) / JAW_FADE_MM)) if owner[i] and not on_ear[i] else 0.0
+    for i, w in weights.items():
         if w <= 0:
             continue
         for e in body.data.vertices[i].groups:
@@ -165,6 +201,8 @@ def skin_body(rig, body):
     for m in body.modifiers:
         if m.type == "MIRROR":
             m.use_mirror_vertex_groups = True
+    g = body.vertex_groups.get("jaw")   # the owner's own pick of the lower jaw wins over jaw_weights' guess
+    owner_jaw = {v.index: e.weight for v in body.data.vertices for e in v.groups if g and e.group == g.index and e.weight > 0}
     body.vertex_groups.clear()
     BFP.RIG.heat_weights(body, rig)
     left = 1.0 if (rig.matrix_world @ rig.data.bones["upper_arm.L"].head_local).x > 0 else -1.0
@@ -173,7 +211,8 @@ def skin_body(rig, body):
     report = {"cross_side_dropped": BFP.clear_cross_side(body, left, BFP.CROSS_MARGIN_MM),
               "ear_flap_verts": BFP.weight_ears(body, rig), "leg_off_chest": BFP.keep_legs_off_chest(body, rig)}
     report["chin_to_head"] = chin_to_head(rig, body)
-    report["jaw"] = jaw_weights(rig, body)
+    report["jaw"] = give_jaw(body, owner_jaw) if owner_jaw else jaw_weights(rig, body)
+    report["jaw_from"] = "owner" if owner_jaw else "guess"
     BFP.RIG.fill_empty(body)
     empty = sum(1 for v in body.data.vertices if not any(e.weight > 1e-4 for e in v.groups))
     assert empty == 0, f"{empty} vertices have no bone weight"
