@@ -71,13 +71,19 @@ def add_bones(rig):
         rig.pose.bones[n].rotation_mode = "QUATERNION"
 
 
+def turn_between(a, b):
+    """Angle in radians between two rotations, 0..pi. TRAP: Blender's quaternion difference reads 0..2pi (q and -q are
+    one turn), so an unfolded search scores a perfect match as 360 deg off and picks the knee bent backwards."""
+    return math.pi - abs(math.pi - a.rotation_difference(b).angle)
+
+
 def best_pole_angle(rig, con, chain):
     """The pole angle that leaves the chain as it is at rest (searched: the closed form depends on bone rolls)."""
     rest = {n: rig.data.bones[n].matrix_local.to_quaternion() for n in chain}
     def error(deg):
         con.pole_angle = math.radians(deg)
         bpy.context.view_layer.update()
-        return sum(rig.pose.bones[n].matrix.to_quaternion().rotation_difference(rest[n]).angle for n in chain)
+        return sum(turn_between(rig.pose.bones[n].matrix.to_quaternion(), rest[n]) for n in chain)
     best = min(range(-180, 180, 5), key=error)
     best = min((best + d / 4 for d in range(-20, 21)), key=error)
     error(best)
@@ -147,9 +153,7 @@ def snap_actions(rig, prefix):
         for pole, chain, hip, knee, heel in legs:
             place_pole(rig, pole, chain, before, hip, knee, heel)
         bpy.context.view_layer.update()
-        # TRAP: a quaternion difference reads 0..360 deg (q and -q are one turn); fold it to 0..180
-        drift = {n: 180 - abs(180 - math.degrees(before[n].rotation_difference(rig.pose.bones[n].matrix.to_quaternion()).angle))
-                 for n in deform}
+        drift = {n: math.degrees(turn_between(before[n], rig.pose.bones[n].matrix.to_quaternion())) for n in deform}
         worst = max(drift, key=drift.get)
         report[act.name] = (round(drift[worst], 1), worst)
     return report
@@ -166,19 +170,21 @@ def key_matrix(rig, name, matrix):
 def place_pole(rig, pole, chain, want, hip, knee, heel):
     """Keys the pole where the IK rebuilds this pose's upper leg best: swung round the hip-heel line in 5 deg steps,
     then 1 deg. TRAP: a fixed rule (pole out along the bend) flipped deep folds like sit by 100 deg, because the
-    upper bone's own twist differs from rest and the hip and hock nearly meet; searching needs no rule."""
+    upper bone's own twist differs from rest and the hip and hock nearly meet; searching needs no rule.
+    TRAP: the circle is round the leg's axis, not the knee. Round the knee, a long leg's fold (knee further than POLE_MM
+    off the axis) left whole pole angles out of reach and a Great Dane's sit came back 70 deg off."""
     axis = (heel - hip).normalized()
     centre = hip + axis * (knee - hip).dot(axis)
     u = knee - centre
     u = (u - axis * u.dot(axis)).normalized() if u.length > 1e-3 else axis.orthogonal().normalized()
-    v = axis.cross(u)
+    v, radius = axis.cross(u), (knee - centre).length + POLE_MM
     def error(deg):
         a = math.radians(deg)
         m = rig.pose.bones[pole].matrix.copy()
-        m.translation = knee + (u * math.cos(a) + v * math.sin(a)) * POLE_MM
+        m.translation = centre + (u * math.cos(a) + v * math.sin(a)) * radius
         rig.pose.bones[pole].matrix = m
         bpy.context.view_layer.update()
-        return sum(want[n].rotation_difference(rig.pose.bones[n].matrix.to_quaternion()).angle for n in chain)
+        return sum(turn_between(want[n], rig.pose.bones[n].matrix.to_quaternion()) for n in chain)
     best = min(range(-180, 180, 5), key=error)
     best = min(range(best - 5, best + 6), key=error)
     error(best)
